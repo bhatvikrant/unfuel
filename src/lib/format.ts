@@ -16,6 +16,7 @@ export function moneyShort(minor: number, currency: string): string {
 
 export const km = (m: number) => `${number(Math.round(m / 1000), 0, "en-IN")} km`;
 export const UNIT = { petrol: "L", diesel: "L", cng: "kg" } as const;
+export const FUEL_NAMES = { petrol: "Petrol", diesel: "Diesel", cng: "CNG" } as const;
 export type Fuel = keyof typeof UNIT;
 export const quantity = (milli: number, fuel: Fuel = "petrol") => `${number(milli / 1000, 2)} ${UNIT[fuel]}`;
 

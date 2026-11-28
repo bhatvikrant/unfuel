@@ -14,6 +14,9 @@ export type Body = keyof typeof BODIES;
 /** The shape to show a vehicle in: its own, or for one set up before shapes existed, the nearest to its kind. */
 export const bodyOf = (v: { body?: Body; kind: string }): Body => v.body ?? (v.kind === "car" ? "hatchback" : v.kind === "scooter" ? "scooter" : "commuter");
 
+/** Whether an account has a vehicle to track: a live one that has been through the add-a-vehicle flow. Until it has, the app shows nothing but that flow. */
+export const hasVehicle = (vehicles: { body?: Body; deletedAt?: number }[]) => vehicles.some((v) => !v.deletedAt && !!v.body);
+
 /** A plate as it is kept: capitals, digits, single spaces and hyphens, 14 characters at most (MH 12 AB 1234 is 13). */
 export const PLATE_MAX = 14;
 export const cleanPlate = (plate: string) => plate.toUpperCase().replace(/[^A-Z0-9 -]/g, "").replace(/\s+/g, " ").trim().slice(0, PLATE_MAX);

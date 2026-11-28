@@ -4,25 +4,25 @@
  * this before anything else (components/shell/AppShell.tsx), since every figure in the app belongs
  * to a vehicle.
  */
-import { useAuthActions } from "@convex-dev/auth/react";
 import { ChevronLeft, Plus, X } from "lucide-react";
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
+import { normalizeDecimal } from "@convex/lib/money";
 import { BODIES, bodyOf, cleanPlate, PLATE_MAX, type Body } from "@convex/lib/vehicles";
 import { useGoBack } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
-import { useMutation } from "@/lib/convex";
-import { errorText, UNIT } from "@/lib/format";
+import { useMutation, useOffline } from "@/lib/convex";
+import { errorText, FUEL_NAMES, UNIT } from "@/lib/format";
 import { useFuel, type Vehicle } from "@/lib/fuel";
+import { useLeave } from "@/lib/leave";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Type", "Shape", "Name", "Colour", "Plate", "Details"] as const;
-const FUELS = { petrol: "Petrol", diesel: "Diesel", cng: "CNG" } as const;
 const SHAPES = (Object.keys(BODIES) as Body[]);
 const PAINTS = [
   ["#16171a", "Black"], ["#f3f2ee", "White"], ["#b9bcc0", "Silver"], ["#5d6268", "Grey"], ["#b3261e", "Red"], ["#7a1f2b", "Maroon"],
@@ -33,7 +33,7 @@ const HINTS = { 2: "Royal Enfield Meteor 350", 4: "Mercedes-Benz C-Class" } as c
 /** The newest model year a vehicle can have: next year's are sold this year. */
 const NEXT_YEAR = new Date().getFullYear() + 1;
 
-type Draft = { body: Body; name: string; color?: string; plate: string; cc: string; fuelType: keyof typeof FUELS; tank: string; year: string };
+type Draft = { body: Body; name: string; color?: string; plate: string; cc: string; fuelType: keyof typeof FUEL_NAMES; tank: string; year: string };
 
 const draftOf = (v?: Vehicle): Draft => ({
   body: v ? bodyOf(v) : "commuter",
@@ -72,7 +72,7 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
 export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; first?: boolean; onClose: () => void }) {
   const f = useFuel();
   const nav = useNavigate();
-  const { signOut } = useAuthActions();
+  const leave = useLeave();
   const create = useMutation(api.vehicles.create);
   const update = useMutation(api.vehicles.update);
   const setArchived = useMutation(api.vehicles.setArchived);
@@ -93,9 +93,10 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const plate = cleanPlate(d.plate);
   const fine = typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
+  const ownColour = !!d.color && !PAINTS.some(([hex]) => hex === d.color);
 
   const num = (s: string) => (s.trim() ? Number(s) : undefined);
-  const cc = num(d.cc), tank = num(d.tank), year = num(d.year);
+  const cc = num(d.cc), tank = num(normalizeDecimal(d.tank)), year = num(d.year);
   const bad = {
     cc: cc !== undefined && !(Number.isInteger(cc) && cc >= 1 && cc <= 20_000),
     tank: tank !== undefined && !(tank > 0 && tank <= 1000),
@@ -151,7 +152,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
           <>
             <div className="flex flex-1 flex-col justify-center gap-2 overflow-y-auto px-6 py-8 md:flex-none">
               <h1 className="enter text-3xl font-semibold tracking-tight" style={{ "--i": 4 } as CSSProperties}>{done}</h1>
-              <p className="enter text-sm text-muted-foreground tabular" style={{ "--i": 5 } as CSSProperties}>{[BODIES[d.body].label, FUELS[d.fuelType], cc ? `${cc} cc` : "", plate].filter(Boolean).join(" · ")}</p>
+              <p className="enter text-sm text-muted-foreground tabular" style={{ "--i": 5 } as CSSProperties}>{[BODIES[d.body].label, FUEL_NAMES[d.fuelType], cc ? `${cc} cc` : "", plate].filter(Boolean).join(" · ")}</p>
               {first ? <p className="enter mt-3 max-w-sm text-sm text-muted-foreground" style={{ "--i": 6 } as CSSProperties}>Log a fill-up with its odometer reading, and from the second one on Unfuel works out its mileage and cost per km.</p> : null}
             </div>
             <div className="safe-bottom enter flex flex-col gap-2 px-6 pt-2 pb-5" style={{ "--i": 7 } as CSSProperties}>
@@ -168,7 +169,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
             <div className="flex h-12 shrink-0 items-center justify-between px-2 pt-1 md:absolute md:inset-x-0 md:top-0">
               {step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="Back" onClick={() => go(step - 1)}><ChevronLeft className="size-5" /></Button>
                 : first ? <span /> : <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={onClose}><X className="size-5" /></Button>}
-              {first ? <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void signOut()}>Sign out</Button>
+              {first ? <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void leave()}>Sign out</Button>
                 : editing ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void save()}>Save</Button> : null}
             </div>
             <nav aria-label="Steps" className="flex shrink-0 gap-1 px-6">
@@ -179,7 +180,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
               ))}
             </nav>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-4 md:min-h-72 md:flex-none">
+            <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-4 md:min-h-72 md:flex-none">
               <div key={step} className="step-in mx-auto max-w-md space-y-5" style={{ "--from": from } as CSSProperties}>
                 <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
 
@@ -218,8 +219,8 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                       {/* any other colour: the device's own picker */}
                       <label className="group relative flex size-11 cursor-pointer items-center justify-center">
                         <input type="color" aria-label="Another colour" className="absolute inset-0 size-full cursor-pointer opacity-0" value={d.color ?? "#b9bcc0"} onChange={(e) => set({ color: e.target.value })} />
-                        <span style={d.color && !PAINTS.some(([hex]) => hex === d.color) ? { background: d.color } : undefined} className={cn("flex size-8 items-center justify-center rounded-full text-muted-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent group-focus-within:outline-ring", d.color && !PAINTS.some(([hex]) => hex === d.color) && "outline-foreground")}>
-                          {d.color && !PAINTS.some(([hex]) => hex === d.color) ? null : <Plus className="size-4" />}
+                        <span style={ownColour ? { background: d.color } : undefined} className={cn("flex size-8 items-center justify-center rounded-full text-muted-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent group-focus-within:outline-ring", ownColour && "outline-foreground")}>
+                          {ownColour ? null : <Plus className="size-4" />}
                         </span>
                       </label>
                     </div>
@@ -239,7 +240,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                     <div className="space-y-1.5">
                       <span className="text-sm font-medium">Fuel</span>
                       <div className="grid grid-cols-3 gap-2">
-                        {(Object.keys(FUELS) as (keyof typeof FUELS)[]).map((k) => <Choice key={k} on={d.fuelType === k} onPick={() => set({ fuelType: k })} className="py-2.5 text-center">{FUELS[k]}</Choice>)}
+                        {(Object.keys(FUEL_NAMES) as (keyof typeof FUEL_NAMES)[]).map((k) => <Choice key={k} on={d.fuelType === k} onPick={() => set({ fuelType: k })} className="py-2.5 text-center">{FUEL_NAMES[k]}</Choice>)}
                       </div>
                     </div>
                     <div className="grid grid-cols-3 gap-3">
@@ -270,8 +271,10 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
 export default function VehicleFlowPage() {
   const { id } = useParams();
   const f = useFuel();
+  const { store } = useOffline();
   const goBack = useGoBack();
-  const vehicle = id ? f.vehicles.find((v) => v._id === id) : undefined;
+  // a vehicle made offline is opened by its temporary id; once it has synced, the list knows it by its real one
+  const vehicle = id ? f.vehicles.find((v) => v._id === (store.idMap[id] ?? id)) : undefined;
   if (id && !vehicle) return f.loading ? null : <Navigate to="/vehicles" replace />;
   return <VehicleFlow key={id ?? "new"} vehicle={vehicle} onClose={() => goBack("/vehicles")} />;
 }

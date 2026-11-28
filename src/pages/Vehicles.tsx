@@ -8,10 +8,9 @@ import { Card, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
 import { useMutation } from "@/lib/convex";
-import { errorText } from "@/lib/format";
+import { errorText, FUEL_NAMES } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 
-const FUELS = { petrol: "Petrol", diesel: "Diesel", cng: "CNG" } as const;
 
 export default function VehiclesPage() {
   const f = useFuel();
@@ -41,7 +40,7 @@ export default function VehiclesPage() {
                     <span className={current ? "flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" : "size-5 shrink-0 rounded-full border"}>{current ? <Check className="size-3.5" /> : null}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{v.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground tabular">{[BODIES[bodyOf(v)].label, FUELS[v.fuelType], v.plate, `${count(v._id)} fill-ups`].filter(Boolean).join(" · ")}</span>
+                      <span className="block truncate text-xs text-muted-foreground tabular">{[BODIES[bodyOf(v)].label, FUEL_NAMES[v.fuelType], v.plate, `${count(v._id)} fill-ups`].filter(Boolean).join(" · ")}</span>
                     </span>
                   </button>
                   <Button variant="ghost" size="icon" asChild><Link to={`/vehicles/${v._id}`} aria-label={`Change ${v.name}`}><Pencil className="size-4" /></Link></Button>

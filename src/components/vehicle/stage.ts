@@ -42,7 +42,8 @@ const PAINT = new Set(["Blue", "LightBlue", "White"]);
 
 async function buildCar(body: Body, m: Mats) {
   if (!files.has(body)) files.set(body, loader.loadAsync(`/models/${body}.glb`).then((f) => f.scene));
-  const g = (await files.get(body)!).clone(true);
+  // a fetch that failed is forgotten, so the next time the car is asked for it is fetched again
+  const g = (await files.get(body)!.catch((e: unknown) => { files.delete(body); throw e; })).clone(true);
   g.updateMatrixWorld(true);
   const plates: Plate[] = [];
   g.traverse((o) => {
@@ -151,7 +152,7 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
   const look: Partial<Look> = {};
   /** The vehicle on stage: its size, and half its footprint's diagonal. */
   const size = new THREE.Vector3(1, 1, 1);
-  let holder: THREE.Group | null = null, plates: THREE.Mesh[] = [], across = 1, dist = 5, token = 0, dirty = true, gone = false, raf = 0;
+  let holder: THREE.Group | null = null, plates: THREE.Mesh[] = [], across = 1, dist = 5, token = 0, dirty = true, gone = false, raf = 0, last = 0, idle = 0;
   /** Running animations, by what they move: a new one for the same thing replaces the old. */
   const moving = new Map<string, (now: number) => boolean>();
 
@@ -211,7 +212,7 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
   async function show(body: Body) {
     const mine = ++token, bike = BODIES[body].wheels === 2;
     let model: THREE.Group;
-    try { model = bike ? buildBike(body, m) : await buildCar(body, m); } catch { return; }
+    try { model = bike ? buildBike(body, m) : await buildCar(body, m); } catch { if (mine === token) look.body = undefined; return; }
     if (mine !== token || gone) return;
     const first = !holder;
     clear();
@@ -241,8 +242,13 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
 
   function tick(now: number) {
     raf = requestAnimationFrame(tick);
+    // seconds since the last frame, so the idle turn is as slow on a 120 Hz screen as on a 60 Hz one
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    // one lap of the idle turn, then it rests: nothing is drawn again until something changes
+    if (controls.autoRotate && (idle += dt) > 60 / controls.autoRotateSpeed) controls.autoRotate = false;
     for (const [key, step] of moving) { if (!step(now)) moving.delete(key); dirty = true; }
-    if (controls.update() || dirty) { renderer.render(scene, camera); dirty = false; }
+    if (controls.update(dt) || dirty) { renderer.render(scene, camera); dirty = false; }
   }
 
   function resize() {

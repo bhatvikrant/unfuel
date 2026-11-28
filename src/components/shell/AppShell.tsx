@@ -1,5 +1,6 @@
 import { BarChart3, Fuel as FuelIcon, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { hasVehicle } from "@convex/lib/vehicles";
 import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { FuelProvider, useFuel } from "@/lib/fuel";
 import { applyTheme } from "@/lib/theme";
@@ -48,7 +49,7 @@ function Shell() {
   // "My vehicle" it used to be handed) is asked for one before anything else. Held open until the rider
   // leaves it, so saving the vehicle does not pull the last screen out from under them.
   const [welcome, setWelcome] = useState(false);
-  if (!fuel.loading && !welcome && !fuel.vehicles.some((v) => !v.deletedAt && v.body)) setWelcome(true);
+  if (!fuel.loading && !welcome && !hasVehicle(fuel.vehicles)) setWelcome(true);
   if (fuel.loading) return <FullPageLoader />;
   if (welcome) return <VehicleFlow first vehicle={fuel.vehicle ?? undefined} onClose={() => setWelcome(false)} />;
 
