@@ -7,14 +7,13 @@ import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { currencySymbol } from "@convex/lib/currencies";
 import { ISSUES } from "@convex/lib/fuelRead";
-import { minorToDecimalString } from "@convex/lib/money";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { FillFields, formOf, readForm, useFillForm } from "@/components/fill/FillForm";
+import { FillFields, formOf, readForm, useFillForm, withRead } from "@/components/fill/FillForm";
 import { PhotoStrip, useLocalPhotos } from "@/components/fill/Photos";
 import { Card, Empty, Page, PageHeader, useGoBack } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { isTempId, useMutation, useOfflineStatus, useQuery } from "@/lib/convex";
-import { filledOf, readOnDevice } from "@/lib/deviceRead";
+import { filledOf, marksOf, odometersAround, readOnDevice, vehicleByPlate } from "@/lib/deviceRead";
 import { day, errorText, km, mileage, perKm, quantity, todayISO } from "@/lib/format";
 import { useFuel, type Fill, type Fuel } from "@/lib/fuel";
 
@@ -89,16 +88,12 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
     setBusy("read");
     try {
       const blobs = await Promise.all(urls.map(async (u) => (await fetch(u)).blob()));
-      const before = fuel.done.filter((d) => d.odometerM !== undefined && d.date < fill.date && d.id !== fill._id).sort((a, b) => b.odometerM! - a.odometerM!)[0];
-      const r = await readOnDevice(blobs, { today: todayISO(), currency: fill.currency, prevOdometerM: before?.odometerM });
-      form.setForm((s) => {
-        let next = { ...s, date: r.date ?? s.date, time: r.time ?? s.time, odometer: r.odometerM === undefined ? s.odometer : String(r.odometerM / 1000) };
-        if (r.amountMinor) next = { ...next, amount: minorToDecimalString(r.amountMinor, fill.currency) };
-        if (r.quantityMilli) next = { ...next, quantity: String(r.quantityMilli / 1000) };
-        const a = Number(next.amount), q = Number(next.quantity);
-        return a > 0 && q > 0 ? { ...next, price: String(Number((a / q).toFixed(2))), derived: "price" as const } : next;
+      const r = await readOnDevice(blobs, {
+        today: todayISO(), currency: fill.currency,
+        around: (bill) => odometersAround(fuel.allFills, vehicleByPlate(fuel.vehicles, bill.vehicleNo)?._id ?? form.form.vehicleId, bill.date ?? form.form.date, fill._id),
       });
-      setFilled(filledOf(r));
+      form.setForm((s) => withRead(s, r, fill.currency, fuel.vehicles));
+      setFilled(marksOf(r, fuel.vehicles));
       toast.message(filledOf(r).length ? "Filled in what could be read. Check it, then save." : "Nothing could be read from the photos.");
     } catch {
       toast.error("The photos could not be read on this device");

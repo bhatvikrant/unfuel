@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { vehicleByPlate, type DeviceRead } from "@/lib/deviceRead";
 import { UNIT, type Fuel } from "@/lib/format";
 import type { Fill, Vehicle } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
@@ -58,6 +59,20 @@ function withSum(s: FormState, field: Sum, text: string): FormState {
   const a = num(next.amount), q = num(next.quantity), p = num(next.price);
   const value = target === "price" ? (a && q ? trim(a / q, 2) : "") : target === "quantity" ? (a && p ? trim(a / p, 3) : "") : q && p ? trim(q * p, 2) : "";
   return { ...next, [target]: value, derived: target };
+}
+
+/** The form with what the device read off the photos put in: the rider checks it before anything is saved. */
+export function withRead(s: FormState, r: DeviceRead, currency: string, vehicles: Vehicle[]): FormState {
+  const next = {
+    ...s, vehicleId: vehicleByPlate(vehicles, r.vehicleNo)?._id ?? s.vehicleId,
+    // a bill from another day with no time on it: the time the form had belongs to the other day
+    date: r.date ?? s.date, time: r.time ?? (r.date && r.date !== s.date ? "" : s.time),
+    odometer: r.odometerM === undefined ? s.odometer : String(r.odometerM / 1000),
+    amount: r.amountMinor ? minorToDecimalString(r.amountMinor, currency) : s.amount,
+    quantity: r.quantityMilli ? String(r.quantityMilli / 1000) : s.quantity,
+  };
+  const a = num(next.amount), q = num(next.quantity);
+  return a && q ? { ...next, price: trim(a / q, 2), derived: "price" } : next;
 }
 
 export type FillValues = { vehicleId: string; date: string; time?: string; odometerM?: number; amountMinor: number; quantityMilli: number; fullTank: boolean; missedBefore: boolean; note?: string; stationId: string | null };
@@ -131,7 +146,7 @@ export function FillFields({ api, currencySymbol, fuel, vehicles, filled = [], a
   return (
     <div className="space-y-4">
       {choices.length > 1 ? (
-        <Field label="Vehicle">
+        <Field label="Vehicle" from={filled.includes("vehicleId")}>
           <Select value={form.vehicleId} onValueChange={(v) => set("vehicleId", v)}>
             <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>{choices.map((v) => <SelectItem key={v._id} value={v._id}>{v.name}</SelectItem>)}</SelectContent>
@@ -140,7 +155,7 @@ export function FillFields({ api, currencySymbol, fuel, vehicles, filled = [], a
       ) : null}
       <div className="grid grid-cols-2 gap-3">
         <Field label="Date" from={filled.includes("date")}><Input type="date" value={form.date} onChange={(e) => set("date", e.target.value)} /></Field>
-        <Field label="Time" hint="optional"><Input type="time" value={form.time} onChange={(e) => set("time", e.target.value)} /></Field>
+        <Field label="Time" hint="optional" from={filled.includes("time")}><Input type="time" value={form.time} onChange={(e) => set("time", e.target.value)} /></Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <Field label={`Amount (${currencySymbol})`} from={filled.includes("amountMinor")}>

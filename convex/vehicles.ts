@@ -9,7 +9,7 @@ import { fuelType, vehicleBody, vehicleKind } from "./schema";
 import { ensureSettings } from "./settings";
 
 /** A rider has a handful of vehicles; this is far more than anyone keeps. */
-const MAX_VEHICLES = 50;
+export const MAX_VEHICLES = 50;
 
 const cleanName = (name: string) => {
   const n = name.replace(/\s+/g, " ").trim().slice(0, 40);
