@@ -1,13 +1,13 @@
 import { BarChart3, Fuel as FuelIcon, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
-import { api } from "@convex/_generated/api";
-import { useConvex, useOfflineStatus } from "@/lib/convex";
 import { FuelProvider, useFuel } from "@/lib/fuel";
 import { applyTheme } from "@/lib/theme";
 import { useUsage } from "@/lib/usage";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { VehicleFlow } from "@/pages/VehicleFlow";
+import { FullPageLoader } from "./Gate";
 import { Logo } from "./Logo";
 import { SyncStrip } from "./SyncStatus";
 
@@ -35,8 +35,6 @@ function isActive(pathname: string, to: string) {
 function Shell() {
   const { pathname } = useLocation();
   const fuel = useFuel();
-  const convex = useConvex();
-  const { connected } = useOfflineStatus();
   useUsage();
 
   // screens with a header name themselves (PageHeader); Home has none
@@ -46,13 +44,13 @@ function Shell() {
   const theme = fuel.settings?.theme;
   useEffect(() => { if (theme) applyTheme(theme); }, [theme]);
 
-  // a new account gets its first vehicle here, online, so nothing later has to ask for one
-  const ensured = useRef(false);
-  useEffect(() => {
-    if (ensured.current || fuel.loading || fuel.vehicles.length || !connected) return;
-    ensured.current = true;
-    void convex.mutation(api.vehicles.ensure, {}).catch(() => { ensured.current = false; });
-  }, [fuel.loading, fuel.vehicles.length, connected, convex]);
+  // Every figure belongs to a vehicle, so an account with none that has been set up (new, or still on the
+  // "My vehicle" it used to be handed) is asked for one before anything else. Held open until the rider
+  // leaves it, so saving the vehicle does not pull the last screen out from under them.
+  const [welcome, setWelcome] = useState(false);
+  if (!fuel.loading && !welcome && !fuel.vehicles.some((v) => !v.deletedAt && v.body)) setWelcome(true);
+  if (fuel.loading) return <FullPageLoader />;
+  if (welcome) return <VehicleFlow first vehicle={fuel.vehicle ?? undefined} onClose={() => setWelcome(false)} />;
 
   // weight never changes with state (the label would shift): colour and the tint say which page is open
   const link = (active: boolean) => cn("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-150", active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground");

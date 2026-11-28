@@ -11,7 +11,12 @@ export async function signUp(page: Page, email = `e2e-${Date.now()}-${Math.floor
   await page.goto("/");
   await page.waitForFunction(() => typeof window.__e2eSignIn === "function");
   await page.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signUp", name: "E2E Rider" }), email);
-  await expect(page.getByRole("heading", { name: "My vehicle" })).toBeVisible();
+  // a new account is asked for its vehicle before anything else: take every step as it comes
+  await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Add vehicle" }).click();
+  await page.getByRole("button", { name: "Not now" }).click();
+  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
   return email;
 }
 

@@ -11,9 +11,12 @@ test("no screen scrolls sideways, from a small phone to a desktop, with long nam
   await addTyped(page, { date: "2026-02-03", amount: "1000", fuel: "9.5", odometer: "1300400" });
   // a vehicle and a station with names as long as the fields allow
   await page.goto("/vehicles");
-  await page.getByRole("button", { name: "Edit My vehicle" }).click();
-  await page.getByLabel("Name").fill("Grandfather's 1987 Royal Enfield Bullet 350");
+  await page.getByRole("link", { name: "Change My bike" }).click();
+  await page.getByRole("button", { name: "Step 3 of 6: Name" }).click();
+  await page.getByRole("textbox", { name: "Name" }).fill("Grandfather's 1987 Royal Enfield Bullet 350");
   await page.getByRole("button", { name: "Save" }).click();
+  await expect(page).toHaveURL("/vehicles");
+  const vehicle = await page.getByRole("link", { name: /^Change / }).getAttribute("href");
   await page.goto("/history");
   await page.getByRole("link", { name: /3 Feb/ }).click();
   await page.getByRole("button", { name: "Choose the fuel station" }).click();
@@ -25,7 +28,7 @@ test("no screen scrolls sideways, from a small phone to a desktop, with long nam
   await page.goto("/stations");
   const station = await page.locator('a[href^="/stations/"]').first().getAttribute("href");
 
-  const routes = ["/", "/add", "/history", fill!, "/stats", "/stations", station!, "/vehicles", "/more", "/privacy"];
+  const routes = ["/", "/add", "/history", fill!, "/stats", "/stations", station!, "/vehicles", "/vehicles/new", vehicle!, "/more", "/privacy"];
   for (const size of SIZES) {
     await page.setViewportSize(size);
     for (const route of routes) {

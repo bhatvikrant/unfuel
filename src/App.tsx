@@ -14,6 +14,7 @@ import Landing from "@/pages/Landing";
 import MorePage from "@/pages/More";
 import Privacy from "@/pages/Privacy";
 import { StationPage, StationsPage } from "@/pages/Stations";
+import VehicleFlowPage from "@/pages/VehicleFlow";
 import VehiclesPage from "@/pages/Vehicles";
 
 // Charts (Recharts) load with the screen that draws them, not with the first paint.
@@ -67,6 +68,8 @@ export const router = createBrowserRouter([
           { path: "/stations", element: <StationsPage /> },
           { path: "/stations/:id", element: <StationPage /> },
           { path: "/vehicles", element: <VehiclesPage /> },
+          { path: "/vehicles/new", element: <VehicleFlowPage /> },
+          { path: "/vehicles/:id", element: <VehicleFlowPage /> },
           { path: "/more", element: <MorePage /> },
           { path: "/admin", element: <AdminOnly /> },
           { path: "*", element: <NotFound /> },

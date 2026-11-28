@@ -82,7 +82,8 @@ settings         userId, currency, efficiencyUnit ("km/l" | "l/100km"), theme ("
                  currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unmoney?: { url, auto }
                  index by_user
 vehicles         userId, name, kind ("bike"|"scooter"|"car"|"other"), fuelType ("petrol"|"diesel"|"cng"),
-                 tankMilli?, order, deletedAt?
+                 tankMilli?, body? (the shape, which picks the 3D model and decides kind), color? ("#rrggbb"),
+                 plate?, engineCc?, year?, order, deletedAt?
                  index by_user
 fillUps          userId, vehicleId, status ("reading" | "review" | "done"),
                  source ("photo" = read by AI | "device" = read on the device | "manual"),
