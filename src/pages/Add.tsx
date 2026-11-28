@@ -4,22 +4,22 @@
  * other account gets them read on the device, and checks the form that comes back. Typing is
  * always there. The same screen fixes a fill-up the server refused (`?fix=<op id>`).
  */
-import { Loader2, MapPin, PencilLine } from "lucide-react";
+import { Loader2, MapPin, PencilLine, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { PHOTO_MAX_COUNT, isRealDate } from "@convex/lib/fuelRead";
+import { ISSUES, PHOTO_MAX_COUNT, isRealDate, sameBill } from "@convex/lib/fuelRead";
 import { currencySymbol } from "@convex/lib/currencies";
 import { minorToDecimalString } from "@convex/lib/money";
-import { FillFields, blankForm, readForm, useFillForm, type FormState } from "@/components/fill/FillForm";
+import { FillFields, blankForm, readForm, useFillForm, withRead, type FormState } from "@/components/fill/FillForm";
 import { PhotoButtons, PhotoStrip } from "@/components/fill/Photos";
 import { Card, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useOffline, useOfflineStatus } from "@/lib/convex";
 import { bump } from "@/lib/counters";
-import { filledOf, readOnDevice, type DeviceRead } from "@/lib/deviceRead";
+import { filledOf, marksOf, odometersAround, readOnDevice, vehicleByPlate, type DeviceRead } from "@/lib/deviceRead";
 import { errorText, pricePerUnit, timeHHmm, todayISO } from "@/lib/format";
 import { useFuel, type Fuel } from "@/lib/fuel";
 import { currentPosition } from "@/lib/location";
@@ -145,16 +145,12 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
 
   async function readHere() {
     setStep("reading");
-    const before = fuel.done.filter((d) => d.odometerM !== undefined && d.date <= form.form.date).sort((a, b) => b.odometerM! - a.odometerM!)[0];
-    const r = await readOnDevice(photos.map((p) => p.original), { today: todayISO(), currency: fuel.currency, prevOdometerM: before?.odometerM });
-    setRead(r);
-    form.setForm((s) => {
-      let next = { ...s, date: r.date ?? s.date, time: r.time ?? s.time, odometer: r.odometerM === undefined ? s.odometer : String(r.odometerM / 1000) };
-      if (r.amountMinor) next = { ...next, amount: minorToDecimalString(r.amountMinor, fuel.currency) };
-      if (r.quantityMilli) next = { ...next, quantity: String(r.quantityMilli / 1000) };
-      const a = Number(next.amount), q = Number(next.quantity);
-      return a > 0 && q > 0 ? { ...next, price: String(Number((a / q).toFixed(2))), derived: "price" } : next;
+    const r = await readOnDevice(photos.map((p) => p.original), {
+      today: todayISO(), currency: fuel.currency,
+      around: (bill) => odometersAround(fuel.allFills, vehicleByPlate(fuel.vehicles, bill.vehicleNo)?._id ?? form.form.vehicleId, bill.date ?? form.form.date),
     });
+    setRead(r);
+    form.setForm((s) => withRead(s, r, fuel.currency, fuel.vehicles));
     setStep("form");
   }
 
@@ -171,7 +167,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
       await createManual({
         ...v, stationId: v.stationId ?? undefined, photoIds: [], photoKeys, ...placeArgs,
         source: read && photos.length ? "device" : "manual",
-        billStation: read?.stationName || read?.stationBrand ? { name: read.stationName, brand: read.stationBrand } : undefined,
+        billStation: read?.stationName || read?.stationBrand ? { name: read.stationName, brand: read.stationBrand, address: read.stationAddress } : undefined,
         printed: read ? printed : undefined,
       } as never);
       // how many of the fields the device filled the rider left as they were (the dashboard's read quality)
@@ -184,6 +180,12 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
     }
   }
 
+  // what the bill says that the form cannot show in a field: the wrong vehicle's fuel, a bill already added
+  const onForm = fuel.vehicles.find((v) => v._id === form.form.vehicleId);
+  const warnings = !read ? [] : [
+    read.fuel && onForm && read.fuel !== onForm.fuelType ? "fuel" : null,
+    fuel.allFills.some((f) => f.status === "done" && f.vehicleId === form.form.vehicleId && sameBill(f, { ...read, date: form.form.date })) ? "duplicate" : null,
+  ].filter((w) => w !== null);
   const last = fuel.fills.find((x) => x.status === "done" && x.amountMinor && x.quantityMilli);
   const strip = <PhotoStrip urls={photos.map((p) => p.url)} onRemove={saving ? undefined : (i) => setPhotos((p) => { URL.revokeObjectURL(p[i].url); return p.filter((_, j) => j !== i); })} />;
   const where = place ? <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5 shrink-0" />Location saved, to find the station.</p> : null;
@@ -232,10 +234,15 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
             {read ? (
               <p className="text-sm text-muted-foreground">
                 {filledOf(read).length ? "Filled in what could be read. Check the marked fields and type the rest." : "Nothing could be read from the photos. They are kept with the fill-up; type the numbers from them."}
-                {read.stationName || read.stationBrand ? ` The bill names ${[read.stationBrand, read.stationName].filter(Boolean).join(" · ")}; it is matched to the real station when you save.` : ""}
+                {read.stationName || read.stationBrand ? ` The bill names ${[[read.stationBrand, read.stationName].filter(Boolean).join(" · "), read.stationAddress].filter(Boolean).join(", ")}; it is matched to the real station when you save.` : ""}
               </p>
             ) : null}
-            <FillFields api={form} currencySymbol={currencySymbol(fuel.currency)} fuel={fuel.fuel} vehicles={fuel.vehicles} filled={read ? filledOf(read) : []} at={place}
+            {warnings.length ? (
+              <ul className="space-y-1.5 text-sm text-amber-700 dark:text-amber-400">
+                {warnings.map((w) => <li key={w} className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{ISSUES[w]}</li>)}
+              </ul>
+            ) : null}
+            <FillFields api={form} currencySymbol={currencySymbol(fuel.currency)} fuel={onForm?.fuelType ?? fuel.fuel} vehicles={fuel.vehicles} filled={read ? marksOf(read, fuel.vehicles) : []} at={place}
               prevPrice={last ? pricePerUnit(last.amountMinor!, last.quantityMilli!, last.currency, fuel.fuel) : undefined} />
             {!photos.length ? <PhotoButtons quiet count={0} onFiles={(f) => void onFiles(f)} busy={adding || saving} /> : null}
             {where}

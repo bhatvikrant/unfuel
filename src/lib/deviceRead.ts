@@ -5,26 +5,51 @@
  * fills the form for the rider to check; nothing is saved from here. The engine (src/lib/ocr.ts)
  * is its own chunk, loaded the first time it is needed.
  */
-import type { ReadContext } from "@convex/lib/fuelRead";
+import { plateKey } from "@convex/lib/vehicles";
 import { bump } from "./counters";
-import { pickOdometer, readBill, type BillRead } from "./fuelText";
+import { isBill, pickOdometer, readBill, type BillRead } from "./fuelText";
 
 export type DeviceRead = BillRead & { odometerM?: number };
 /** The fields a read can fill, as the form names them. */
 export const filledOf = (r: DeviceRead): string[] => (["amountMinor", "quantityMilli", "date", "odometerM", "stationName"] as const).filter((k) => r[k] !== undefined);
 
-export async function readOnDevice(photos: Blob[], ctx: Pick<ReadContext, "today" | "currency" | "prevOdometerM" | "nextOdometerM">): Promise<DeviceRead> {
+/** The form's fields a read filled, each marked for the rider to check. */
+export const marksOf = (r: DeviceRead, vehicles: { plate?: string; deletedAt?: number }[]): string[] => [...filledOf(r), ...(r.time ? ["time"] : []), ...(vehicleByPlate(vehicles, r.vehicleNo) ? ["vehicleId"] : [])];
+
+type Neighbours = { prevOdometerM?: number; nextOdometerM?: number };
+
+/** The rider's vehicle with the plate a bill prints, if they have one. */
+export function vehicleByPlate<V extends { plate?: string; deletedAt?: number }>(vehicles: V[], plate: string | undefined): V | undefined {
+  return plate ? vehicles.find((v) => !v.deletedAt && v.plate && plateKey(v.plate) === plateKey(plate)) : undefined;
+}
+
+/** The odometers of a vehicle's fill-ups on the days before and after `date`, as the server compares them (convex/fillUps.ts). */
+export function odometersAround(fills: { _id: string; vehicleId: string; status: string; date: string; odometerM?: number }[], vehicleId: string, date: string, except?: string): Neighbours {
+  const read = fills.filter((f) => f.vehicleId === vehicleId && f._id !== except && f.status === "done" && f.odometerM !== undefined).sort((a, b) => a.date.localeCompare(b.date));
+  return { prevOdometerM: read.findLast((f) => f.date < date)?.odometerM, nextOdometerM: read.find((f) => f.date > date)?.odometerM };
+}
+
+/**
+ * Bills first, on every photo; then the odometer, on the photos that were not a bill. In that
+ * order because the bill's date (and its vehicle number, when it has one) decides which fill-ups
+ * the reading must sit between: `around` answers that for what the bills said.
+ */
+export async function readOnDevice(photos: Blob[], ctx: { today: string; currency: string; around: (bill: BillRead) => Neighbours }): Promise<DeviceRead> {
   const out: DeviceRead = {};
   try {
     const { readText, readDigits } = await import("./ocr");
+    const others: Blob[] = [];
     for (const photo of photos) {
       const bill = await readText<BillRead>(photo, (lines) => { const value = readBill(lines, ctx.today, ctx.currency); return { found: !!value.amountMinor, value }; }, {});
+      // a dashboard has words on it too (the maker's name): only a bill is believed about a station
+      if (!isBill(bill)) { others.push(photo); continue; }
       // the first photo to give each field wins: a second bill photo does not overwrite the first
       for (const k of Object.keys(bill) as (keyof BillRead)[]) if (out[k] === undefined && bill[k] !== undefined) (out as Record<string, unknown>)[k] = bill[k];
-      if (!bill.amountMinor && !bill.quantityMilli && out.odometerM === undefined) {
-        const m = pickOdometer(await readDigits(photo), ctx);
-        if (m !== null) out.odometerM = m;
-      }
+    }
+    const near = ctx.around(out);
+    for (const photo of others) {
+      const m = pickOdometer(await readDigits(photo), near);
+      if (m !== null) { out.odometerM = m; break; }
     }
   } catch {
     // the engine could not load (first use with no signal): the form opens empty

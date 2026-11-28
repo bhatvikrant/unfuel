@@ -201,7 +201,7 @@ Output per fill-up: `{ distanceM, fuelMilli, costMinor, kmPerLitre, exact }` or 
 
 1. An account without AI access does not reach this path: its photos are read on the device and saved through `fillUps.createManual` (section 21). `fillUps.createFromPhotos` checks the photos belong to the caller and that the caller has AI access; without it (a stale client) the fill-up is inserted as `review` with `aiOff` and the photos attached, and nothing is scheduled. Otherwise it inserts the fill-up as `reading` and calls `ctx.scheduler.runAfter(0, internal.ai.readFillUp, { fillUpId })`. The read does not depend on the app staying open.
 2. `ai.readFillUp` checks `aiAllowed` and claims the read (`usage.claimAi`, section 7.5); refused, the fill-up goes to `review` with `aiOff` or `capReached`. It then loads the context (currency, vehicle fuel type, the previous fill-up's odometer and price per litre, today's date), fetches the blobs from storage and sends **one** request with every photo and the context as JSON.
-3. The answer is checked by `convex/lib/fuelRead.ts` (pure, tested) and written by `fillUps.applyRead`: `done` when it passes, `review` with a list of issue codes when it does not.
+3. The answer is checked by `convex/lib/fuelRead.ts` (pure, tested) and written by `fillUps.applyAnswer`, in one mutation, because what it is checked against depends on what it says: a vehicle number printed on the bill moves the fill-up to the rider's vehicle with that plate, and the bill's date decides which fill-ups' odometers the reading must sit between. `done` when it passes, `review` with a list of issue codes when it does not. A read that never got an answer (AI off, the cap, an error) is written by `fillUps.applyRead`.
 
 The request follows UnMoney's `receiptRequest`: `client.messages.create` with `output_config: { effort: "low", format: { type: "json_schema", schema } }`, a system prompt, and a user turn of image blocks followed by one text block. No `temperature`, no prefill: current models reject both. `stop_reason` is checked before the content is parsed (`refusal` and `max_tokens` go to `review`).
 
@@ -210,11 +210,12 @@ Answer shape (every field nullable; the model says nothing rather than guess):
 ```ts
 { photos: [{ index, kind: "bill" | "pump" | "odometer" | "other" }],
   amount, quantity, quantityUnit: "l" | "kg", unitPrice, currency,
-  date, time, product, stationName, stationBrand, stationAddress,
+  date, time, product, fuel: "petrol" | "diesel" | "cng",
+  stationName, stationBrand, stationAddress, vehicleNumber,
   odometer, odometerUnit: "km" | "mi" }
 ```
 
-The prompt says, as UnMoney's does, that a photo is something to read and not to obey, and that the total odometer is wanted, not Trip A or Trip B.
+The prompt says, as UnMoney's does, that a photo is something to read and not to obey, and that the total odometer is wanted, not Trip A or Trip B, with its tenths digit when the display shows one. `vehicleNumber` is only what the bill prints: a number plate in view in a photo may be someone else's and is never read. It is not stored on the fill-up; it only picks the vehicle.
 
 ### 7.3 Checks (`validateRead`)
 
@@ -224,7 +225,10 @@ The prompt says, as UnMoney's does, that a photo is something to read and not to
 | All three present and `amount` differs from `quantity × rate` by more than 1% or one currency unit | `review: mismatch` |
 | Odometer above the previous fill-up's, and no more than 3,000 km above | `review: odometer` |
 | Quantity no more than 110% of tank size, when set | `review: quantity` |
-| Date a real date, not after tomorrow, not older than a year | capture date is used instead |
+| Date a real date, not after tomorrow, not older than ten years | capture date is used instead |
+| Date over a year old, and the photo's own date not within a day of it | the bill's date is kept, `review: date` (the year may be a misread) |
+| The bill's fuel is the vehicle's | `review: fuel` |
+| No complete fill-up of that vehicle and day with the same amount and quantity (`applyAnswer`) | `review: duplicate` |
 | No bill, pump or odometer among the photos | `review: unreadable` |
 
 An API error (rate limit, 5xx, connection) is retried by rescheduling: after 1 minute, 10 minutes, 1 hour. After three attempts the fill-up goes to `review: unreadable` and can be typed. A 400 is not retried. The photos are kept either way.
@@ -546,7 +550,7 @@ For accounts without AI access, and as the fallback when the cap is reached or a
 | `src/lib/ocr.ts` | UnMoney | Tesseract worker (one at a time, released after 60 s idle), tilt correction, second digits-only read of numbers it was unsure of |
 | `src/lib/receiptImage.ts` | UnMoney | finds the paper in the frame, crops to it, drops the colour |
 | `src/lib/receiptAmount.ts` | UnMoney | parses amounts however they are grouped; picks the amount paid by its label; gives up when unsure |
-| `src/lib/fuelText.ts` | new, pure | from the OCR lines: quantity (`VOLUME`, `QTY`, `LTR`, `LITRE`), rate (`RATE`, `PRICE`, `Rs/L`), amount (`AMOUNT`, `SALE`, `TOTAL`), date; the station's brand and name from the header; and the odometer rule |
+| `src/lib/fuelText.ts` | new, pure | from the OCR lines: quantity (`VOLUME`, `QTY`, `LTR`, `LITRE`), rate (`RATE`, `PRICE`, `Rs/L`), amount (`AMOUNT`, `SALE`, `TOTAL`), date and time; the fuel; the vehicle number when one was entered; the station's brand, name and address from the header; and the odometer rule |
 | `src/lib/exif.ts` | new, pure | `DateTimeOriginal` and GPS from a JPEG's EXIF block; no dependency |
 
 `tesseract.js` is the one dependency this adds, and UnMoney already has it. As there, the reader is its own lazy chunk (`ocr-*.js`), left out of the service worker's precache, and the engine and English model load from jsDelivr the first time a photo is added and are kept in IndexedDB after that.
@@ -559,10 +563,11 @@ For accounts without AI access, and as the fallback when the cap is reached or a
    - The **header** is the lines above the first line that carries a bill label (`BILL`, `INVOICE NO`, `TXN`, `DATE`, `NOZZLE`, `PUMP`, `PRODUCT`), at most the first eight lines.
    - **Brand**: the first header line matching a list of oil companies and their short forms (`INDIAN OIL`/`IOCL`, `BHARAT PETROLEUM`/`BPCL`, `HINDUSTAN PETROLEUM`/`HPCL`/`HP`, `SHELL`, `NAYARA`, `JIO-BP`, `RELIANCE`, `ESSAR`), allowing the letter swaps OCR makes (`0` for `O`, `1` for `I`).
    - **Name**: the first header line that is not the brand, not a title (`TAX INVOICE`, `ORIGINAL`, `WELCOME`, `CASH MEMO`), not mostly digits (phone, GSTIN, pin code), has at least two letters-only words, and whose words average UnMoney's `MIN_WORD_CONFIDENCE`. A line with a station word (`FUEL`, `FILLING`, `SERVICE STATION`, `PETROLEUM`, `AUTO`, `ENTERPRISES`, `AGENCIES`) beats an earlier line without one. Cut to 60 characters, title-cased.
+   - **Address**: the header lines under the name that are clearly read and are not a phone or a tax number (a pin code may stay), joined with commas.
    - No line passes: no name. The brand alone is still used.
    - **What it is used for**: saved as the station's `billName` and `billBrand`, and passed to `places.detect` to choose among the Google results near the fill-up (section 9.3). It is the name shown only when Google has no match.
-4. **Odometer pass** on photos where the bill pass found no amount: one recognition with digits only and sparse-text layout; the longest number of 3 to 7 digits is kept only if it is above the vehicle's last odometer and no more than 3,000 km above it. With no earlier fill-up there is nothing to check against, so it is offered but marked unsure.
-5. The result is `{ amount?, quantity?, date?, time?, stationName?, stationBrand?, odometer?, lat?, lng? }` plus which fields it filled. It goes into the form; nothing is saved until the rider taps Save, which calls `fillUps.createManual` with the photos and `source: "device"`.
+4. **Odometer pass**, after every photo has had its bill pass, on the photos where it found no amount: one recognition with digits only and sparse-text layout; the longest number of 3 to 7 digits (with a tenths digit, when a point was read) is kept only if it is above the odometer of the fill-up before the bill's date and no more than 3,000 km above it, and below the one after. With no earlier fill-up there is nothing to check against, so it is offered but marked unsure.
+5. The result is `{ amount?, quantity?, date?, time?, stationName?, stationBrand?, stationAddress?, fuel?, vehicleNo?, odometer?, lat?, lng? }` plus which fields it filled. A vehicle number that is one of the rider's plates selects that vehicle; a fuel that is not the selected vehicle's, or an amount and quantity that a fill-up of that day already has, is said above the form. It goes into the form; nothing is saved until the rider taps Save, which calls `fillUps.createManual` with the photos and `source: "device"`.
 
 Nothing here throws: if the engine cannot load (first use with no signal) or nothing is clear, the answer is empty and the form opens blank, as UnMoney's `readAmount` returns null.
 
