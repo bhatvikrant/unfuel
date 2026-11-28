@@ -1,6 +1,6 @@
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
-import { domMax, LazyMotion } from "framer-motion";
+import { domMax, LazyMotion, MotionConfig } from "framer-motion";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
@@ -80,6 +80,7 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
       <LazyMotion features={domMax} strict>
+        <MotionConfig reducedMotion="user">
         <ConvexAuthProvider client={convex}>
           <OfflineProvider store={store} engine={engine} fallback={<FullPageLoader />}>
             <TooltipProvider delayDuration={300}>
@@ -91,6 +92,7 @@ createRoot(document.getElementById("root")!).render(
             </TooltipProvider>
           </OfflineProvider>
         </ConvexAuthProvider>
+        </MotionConfig>
       </LazyMotion>
     </ErrorBoundary>
   </StrictMode>,
