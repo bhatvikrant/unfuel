@@ -1,20 +1,24 @@
-import { Camera, ChevronRight, CloudOff, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
+import { CalendarDays, Camera, ChevronRight, CloudOff, Coins, Gauge, TrendingDown, TrendingUp, TriangleAlert, type LucideIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { FillRow } from "@/components/fill/FillRow";
-import { Card, Empty, Page } from "@/components/shell/PageHeader";
+import { Card, Chip, Empty, Page, type Tone } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useOffline } from "@/lib/convex";
 import { day, mileage, moneyShort, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { cn } from "@/lib/utils";
 
-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Tile({ label, value, sub, icon, tone, className }: { label: string; value: string; sub?: string; icon: LucideIcon; tone: Tone; className?: string }) {
   return (
-    <div className="min-w-0 rounded-xl bg-card p-3 shadow-card sm:p-4">
-      <div className="truncate text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 truncate text-xl font-semibold tabular tracking-tight sm:text-2xl">{value}</div>
+    <div className={cn("rise tone-wash min-w-0 rounded-xl bg-card p-3 shadow-card sm:p-4", `tone-${tone}`, className)}>
+      <div className="flex min-w-0 items-center gap-2">
+        <Chip icon={icon} tone={tone} className="size-7" />
+        <div className="truncate text-xs text-muted-foreground">{label}</div>
+      </div>
+      <div className="mt-2 truncate text-xl font-semibold tabular tracking-tight sm:text-2xl">{value}</div>
       {sub ? <div className="truncate text-xs text-muted-foreground">{sub}</div> : null}
     </div>
   );
@@ -55,7 +59,7 @@ export default function HomePage() {
   const thisMonth = f.months.find((m) => m.month === month);
   const latest = f.fills.filter((x) => x.status === "done")[0];
   const priceMove = f.facts.price && f.facts.prevPrice ? f.facts.price / f.facts.prevPrice - 1 : 0;
-  const add = <Button size="lg" className="h-12 w-full gap-2 text-base sm:w-auto sm:px-6" asChild><Link to="/add"><Camera className="size-5" /> Add fill-up</Link></Button>;
+  const add = <Button size="lg" className="bg-brand h-12 w-full gap-2 text-base text-white shadow-[0_8px_20px_-8px_var(--brand-b)] hover:brightness-110 sm:w-auto sm:px-6" asChild><Link to="/add"><Camera className="size-5" /> Add fill-up</Link></Button>;
 
   return (
     <Page className="space-y-4">
@@ -85,16 +89,16 @@ export default function HomePage() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            <Tile label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? `last ${Math.min(5, f.stretches.length)} ${f.stretches.length === 1 ? "stretch" : "stretches"}` : "after one more fill-up"} />
-            <Tile label="Cost per km" value={f.headline ? perKm(f.headline, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
-            <div className="col-span-2 sm:col-span-1"><Tile label="This month" value={moneyShort(thisMonth?.spendMinor ?? 0, f.currency)} sub={`${thisMonth?.fills ?? 0} ${thisMonth?.fills === 1 ? "fill-up" : "fill-ups"}`} /></div>
+            <Tile icon={Gauge} tone="teal" label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? `last ${Math.min(5, f.stretches.length)} ${f.stretches.length === 1 ? "stretch" : "stretches"}` : "after one more fill-up"} />
+            <Tile icon={Coins} tone="amber" label="Cost per km" value={f.headline ? perKm(f.headline, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
+            <Tile icon={CalendarDays} tone="violet" className="col-span-2 sm:col-span-1" label="This month" value={moneyShort(thisMonth?.spendMinor ?? 0, f.currency)} sub={`${thisMonth?.fills ?? 0} ${thisMonth?.fills === 1 ? "fill-up" : "fill-ups"}`} />
           </div>
           {!f.stretches.length ? <p className="text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
           <div className="md:hidden">{add}</div>
 
           {f.dip ? (
-            <Card className="flex gap-3">
-              {f.dip.state === "dip" ? <TrendingDown className="mt-0.5 size-5 shrink-0 text-expense" /> : <TrendingUp className="mt-0.5 size-5 shrink-0 text-income" />}
+            <Card className={cn("tone-wash flex gap-3", f.dip.state === "dip" ? "tone-rose" : "tone-emerald")}>
+              <Chip icon={f.dip.state === "dip" ? TrendingDown : TrendingUp} tone={f.dip.state === "dip" ? "rose" : "emerald"} />
               <div className="min-w-0 text-sm">
                 <div className="font-medium">{f.dip.state === "dip" ? `Mileage is down ${percent(f.dip.drop)} since ${day(f.dip.since)}` : "Mileage is back to normal"}</div>
                 <p className="mt-0.5 text-muted-foreground">
@@ -104,16 +108,19 @@ export default function HomePage() {
             </Card>
           ) : null}
           {Math.abs(priceMove) >= 0.005 && f.facts.price ? (
-            <Card className="text-sm">
-              <span className="font-medium">Fuel is {percent(priceMove)} {priceMove > 0 ? "dearer" : "cheaper"}</span>
-              <span className="text-muted-foreground"> than at your fill-up before this one.</span>
+            <Card className="flex items-center gap-3 text-sm">
+              <Chip icon={priceMove > 0 ? TrendingUp : TrendingDown} tone={priceMove > 0 ? "amber" : "emerald"} />
+              <p className="min-w-0">
+                <span className="font-medium">Fuel is {percent(priceMove)} {priceMove > 0 ? "dearer" : "cheaper"}</span>
+                <span className="text-muted-foreground"> than at your fill-up before this one.</span>
+              </p>
             </Card>
           ) : null}
 
           <Card className="p-0">
             <div className="flex items-center justify-between px-4 pt-3">
               <h2 className="text-sm font-medium">Latest fill-ups</h2>
-              <Link to="/history" className="inline-flex items-center text-xs text-muted-foreground hover:text-foreground">All <ChevronRight className="size-3.5" /></Link>
+              <Link to="/history" className="group inline-flex items-center text-xs font-medium text-primary hover:underline">All <ChevronRight className="size-3.5 transition-transform group-hover:translate-x-0.5" /></Link>
             </div>
             <div className="divide-y">{f.fills.filter((x) => x.status === "done").slice(0, 5).map((x) => <FillRow key={x._id} fill={x} />)}</div>
           </Card>

@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export function PageHeader({ title, back, right, className }: { title: string; b
     return () => { document.title = before; };
   }, [title]);
   return (
-    <header className={cn("sticky top-0 z-30 border-b bg-background", className)}>
+    <header className={cn("sticky top-0 z-30 border-b bg-background/85 backdrop-blur-md", className)}>
       <div className="mx-auto flex h-12 max-w-3xl items-center gap-1 px-2">
         <div className="flex w-20 min-w-0 shrink-0 items-center">
           {back ? (
@@ -44,7 +44,15 @@ export function Page({ children, className }: { children: ReactNode; className?:
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 rounded-xl bg-card p-4 shadow-card", className)}>{children}</section>;
+  return <section className={cn("rise min-w-0 rounded-xl bg-card p-4 shadow-card", className)}>{children}</section>;
+}
+
+/** The hue a kind of figure is drawn in (index.css, .tone-*): mileage teal, cost amber, spend violet, places sky. */
+export type Tone = "teal" | "amber" | "violet" | "sky" | "rose" | "emerald";
+
+/** An icon in a square tinted with its tone. */
+export function Chip({ icon: Icon, tone, className }: { icon: LucideIcon; tone: Tone; className?: string }) {
+  return <span className={cn("chip size-8", `tone-${tone}`, className)}><Icon className="size-4" aria-hidden="true" /></span>;
 }
 
 /** A plain statement of what a screen is waiting for or does not have yet, with what to do about it. */

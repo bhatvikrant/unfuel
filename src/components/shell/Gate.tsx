@@ -5,7 +5,7 @@ import { Logo } from "./Logo";
 
 export function FullPageLoader() {
   return (
-    <div className="flex min-h-dvh items-center justify-center" aria-busy="true" aria-label="Loading Unfuel">
+    <div className="app-glow flex min-h-dvh items-center justify-center" aria-busy="true" aria-label="Loading Unfuel">
       <div className="animate-pulse"><Logo size={32} /></div>
     </div>
   );
