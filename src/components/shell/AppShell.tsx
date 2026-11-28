@@ -17,7 +17,7 @@ const tabs = [
   { to: "/stats", icon: BarChart3, label: "Stats" },
   { to: "/more", icon: MoreHorizontal, label: "More" },
 ];
-/** The desktop sidebar's second group: pages a phone reaches from More. */
+/** The desktop sidebar's second group: pages a phone reaches from More. Listed here, they light up themselves, so the sidebar's More is lit only on its own page. */
 const shortcuts = [
   { to: "/stations", icon: MapPin, label: "Stations" },
   { to: "/vehicles", icon: Truck, label: "Vehicles" },
@@ -64,7 +64,7 @@ function Shell() {
         <Button asChild className="mb-4 h-9 justify-start gap-2.5 px-2.5"><NavLink to="/add"><Plus className="size-4" /> Add fill-up</NavLink></Button>
         <nav aria-label="Main" className="flex flex-col gap-0.5">
           {tabs.map((t) => (
-            <NavLink key={t.to} to={t.to} className={link(isActive(pathname, t.to))}>
+            <NavLink key={t.to} to={t.to} className={link(t.to === "/more" ? under(pathname, ["/more"]) : isActive(pathname, t.to))}>
               <t.icon className="size-4" />
               <span className="min-w-0 truncate">{t.label}</span>
               {t.to === "/" && fuel.pending.length ? <span className="ml-auto text-xs tabular text-muted-foreground" aria-label={`${fuel.pending.length} fill-ups waiting`}>{fuel.pending.length}</span> : null}
