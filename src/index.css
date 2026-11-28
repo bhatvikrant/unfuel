@@ -58,8 +58,9 @@
     --card-foreground: oklch(0.145 0 0);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
+    /* petrol teal: white on it is 5.5:1, and it is 5.5:1 as text on the page */
+    --primary: oklch(0.511 0.096 186.4);
+    --primary-foreground: oklch(1 0 0);
     --secondary: oklch(0.97 0 0);
     --secondary-foreground: oklch(0.205 0 0);
     --muted: oklch(0.97 0 0);
@@ -71,7 +72,7 @@
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     /* the focused control's border: 3:1 or more against the page (0.708 was 2.3:1); its halo is this at half strength */
-    --ring: oklch(0.5 0 0);
+    --ring: oklch(0.6 0.118 184.7);
     /* categorical series, in fixed order; validated colorblind-safe on the light surface */
     --chart-1: #2a78d6;
     --chart-2: #eb6834;
@@ -85,7 +86,7 @@
     --radius: 0.625rem;
     --sidebar: oklch(0.985 0 0);
     --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
+    --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: oklch(0.985 0 0);
     --sidebar-accent: oklch(0.97 0 0);
     --sidebar-accent-foreground: oklch(0.205 0 0);
@@ -100,8 +101,8 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
+    --primary: oklch(0.777 0.152 181.9);
+    --primary-foreground: oklch(0.18 0.03 190);
     --secondary: oklch(0.269 0 0);
     --secondary-foreground: oklch(0.985 0 0);
     --muted: oklch(0.269 0 0);
@@ -111,7 +112,7 @@
     --destructive: oklch(0.704 0.191 22.216);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --ring: oklch(0.704 0.14 182.5);
     /* the same eight hues, re-stepped for the dark surface */
     --chart-1: #3987e5;
     --chart-2: #d95926;
@@ -124,7 +125,7 @@
     --chart-rest: oklch(0.45 0 0);
     --sidebar: oklch(0.205 0 0);
     --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
+    --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: oklch(0.985 0 0);
     --sidebar-accent: oklch(0.269 0 0);
     --sidebar-accent-foreground: oklch(0.985 0 0);
@@ -452,3 +453,84 @@ nav { user-select: none; }
   .bento-tile [data-part="ghost"] { opacity: 0; }
   .bento-tile [data-part], .bento-tile [data-caret], .bento-tile [data-press] { animation: none !important; }
 }
+
+/* ---- Unfuel's colour and motion ----
+   The brand is petrol: teal running into blue. --brand-a/-b are the two ends of that gradient; white
+   text on either end is 4.5:1 or more, in both themes, so anything on .bg-brand is white. */
+:root {
+  --brand-a: oklch(0.54 0.1 184);
+  --brand-b: oklch(0.5 0.12 240);
+  /* the same run, light enough to be read as large text on the page */
+  --brand-ink-a: oklch(0.6 0.118 184.7);
+  --brand-ink-b: oklch(0.588 0.158 242);
+  --glow-a: color-mix(in oklch, var(--primary) 13%, transparent);
+  --glow-b: color-mix(in oklch, oklch(0.769 0.188 70) 10%, transparent);
+}
+.dark {
+  --brand-ink-a: oklch(0.855 0.138 181);
+  --brand-ink-b: oklch(0.828 0.111 230);
+  --glow-a: color-mix(in oklch, var(--primary) 16%, transparent);
+  --glow-b: color-mix(in oklch, oklch(0.769 0.188 70) 7%, transparent);
+}
+@utility bg-brand {
+  background-image: linear-gradient(135deg, var(--brand-a), var(--brand-b));
+  color: white;
+}
+@utility text-brand {
+  background-image: linear-gradient(100deg, var(--brand-ink-a), var(--brand-ink-b));
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+/* a wash of the brand colour (and a little amber) fading down from the top of a page; it sits behind the cards */
+@utility app-glow {
+  background-image:
+    radial-gradient(ellipse 70% 22rem at 15% 0, var(--glow-a), transparent),
+    radial-gradient(ellipse 50% 18rem at 95% 0, var(--glow-b), transparent);
+  background-repeat: no-repeat;
+}
+/* the coloured square an icon sits in: tone-* sets the hue, one per kind of figure */
+@utility chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background-color: color-mix(in oklch, var(--tone) 14%, transparent);
+  color: var(--tone-ink);
+}
+.tone-teal { --tone: oklch(0.704 0.14 182.5); --tone-ink: oklch(0.47 0.09 187); }
+.tone-amber { --tone: oklch(0.769 0.188 70); --tone-ink: oklch(0.5 0.12 55); }
+.tone-violet { --tone: oklch(0.606 0.25 292.7); --tone-ink: oklch(0.49 0.22 293); }
+.tone-sky { --tone: oklch(0.685 0.169 237.3); --tone-ink: oklch(0.5 0.134 242.7); }
+.tone-rose { --tone: oklch(0.645 0.246 16.4); --tone-ink: oklch(0.514 0.222 16.9); }
+.tone-emerald { --tone: oklch(0.696 0.17 162.5); --tone-ink: oklch(0.47 0.11 163); }
+.dark .tone-teal { --tone-ink: oklch(0.855 0.138 181); }
+.dark .tone-amber { --tone-ink: oklch(0.879 0.169 91.6); }
+.dark .tone-violet { --tone-ink: oklch(0.811 0.111 293.6); }
+.dark .tone-sky { --tone-ink: oklch(0.828 0.111 230.3); }
+.dark .tone-rose { --tone-ink: oklch(0.81 0.117 11.6); }
+.dark .tone-emerald { --tone-ink: oklch(0.845 0.143 164.9); }
+/* a card's own faint wash of its tone, from the corner its chip sits in */
+.tone-wash { background-image: radial-gradient(ellipse 90% 90% at 0 0, color-mix(in oklch, var(--tone) 10%, transparent), transparent 70%); }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A screen fades in when its route is opened (AppShell keys it by path). Opacity only: a transform
+     here would unpin the sticky headers and fixed bars inside the page while it ran. */
+  .page-in { animation: page-in 220ms ease-out; }
+  /* Cards and tiles rise into place one after another, by their place among their siblings. */
+  .rise { animation: row-in 460ms cubic-bezier(0.23, 1, 0.32, 1) backwards; animation-delay: calc(var(--rise, 0) * 55ms); }
+  .rise:nth-child(2) { --rise: 1; }
+  .rise:nth-child(3) { --rise: 2; }
+  .rise:nth-child(4) { --rise: 3; }
+  .rise:nth-child(5) { --rise: 4; }
+  .rise:nth-child(6) { --rise: 5; }
+  .rise:nth-child(n + 7) { --rise: 6; }
+  /* something that can be opened lifts a little under a mouse */
+  .lift { transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms ease-out; }
+  @media (hover: hover) { .lift:hover { transform: translateY(-2px); box-shadow: var(--shadow-pop); } }
+  /* the mark breathes while the app loads, and drifts on the landing page */
+  .float-slow { animation: float-slow 7s ease-in-out infinite; }
+}
+@keyframes page-in { from { opacity: 0; } }
+@keyframes float-slow { 50% { transform: translateY(-10px); } }

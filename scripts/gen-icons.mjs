@@ -5,7 +5,7 @@
 // - icon-192/512.png: rounded tile with transparent corners, for browsers
 //   and Android launchers that show icons as-is ("any").
 // - icon-maskable-192/512.png: the same mark on a full-bleed tile. Android
-//   crops these into its own shape; the S sits inside the 80% safe zone.
+//   crops these into its own shape; the drop sits inside the 80% safe zone.
 // - apple-touch-icon.png: 180x180 full-bleed, no transparency. iOS applies
 //   its own corner radius and fills transparent pixels with black, so the
 //   rounded version must not be used here.
@@ -13,11 +13,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 const svg = readFileSync(new URL("../public/icon.svg", import.meta.url), "utf8");
-const mark = svg.match(/<path[^>]*\/>/)[0];
-const fill = svg.match(/fill="(#[0-9a-f]{6})"/i)[1];
-
 const rounded = svg;
-const fullBleed = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" fill="${fill}"/>${mark}</svg>`;
+// the same art with square corners: the launcher (or iOS) cuts its own shape out of it
+const fullBleed = svg.replace(' rx="112"', "");
+if (fullBleed === svg) throw new Error("public/icon.svg: the tile's rx=\"112\" was not found");
 
 const targets = [
   ["icon-192.png", rounded, 192],
