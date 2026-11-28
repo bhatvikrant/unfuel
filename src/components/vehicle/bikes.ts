@@ -132,15 +132,18 @@ function cylinder(m: Mats, at: THREE.Vector3, lean: number) {
   return g;
 }
 
-/** Where the number plate hangs: at the back, facing backward. The stage puts the plate itself on it. */
-function plate(g: THREE.Group, y: number, z: number, m: Mats, tilt = 0.12) {
-  const anchor = new THREE.Object3D();
+/**
+ * Where a number plate hangs. The stage puts the plate itself on it. At the back it is the squarer
+ * plate of two lines; at the front (`width` given) a long one of a single line. `tilt` leans its
+ * top toward the bike.
+ */
+function plate(g: THREE.Group, y: number, z: number, m: Mats, tilt = 0.12, width?: number) {
+  const anchor = new THREE.Object3D(), w = width ?? 0.2, h = width ? width * 0.3 : 0.14;
   anchor.position.set(0, y, z);
-  // facing backward, its top leaning forward
-  anchor.rotation.set(-tilt, Math.PI, 0, "YXZ");
-  anchor.add(box(0.21, 0.15, 0.012, m.dark, v3(0, 0, -0.008)));
+  anchor.rotation.set(-tilt, width ? 0 : Math.PI, 0, "YXZ");
+  anchor.add(box(w + 0.01, h + 0.01, 0.012, m.dark, v3(0, 0, -0.008)));
   g.add(anchor);
-  g.userData.plates = [{ anchor, width: 0.2, height: 0.14 }];
+  (g.userData.plates ??= []).push({ anchor, width: w, height: h });
 }
 
 type Chassis = {
@@ -206,6 +209,7 @@ function commuter(m: Mats) {
     ...pipe([v3(-0.09, 0.56, 0.2), v3(-0.12, 0.3, 0.2), v3(-0.14, 0.26, -0.12)], 0.02, m.metal), ...silencer(v3(-0.15, 0.26, -0.12), v3(-0.16, 0.37, -0.74), 0.052, m),
   );
   plate(g, 0.52, zr - 0.33, m);
+  plate(g, 0.67, 0.5, m, 0.3, 0.22);
   return g;
 }
 
@@ -225,6 +229,7 @@ function cruiser(m: Mats) {
     ...pipe([v3(-0.09, 0.56, 0.2), v3(-0.13, 0.3, 0.22), v3(-0.16, 0.25, -0.1)], 0.024, m.metal), ...silencer(v3(-0.17, 0.25, -0.1), v3(-0.2, 0.3, -0.98), 0.056, m),
   );
   plate(g, 0.38, zr - 0.365, m, 0.05);
+  plate(g, 0.71, 0.558, m, 0.4, 0.22);
   return g;
 }
 
@@ -249,6 +254,7 @@ function sport(m: Mats) {
   );
   for (const s of [1, -1]) g.add(tube(v3(s * 0.12, 0.94, 0.5), v3(s * 0.26, 1.02, 0.48), 0.006, m.dark), box(0.09, 0.05, 0.015, m.dark, v3(s * 0.28, 1.03, 0.48)));
   plate(g, 0.62, -0.945, m, 0.3);
+  plate(g, 0.605, 0.915, m, 0.6, 0.17);
   return g;
 }
 
@@ -276,6 +282,7 @@ function adventure(m: Mats) {
     g.add(box(0.05, 0.07, 0.1, m.dark, v3(s * 0.4, head.y + 0.16, head.z - 0.03)));
   }
   plate(g, 0.72, zr - 0.345, m, 0.25);
+  plate(g, 0.76, 0.575, m, 0.3, 0.22);
   return g;
 }
 
@@ -307,6 +314,7 @@ function scooter(m: Mats) {
     g.add(tube(v3(s * 0.14, 0.775, -0.88), v3(s * 0.13, 0.76, -0.62), 0.011, m.metal));
   }
   plate(g, 0.5, -0.935, m, 0.06);
+  plate(g, 0.575, 0.618, m, 0.08, 0.22);
   return g;
 }
 

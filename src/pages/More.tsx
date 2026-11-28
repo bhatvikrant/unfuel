@@ -13,10 +13,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { useConvex, useMutation, useOffline, useOfflineStatus, useRequireOnline } from "@/lib/convex";
+import { useConvex, useMutation, useOfflineStatus, useRequireOnline } from "@/lib/convex";
 import { errorText } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useInstall } from "@/lib/install";
+import { useLeave } from "@/lib/leave";
 
 function Row({ label, sub, children }: { label: string; sub?: string; children?: ReactNode }) {
   return (
@@ -46,10 +47,10 @@ export default function MorePage() {
   const f = useFuel();
   const { signOut } = useAuthActions();
   const convex = useConvex();
-  const { store } = useOffline();
   const status = useOfflineStatus();
   const sync = useSyncText();
   const confirm = useConfirm();
+  const leave = useLeave();
   const requireOnline = useRequireOnline();
   const install = useInstall();
   const update = useMutation(api.settings.update);
@@ -75,12 +76,6 @@ export default function MorePage() {
     }
   }
 
-  async function leave() {
-    const waiting = await store.pendingOnDisk();
-    const kept = store.failed.length;
-    if (waiting + kept && !(await confirm({ title: "Sign out and lose what has not synced?", description: `${waiting + kept} ${waiting + kept === 1 ? "change has" : "changes have"} not reached the server yet, with any photos. Signing out deletes them from this device.`, action: "Sign out anyway" }))) return;
-    await signOut();
-  }
 
   async function deleteAccount() {
     if (!(await confirm({ title: "Delete your account?", description: "Every fill-up, photo, vehicle and station is deleted for good. This cannot be undone.", action: "Delete everything" }))) return;

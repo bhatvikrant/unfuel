@@ -37,8 +37,15 @@ export function VehicleStage({ body, color = PRIMER, plate = "", face, spin, cla
   }, []);
 
   useEffect(() => { if (state === "ready") stage.current?.set({ body, color, plate }); }, [state, body, color, plate]);
-  useEffect(() => { if (face) stage.current?.face(face); }, [face]);
-  useEffect(() => { if (spin) stage.current?.spin(); }, [spin]);
+  // Both wait for the stage: on a slow connection the engine can arrive after the step that asks for the turn.
+  // The first "front" is not sent: the camera starts there, and sending it would stop the idle turn.
+  const faced = useRef(false);
+  useEffect(() => {
+    if (state !== "ready" || !face || (face === "front" && !faced.current)) return;
+    faced.current = true;
+    stage.current?.face(face);
+  }, [state, face]);
+  useEffect(() => { if (state === "ready" && spin) stage.current?.spin(); }, [state, spin]);
 
   if (state === "failed") return <div className={cn("flex items-center justify-center text-sm text-muted-foreground", className)}>{BODIES[body].label}</div>;
   return (
