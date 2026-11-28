@@ -333,6 +333,20 @@ test("the first bill sets the account's currency; later bills in another do not"
   expect((await rider.as.query(api.settings.get, {})).currency).toBe("USD");
 });
 
+test("style choices are kept with the account, start as the stock look, and take only short keys", async () => {
+  const { user } = setup();
+  const a = await user("a@x");
+  const b = await user("b@x");
+  expect(await a.as.query(api.settings.get, {})).toMatchObject({ theme: "system", accent: "neutral", tint: "plain", pattern: "none", corners: "soft", trueBlack: false });
+  await a.as.mutation(api.settings.update, { theme: "dark", accent: "blue", tint: "sage", pattern: "dots", corners: "round", trueBlack: true });
+  // one choice changed leaves the others as they were
+  await a.as.mutation(api.settings.update, { accent: "green" });
+  expect(await a.as.query(api.settings.get, {})).toMatchObject({ theme: "dark", accent: "green", tint: "sage", pattern: "dots", corners: "round", trueBlack: true, currency: "INR" });
+  expect((await b.as.query(api.settings.get, {})).accent).toBe("neutral");
+  for (const bad of ["", "Blue", "url(x)", "a".repeat(21)]) await expect(a.as.mutation(api.settings.update, { pattern: bad })).rejects.toThrow(/style/);
+  expect((await a.as.query(api.settings.get, {})).pattern).toBe("dots");
+});
+
 test("what a rider changes after an AI read is recorded by field name", async () => {
   const { t, user, photo } = setup();
   const rider = await user("rider@x", { aiEnabled: true });

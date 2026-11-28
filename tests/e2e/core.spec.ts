@@ -103,3 +103,45 @@ test("with two vehicles the name on Home picks between them; a vehicle can be de
   await page.getByRole("button", { name: "My bike" }).click();
   await expect(page.getByRole("button", { name: "More for My bike" })).toBeVisible();
 });
+
+test("a style chosen on the Style page shows at once, is kept after a reload, and is gone after signing out", async ({ page }) => {
+  await signUp(page);
+  const html = page.locator("html");
+  const look = () => page.evaluate(() => ({ ...document.documentElement.dataset, primary: document.documentElement.style.getPropertyValue("--primary") }));
+  await page.goto("/more");
+  await page.getByRole("link", { name: /^Style/ }).click();
+  await expect(page).toHaveURL("/more/style");
+  expect(await look()).toMatchObject({ pattern: "none", corners: "soft", primary: "" });
+
+  await page.getByRole("radiogroup", { name: "Accent colour" }).getByRole("radio", { name: "Sky" }).click();
+  await page.getByRole("radiogroup", { name: "Background" }).getByRole("radio", { name: "Sage" }).click();
+  await page.getByRole("radiogroup", { name: "Pattern" }).getByRole("radio", { name: "Dots" }).click();
+  await page.getByRole("combobox", { name: "Corners" }).click();
+  await page.getByRole("option", { name: "Round" }).click();
+  await page.getByRole("combobox", { name: "Mode" }).click();
+  await page.getByRole("option", { name: "Dark" }).click();
+  await page.getByRole("switch", { name: "True black" }).click();
+  await expect(html).toHaveClass(/dark/);
+  await expect(html).toHaveAttribute("data-black", "");
+  expect(await look()).toMatchObject({ tint: "", pattern: "dots", corners: "round", primary: "oklch(0.64 0.19 255)" });
+  await expect(page.getByRole("radio", { name: "Sky" })).toBeChecked();
+
+  // kept with the account: the same after a reload, on another screen
+  await page.goto("/stats");
+  await expect(html).toHaveAttribute("data-pattern", "dots");
+  expect(await look()).toMatchObject({ tint: "", black: "", corners: "round", primary: "oklch(0.64 0.19 255)" });
+
+  // Light has no dark page for True black to change, so the switch goes
+  await page.goto("/more/style");
+  await page.getByRole("combobox", { name: "Mode" }).click();
+  await page.getByRole("option", { name: "Light" }).click();
+  await expect(html).not.toHaveClass(/dark/);
+  await expect(page.getByRole("switch", { name: "True black" })).toHaveCount(0);
+
+  // signed out, the landing page is in the stock look
+  await page.goto("/more");
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "What you get" })).toBeVisible();
+  expect(await look()).toMatchObject({ pattern: "none", corners: "soft", primary: "" });
+  await expect(html).not.toHaveAttribute("data-tint");
+});

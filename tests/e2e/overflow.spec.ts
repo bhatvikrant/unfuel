@@ -30,7 +30,7 @@ test("no screen scrolls sideways, from a small phone to a desktop, with long nam
   await page.goto("/stations");
   const station = await page.locator('a[href^="/stations/"]').first().getAttribute("href");
 
-  const routes = ["/", "/add", "/history", fill!, "/stats", "/stations", station!, "/vehicles", "/vehicles/new", vehicle!, "/more", "/privacy"];
+  const routes = ["/", "/add", "/history", fill!, "/stats", "/stations", station!, "/vehicles", "/vehicles/new", vehicle!, "/more", "/more/style", "/privacy"];
   for (const size of SIZES) {
     await page.setViewportSize(size);
     for (const route of routes) {

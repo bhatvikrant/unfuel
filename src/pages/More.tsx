@@ -1,6 +1,6 @@
 /** Everything that is not a fill-up: vehicles, stations, how figures are shown, UnMoney, installing, exporting, the account. */
 import { useAuthActions } from "@convex-dev/auth/react";
-import { ChevronRight, Download, LogOut, MapPin, ShieldCheck, Smartphone, Trash2, Truck } from "lucide-react";
+import { ChevronRight, Download, LogOut, MapPin, Palette, ShieldCheck, Smartphone, Trash2, Truck } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -19,7 +19,7 @@ import { useFuel } from "@/lib/fuel";
 import { useInstall } from "@/lib/install";
 import { useLeave } from "@/lib/leave";
 
-function Row({ label, sub, children }: { label: string; sub?: string; children?: ReactNode }) {
+export function Row({ label, sub, children }: { label: string; sub?: string; children?: ReactNode }) {
   return (
     <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
       <div className="min-w-0"><div className="truncate text-sm font-medium">{label}</div>{sub ? <div className="text-xs text-muted-foreground">{sub}</div> : null}</div>
@@ -36,7 +36,7 @@ function Nav({ to, icon, label, sub }: { to: string; icon: typeof Truck; label: 
     </Link>
   );
 }
-const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+export const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <section><h2 className="px-1 pb-1.5 text-xs font-medium text-muted-foreground">{title}</h2><Card className="divide-y p-0">{children}</Card></section>
 );
 
@@ -123,15 +123,13 @@ export default function MorePage() {
               <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code} · {c.name}</SelectItem>)}</SelectContent>
             </Select>
           </Row>
-          <Row label="Theme">
-            <Select value={s?.theme ?? "system"} onValueChange={(v) => run(() => update({ theme: v as "system" | "light" | "dark" }))}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="system">System</SelectItem><SelectItem value="light">Light</SelectItem><SelectItem value="dark">Dark</SelectItem></SelectContent>
-            </Select>
-          </Row>
           <Row label="I usually fill the tank" sub="New fill-ups start with Full tank on.">
             <Switch checked={s?.fullTankDefault ?? false} onCheckedChange={(v) => run(() => update({ fullTankDefault: v }))} aria-label="I usually fill the tank" />
           </Row>
+        </Group>
+
+        <Group title="How the app looks">
+          <Nav to="/more/style" icon={Palette} label="Style" sub="Light or dark, accent, background" />
         </Group>
 
         <Group title="UnMoney">
