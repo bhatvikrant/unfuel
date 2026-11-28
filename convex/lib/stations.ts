@@ -98,3 +98,23 @@ export function stationName(s: StationNames): string {
   return s.billBrand ? `${s.billBrand} station` : "Fuel station";
 }
 export const stationAddress = (s: StationNames): string | undefined => s.googleAddress ?? s.billAddress;
+
+/**
+ * Where a station search looks around, best guess first: where the fill-up was made; failing that,
+ * where the rider is now; failing that, where they last filled up. Only the first two are "here":
+ * a list of stations nearby, and distances, mean something from those and nothing from the third.
+ */
+export function searchOrigin(fill: LatLng | null, device: LatLng | null, last: LatLng | null): { at: LatLng; here: boolean } | null {
+  const here = fill ?? device;
+  return here ? { at: here, here: true } : last ? { at: last, here: false } : null;
+}
+
+/** Where the rider last filled up: the place of the station on their latest fill-up that has one. */
+export function lastPlace(fills: { date: string; time?: string; stationId?: string }[], placeOf: (stationId: string) => LatLng | null): LatLng | null {
+  const latest = [...fills].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""));
+  for (const f of latest) {
+    const at = f.stationId ? placeOf(f.stationId) : null;
+    if (at) return at;
+  }
+  return null;
+}

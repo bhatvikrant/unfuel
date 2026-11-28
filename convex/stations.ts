@@ -50,6 +50,23 @@ export const merge = mutation({
   },
 });
 
+/**
+ * Delete a station. Its fill-ups stay, with no station: marked as the rider's choice, so detection
+ * does not put one back. Picking the same Google place again later brings the station back.
+ */
+export const remove = mutation({
+  args: { id: v.id("stations") },
+  handler: async (ctx, { id }) => {
+    const userId = await requireUserId(ctx);
+    await own(ctx, userId, id);
+    for await (const f of ctx.db.query("fillUps").withIndex("by_stationId", (q) => q.eq("stationId", id))) {
+      await ctx.db.patch("fillUps", f._id, { stationId: undefined, stationSetBy: "user" });
+    }
+    await ctx.db.patch("stations", id, { deletedAt: Date.now() });
+    return null;
+  },
+});
+
 /** A station Google does not have, by the name the rider typed, set on a fill-up. */
 export const chooseCustom = mutation({
   args: { fillUpId: v.optional(v.id("fillUps")), name: v.string(), clientKey: v.optional(v.string()) },

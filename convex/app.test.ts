@@ -358,6 +358,26 @@ test("a station the rider chose is never replaced by detection; one Google place
   expect(await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: one, by: "auto", place })).toBeNull();
 });
 
+test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
+  const { t, user } = setup();
+  const a = await user("a@x"), b = await user("b@x");
+  const place = { placeId: "ChIJabcdefghijkl", name: "HP Petrol Pump", address: "Koramangala" };
+  const fill = await a.as.mutation(api.fillUps.createManual, { ...typed, lat: 12.935, lng: 77.625 });
+  const station = (await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: fill, by: "auto", place }))!;
+
+  await expect(b.as.mutation(api.stations.remove, { id: station })).rejects.toThrow(/Not found/);
+  await a.as.mutation(api.stations.remove, { id: station });
+  expect(await a.as.query(api.stations.list, {})).toEqual([]);
+  const kept = await a.as.query(api.fillUps.get, { id: fill });
+  expect(kept).not.toBeNull();
+  expect(kept?.stationId).toBeUndefined();
+  expect(await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: fill, by: "auto", place })).toBeNull();
+
+  // chosen again by the rider, the same place is the same station, brought back
+  expect(await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: fill, by: "user", place })).toBe(station);
+  expect(await a.as.query(api.stations.list, {})).toHaveLength(1);
+});
+
 test("an UnMoney link must be UnMoney's, and only its last four characters come back", async () => {
   const { user } = setup();
   const a = await user("a@x");
