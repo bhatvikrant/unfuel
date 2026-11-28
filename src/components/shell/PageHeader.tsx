@@ -31,7 +31,7 @@ export function PageHeader({ title, back, right, className }: { title: string; b
             </Button>
           ) : null}
         </div>
-        <h1 className="min-w-0 flex-1 truncate text-center font-semibold">{title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold tracking-tight">{title}</h1>
         <div className="flex w-20 shrink-0 items-center justify-end gap-0.5">{right}</div>
       </div>
     </header>
@@ -44,22 +44,23 @@ export function Page({ children, className }: { children: ReactNode; className?:
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("rise min-w-0 rounded-xl bg-card p-4 shadow-card", className)}>{children}</section>;
+  return <section className={cn("min-w-0 rounded-xl bg-card p-4 shadow-card", className)}>{children}</section>;
 }
 
-/** The hue a kind of figure is drawn in (index.css, .tone-*): mileage teal, cost amber, spend violet, places sky. */
-export type Tone = "teal" | "amber" | "violet" | "sky" | "rose" | "emerald";
+/** What an icon is saying, when it says something: good news, a warning, a problem. Most icons say nothing and stay grey. */
+export type Tone = "good" | "warn" | "bad";
+const toneText: Record<Tone, string> = { good: "text-good", warn: "text-warn", bad: "text-destructive" };
 
-/** An icon in a square tinted with its tone. */
-export function Chip({ icon: Icon, tone, className }: { icon: LucideIcon; tone: Tone; className?: string }) {
-  return <span className={cn("chip size-8", `tone-${tone}`, className)}><Icon className="size-4" aria-hidden="true" /></span>;
+/** An icon in a square tinted with its own colour (index.css, chip). */
+export function Chip({ icon: Icon, tone, className }: { icon: LucideIcon; tone?: Tone; className?: string }) {
+  return <span className={cn("chip size-8", tone ? toneText[tone] : "text-muted-foreground", className)}><Icon className="size-4" aria-hidden="true" /></span>;
 }
 
 /** A plain statement of what a screen is waiting for or does not have yet, with what to do about it. */
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-12 text-center">
-      <p className="font-medium">{title}</p>
+      <p className="font-medium tracking-tight">{title}</p>
       {children ? <p className="max-w-sm text-sm text-muted-foreground">{children}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}
     </div>

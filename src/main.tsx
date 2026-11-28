@@ -1,6 +1,5 @@
 import { ConvexAuthProvider } from "@convex-dev/auth/react";
 import { ConvexReactClient } from "convex/react";
-import { domMax, LazyMotion, MotionConfig } from "framer-motion";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { RouterProvider } from "react-router";
@@ -79,21 +78,17 @@ document.addEventListener("touchstart", () => {}, { passive: true });
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      <LazyMotion features={domMax} strict>
-        <MotionConfig reducedMotion="user">
-        <ConvexAuthProvider client={convex}>
-          <OfflineProvider store={store} engine={engine} fallback={<FullPageLoader />}>
-            <TooltipProvider delayDuration={300}>
-              <ConfirmProvider>
-                <RouterProvider router={router} />
-                {/* On phones, sit above the tab bar and the home indicator. */}
-                <Toaster position="bottom-center" closeButton mobileOffset={{ bottom: "calc(var(--tabbar-h) + 1rem)" }} />
-              </ConfirmProvider>
-            </TooltipProvider>
-          </OfflineProvider>
-        </ConvexAuthProvider>
-        </MotionConfig>
-      </LazyMotion>
+      <ConvexAuthProvider client={convex}>
+        <OfflineProvider store={store} engine={engine} fallback={<FullPageLoader />}>
+          <TooltipProvider delayDuration={300}>
+            <ConfirmProvider>
+              <RouterProvider router={router} />
+              {/* On phones, sit above the tab bar and the home indicator. */}
+              <Toaster position="bottom-center" closeButton mobileOffset={{ bottom: "calc(var(--tabbar-h) + 1rem)" }} />
+            </ConfirmProvider>
+          </TooltipProvider>
+        </OfflineProvider>
+      </ConvexAuthProvider>
     </ErrorBoundary>
   </StrictMode>,
 );
