@@ -34,7 +34,6 @@
     "cn": "^0.4.0",
     "convex": "^1.46.0",
     "date-fns": "^4.4.0",
-    "framer-motion": "^14.2.0",
     "lucide-react": "^1.57.0",
     "radix-ui": "^1.8.1",
     "react": "^19.2.8",

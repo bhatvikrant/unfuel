@@ -25,26 +25,27 @@ function since(months: number): string {
   return todayISO(d);
 }
 
-const config: ChartConfig = { value: { label: "Value", color: "var(--chart-1)" } };
+// one colour for every chart here: each draws a single series, and its title says which
+const config: ChartConfig = { value: { label: "Value", color: "var(--brand)" } };
 const axis = { tickLine: false, axisLine: false } as const;
 // charts draw themselves in, unless the device asks for less motion
-const draw = { isAnimationActive: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 900, animationEasing: "ease-out" } as const;
+const draw = { isAnimationActive: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 600, animationEasing: "ease-out" } as const;
 /** A line's colour fading out beneath it. */
 const fade = (id: string, color: string) => (
   <defs>
     <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stopColor={color} stopOpacity={0.3} />
+      <stop offset="0" stopColor={color} stopOpacity={0.18} />
       <stop offset="1" stopColor={color} stopOpacity={0} />
     </linearGradient>
   </defs>
 );
 const tick = (n: number) => (Math.abs(n) >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n * 10) / 10));
 
-function Chart({ title, hint, value, color, children }: { title: string; hint?: string; value?: string; color: string; children: React.ReactElement }) {
+function Chart({ title, hint, value, children }: { title: string; hint?: string; value?: string; children: React.ReactElement }) {
   return (
     <Card>
       <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <h2 className="flex min-w-0 items-center gap-2 text-sm font-medium"><span className="size-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" /><span className="truncate">{title}</span></h2>
+        <h2 className="min-w-0 truncate text-sm font-medium">{title}</h2>
         {value ? <span className="shrink-0 text-sm font-semibold tabular">{value}</span> : null}
       </div>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
@@ -108,26 +109,26 @@ export default function StatsPage() {
 
         {points.length ? (
           <>
-            <Chart color="var(--chart-1)" title={`Mileage (${unit})`} hint="Each stretch, with the average of the last five as a line. Estimates are the hollow dots." value={overall ? `${overall.exact ? "" : "≈ "}${mileage(overall, f.unit, f.fuel)}` : undefined}>
+            <Chart title={`Mileage (${unit})`} hint="Each stretch, with the average of the last five as a line. Estimates are the hollow dots." value={overall ? `${overall.exact ? "" : "≈ "}${mileage(overall, f.unit, f.fuel)}` : undefined}>
               <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
-                <YAxis {...axis} width={36} tickFormatter={tick} domain={["auto", "auto"]} />
+                <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
                 <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={`${payload[0].payload.s.exact ? "" : "≈ "}${mileage(payload[0].payload.s, f.unit, f.fuel)}`} /> : null)} />
-                {fade("fade-mileage", "var(--chart-1)")}
-                <Area dataKey="average" type="monotone" stroke="var(--chart-1)" strokeWidth={2} fill="url(#fade-mileage)" dot={false} {...draw} />
-                <Scatter dataKey="exact" fill="var(--chart-1)" {...draw} />
-                <Scatter dataKey="estimate" fill="var(--background)" stroke="var(--chart-1)" strokeWidth={1.5} {...draw} />
+                {fade("fade-mileage", "var(--brand)")}
+                <Area dataKey="average" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-mileage)" dot={false} {...draw} />
+                <Scatter dataKey="exact" fill="var(--brand)" {...draw} />
+                <Scatter dataKey="estimate" fill="var(--background)" stroke="var(--brand)" strokeWidth={1.5} {...draw} />
               </ComposedChart>
             </Chart>
-            <Chart color="var(--chart-2)" title="Cost per km" value={overall ? perKm(overall, f.currency) : undefined}>
+            <Chart title="Cost per km" value={overall ? perKm(overall, f.currency) : undefined}>
               <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
-                <YAxis {...axis} width={36} tickFormatter={tick} domain={["auto", "auto"]} />
+                <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
                 <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={perKm(payload[0].payload.s, f.currency)} /> : null)} />
-                {fade("fade-cost", "var(--chart-2)")}
-                <Area dataKey="cost" type="monotone" stroke="var(--chart-2)" strokeWidth={2} fill="url(#fade-cost)" dot={{ r: 2.5, fill: "var(--chart-2)" }} {...draw} />
+                {fade("fade-cost", "var(--brand)")}
+                <Area dataKey="cost" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-cost)" dot={{ r: 2.5, fill: "var(--brand)" }} {...draw} />
               </ComposedChart>
             </Chart>
           </>
@@ -136,37 +137,37 @@ export default function StatsPage() {
         )}
 
         {prices.length > 1 ? (
-          <Chart color="var(--chart-3)" title={`Price per ${UNIT[f.fuel]}`} value={money(prices[prices.length - 1].value * one, f.currency)}>
+          <Chart title={`Price per ${UNIT[f.fuel]}`} value={money(prices[prices.length - 1].value * one, f.currency)}>
             <ComposedChart data={prices} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
-              <YAxis {...axis} width={36} tickFormatter={tick} domain={["auto", "auto"]} />
+              <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
               <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={money(payload[0].payload.value * one, f.currency)} /> : null)} />
-              {fade("fade-price", "var(--chart-3)")}
-              <Area dataKey="value" type="monotone" stroke="var(--chart-3)" strokeWidth={2} fill="url(#fade-price)" dot={false} {...draw} />
+              {fade("fade-price", "var(--brand)")}
+              <Area dataKey="value" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-price)" dot={false} {...draw} />
             </ComposedChart>
           </Chart>
         ) : null}
 
         {monthly.length ? (
           <>
-            <Chart color="var(--chart-4)" title="Spend per month" value={moneyShort(spend, f.currency)}>
+            <Chart title="Spend per month" value={moneyShort(spend, f.currency)}>
               <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
-                <YAxis {...axis} width={36} tickFormatter={tick} />
+                <YAxis {...axis} width={44} tickFormatter={tick} />
                 <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={moneyShort(payload[0].payload.spend * one, f.currency)} /> : null)} />
-                <Bar dataKey="spend" fill="var(--chart-4)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
+                <Bar dataKey="spend" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
               </BarChart>
             </Chart>
             {monthly.some((m) => m.distance) ? (
-              <Chart color="var(--chart-5)" title="Distance per month" value={overall ? km(overall.distanceM) : undefined}>
+              <Chart title="Distance per month" value={overall ? km(overall.distanceM) : undefined}>
                 <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
-                  <YAxis {...axis} width={36} tickFormatter={tick} />
+                  <YAxis {...axis} width={44} tickFormatter={tick} />
                   <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={km(payload[0].payload.distance * 1000)} /> : null)} />
-                  <Bar dataKey="distance" fill="var(--chart-5)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
+                  <Bar dataKey="distance" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
                 </BarChart>
               </Chart>
             ) : null}

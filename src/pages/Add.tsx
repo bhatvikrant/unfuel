@@ -237,7 +237,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
             ) : null}
             <FillFields api={form} currencySymbol={currencySymbol(fuel.currency)} fuel={fuel.fuel} vehicles={fuel.vehicles} filled={read ? filledOf(read) : []} at={place}
               prevPrice={last ? pricePerUnit(last.amountMinor!, last.quantityMilli!, last.currency, fuel.fuel) : undefined} />
-            {!photos.length ? <PhotoButtons count={0} onFiles={(f) => void onFiles(f)} busy={adding || saving} /> : null}
+            {!photos.length ? <PhotoButtons quiet count={0} onFiles={(f) => void onFiles(f)} busy={adding || saving} /> : null}
             {where}
             <Button size="lg" className="h-12 w-full text-base" disabled={saving || adding} onClick={() => void saveTyped()}>{saving ? "Saving…" : "Save fill-up"}</Button>
           </Card>

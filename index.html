@@ -5,8 +5,8 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#fbfaf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0f0e0c" media="(prefers-color-scheme: dark)" />
     <!-- Dark mode is a class on <html> (src/lib/theme.ts keeps it in step with the rider's setting). Set it
          here, before the first paint, so a dark-mode device never flashes the light theme while the app
          loads. vercel.json's Content-Security-Policy names this script by its hash: tests/unit/csp.test.ts
@@ -26,12 +26,13 @@
          connection shows the app (in the right theme) while the bundle downloads, instead of a blank
          page. React replaces it on its first render. -->
     <style>
-      html { background: #ffffff; color: #0a0a0a; }
-      html.dark { background: #0a0a0a; color: #fafafa; }
+      html { background: #fbfaf9; color: #181714; }
+      html.dark { background: #0f0e0c; color: #f1f0ed; }
       .boot { display: flex; min-height: 100vh; min-height: 100dvh; align-items: center; justify-content: center; }
-      .boot-mark { display: inline-flex; align-items: center; gap: 10px; animation: boot-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; font: 600 17px/1.5 "Geist Variable", system-ui, -apple-system, sans-serif; letter-spacing: -0.025em; }
-      .boot-mark rect { fill: url(#boot-g); }
-      .boot-mark path { fill: #fff; }
+      .boot-mark { display: inline-flex; align-items: center; gap: 8px; animation: boot-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite; font: 600 15px/1.5 "Geist Variable", system-ui, -apple-system, sans-serif; letter-spacing: -0.025em; }
+      .boot-mark rect { fill: #181714; }
+      html.dark .boot-mark rect { fill: #2f2e2a; }
+      .boot-mark path { fill: #f79133; }
       @keyframes boot-pulse { 50% { opacity: 0.5; } }
       @media (prefers-reduced-motion: reduce) { .boot-mark { animation: none; } }
     </style>
@@ -40,7 +41,7 @@
     <div id="root">
       <div class="boot" aria-busy="true" aria-label="Loading Unfuel">
         <span class="boot-mark">
-          <svg width="32" height="32" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="boot-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14b8a6" /><stop offset="1" stop-color="#0369a1" /></linearGradient></defs><rect width="512" height="512" rx="112" /><path d="M256 104 162.4 246.5A112 112 0 1 0 349.6 246.5z" /></svg>
+          <svg width="28" height="28" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" /><path d="M256 104 162.4 246.5A112 112 0 1 0 349.6 246.5z" /></svg>
           Unfuel
         </span>
       </div>

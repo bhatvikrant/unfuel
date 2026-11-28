@@ -10,7 +10,7 @@ export function applyTheme(theme: Theme): void {
   const dark = theme === "dark" || (theme === "system" && scheme.matches);
   document.documentElement.classList.toggle("dark", dark);
   const paper = getComputedStyle(document.documentElement).getPropertyValue("--background").trim();
-  if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0a0a0a" : "#ffffff"));
+  if (paper) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0f0e0c" : "#fbfaf9"));
 }
 
 export function storedTheme(): Theme {
