@@ -37,7 +37,7 @@ export function Tile({ label, value, sub, delta, info, small }: { label: string;
       <div className="mt-1 flex items-baseline gap-2">
         <span className={cn("font-semibold tabular-nums truncate", small ? "text-lg" : "text-xl sm:text-2xl")}>{value}</span>
         {delta != null && Number.isFinite(delta) ? (
-          <span className={cn("inline-flex items-center text-xs tabular-nums", delta >= 0 ? "text-income" : "text-expense")}>
+          <span className={cn("inline-flex items-center text-xs tabular-nums", delta >= 0 ? "text-good" : "text-destructive")}>
             {delta >= 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
             {fmtPct(Math.abs(delta))}
           </span>

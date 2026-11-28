@@ -47,7 +47,7 @@ export function StationsPage() {
                 const fig = figures.get(s._id);
                 return (
                   <Link key={s._id} to={`/stations/${s._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-muted/60">
-                    <span className="chip tone-sky size-8"><MapPin className="size-4" aria-hidden="true" /></span>
+                    <span className="chip size-8 text-muted-foreground"><MapPin className="size-4" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{stationName(s)}</div>
                       <div className="truncate text-xs text-muted-foreground">{fig?.versus !== null && fig?.versus !== undefined ? versus(fig.versus) : stationAddress(s) ?? "No address"}</div>

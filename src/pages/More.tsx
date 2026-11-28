@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { CURRENCIES } from "@convex/lib/currencies";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { Card, Chip, Page, PageHeader, type Tone } from "@/components/shell/PageHeader";
+import { Card, Chip, Page, PageHeader } from "@/components/shell/PageHeader";
 import { useSyncText } from "@/components/shell/SyncStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,17 +26,17 @@ function Row({ label, sub, children }: { label: string; sub?: string; children?:
     </div>
   );
 }
-function Nav({ to, icon, tone, label, sub }: { to: string; icon: typeof Truck; tone: Tone; label: string; sub?: string }) {
+function Nav({ to, icon, label, sub }: { to: string; icon: typeof Truck; label: string; sub?: string }) {
   return (
     <Link to={to} className="group flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60">
-      <Chip icon={icon} tone={tone} />
+      <Chip icon={icon} />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{label}</span>{sub ? <span className="block truncate text-xs text-muted-foreground">{sub}</span> : null}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
     </Link>
   );
 }
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="rise"><h2 className="px-1 pb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h2><Card className="divide-y p-0 [animation:none]">{children}</Card></section>
+  <section><h2 className="px-1 pb-1.5 text-xs font-medium text-muted-foreground">{title}</h2><Card className="divide-y p-0">{children}</Card></section>
 );
 
 /** RFC 4180: a field with a comma, a quote or a line break is quoted, and quotes inside it doubled. */
@@ -98,7 +98,7 @@ export default function MorePage() {
       <PageHeader title="More" />
       <Page className="space-y-5">
         <Card className="flex min-w-0 items-center gap-3">
-          {f.me?.image ? <img src={f.me.image} alt="" className="size-10 shrink-0 rounded-full" referrerPolicy="no-referrer" /> : <span className="bg-brand flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-medium">{(f.me?.name ?? f.me?.email ?? "?").slice(0, 1).toUpperCase()}</span>}
+          {f.me?.image ? <img src={f.me.image} alt="" className="size-10 shrink-0 rounded-full" referrerPolicy="no-referrer" /> : <span className="flex size-10 bg-muted shrink-0 items-center justify-center rounded-full text-sm font-medium">{(f.me?.name ?? f.me?.email ?? "?").slice(0, 1).toUpperCase()}</span>}
           <div className="min-w-0">
             <div className="truncate text-sm font-medium">{f.me?.name ?? "Your account"}</div>
             <div className="truncate text-xs text-muted-foreground">{f.me?.email}</div>
@@ -106,9 +106,9 @@ export default function MorePage() {
         </Card>
 
         <Group title="Your log">
-          <Nav to="/vehicles" icon={Truck} tone="teal" label="Vehicles" sub={f.vehicle ? `Current: ${f.vehicle.name}` : undefined} />
-          <Nav to="/stations" icon={MapPin} tone="sky" label="Stations" sub={`${f.stations.length} ${f.stations.length === 1 ? "station" : "stations"}`} />
-          {f.me?.superadmin ? <Nav to="/admin" icon={ShieldCheck} tone="violet" label="Superadmin" sub="Usage, AI cost and access" /> : null}
+          <Nav to="/vehicles" icon={Truck} label="Vehicles" sub={f.vehicle ? `Current: ${f.vehicle.name}` : undefined} />
+          <Nav to="/stations" icon={MapPin} label="Stations" sub={`${f.stations.length} ${f.stations.length === 1 ? "station" : "stations"}`} />
+          {f.me?.superadmin ? <Nav to="/admin" icon={ShieldCheck} label="Superadmin" sub="Usage, AI cost and access" /> : null}
         </Group>
 
         <Group title="Reading photos">
