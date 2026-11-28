@@ -107,7 +107,11 @@ export const update = mutation({
   },
 });
 
-/** Archive (its fill-ups stay) or bring back. The current vehicle moves on when it is archived. */
+/**
+ * Archive (its fill-ups stay) or bring back. Any vehicle can be archived, the last one too. When the
+ * current one is, no other is named in its place: the app shows the first one left, and asks for a
+ * vehicle (or to bring one back) when none is.
+ */
 export const setArchived = mutation({
   args: { id: v.id("vehicles"), archived: v.boolean(), clientKey: v.optional(v.string()) },
   handler: async (ctx, { id, archived }) => {
@@ -115,10 +119,7 @@ export const setArchived = mutation({
     await own(ctx, userId, id);
     await ctx.db.patch("vehicles", id, { deletedAt: archived ? Date.now() : undefined });
     const settings = await ensureSettings(ctx, userId);
-    if (archived && settings.currentVehicleId === id) {
-      await ctx.db.patch("settings", settings._id, { currentVehicleId: undefined });
-      await vehicleFor(ctx, userId);
-    }
+    if (archived && settings.currentVehicleId === id) await ctx.db.patch("settings", settings._id, { currentVehicleId: undefined });
     return null;
   },
 });

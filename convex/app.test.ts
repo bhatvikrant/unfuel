@@ -102,6 +102,22 @@ test("deleting a vehicle takes its fill-ups with it and leaves the others alone"
   expect(await a.as.query(api.vehicles.list, {})).toHaveLength(1);
 });
 
+test("the only vehicle can be archived: nothing is made in its place, and it can be brought back", async () => {
+  const { user } = setup();
+  const a = await user("a@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const fill = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike });
+  await a.as.mutation(api.vehicles.setArchived, { id: bike, archived: true });
+  const all = await a.as.query(api.vehicles.list, {});
+  expect(all).toHaveLength(1);
+  expect(all[0].deletedAt).toBeDefined();
+  expect((await a.as.query(api.settings.get, {}))?.currentVehicleId).toBeNull();
+  // its fill-ups stay
+  expect((await a.as.query(api.fillUps.list, {})).map((f) => f._id)).toEqual([fill]);
+  await a.as.mutation(api.vehicles.setArchived, { id: bike, archived: false });
+  expect((await a.as.query(api.vehicles.list, {}))[0].deletedAt).toBeUndefined();
+});
+
 test("a fill-up deleted with its vehicle cannot be brought back", async () => {
   const { t, user } = setup();
   const a = await user("a@x");
