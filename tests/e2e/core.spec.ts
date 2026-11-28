@@ -93,4 +93,13 @@ test("with two vehicles the name on Home picks between them; a vehicle can be de
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
   await expect(page.getByRole("button", { name: "My bike" })).toHaveCount(0);
+
+  // the only vehicle can be archived too: the app then asks for one, and offers this one back
+  await page.goto("/vehicles");
+  await page.getByRole("button", { name: "More for My bike" }).click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  await page.getByRole("button", { name: "Archive", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
+  await page.getByRole("button", { name: "My bike" }).click();
+  await expect(page.getByRole("button", { name: "More for My bike" })).toBeVisible();
 });

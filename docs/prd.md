@@ -203,7 +203,7 @@ Finding the station needs a connection. A fill-up saved offline keeps its locati
 
 The first thing a new account does is add its vehicle: nothing else in the app opens until it has one. The flow is a few short steps under a 3D model that changes with each answer: two- or four-wheeler, shape (scooter, commuter, cruiser, sports, adventure; hatchback, sedan, SUV), name, colour, number plate, then fuel (petrol, diesel, CNG), engine size, tank size and year. Only the first two steps ask for anything; a vehicle left unnamed is called after its shape ("My cruiser"). An account still on the "My vehicle" it used to be handed goes through the same flow, which sets that vehicle up in place.
 
-With more than one vehicle, the current one's name is a picker: on Home, and at the foot of the sidebar on a wide screen. The choice is kept with the account. A vehicle can be archived (hidden, its fill-ups kept) or deleted for good with its fill-ups; deleting asks for the vehicle's name to be typed first, and offers archiving where that would do.
+With more than one vehicle, the current one's name is a picker: on Home, and at the foot of the sidebar on a wide screen. The choice is kept with the account. A vehicle can be archived (hidden, its fill-ups kept), the only one too: the app then asks for a vehicle and offers the archived ones back. Or it can be deleted for good with its fill-ups; deleting asks for the vehicle's name to be typed first, and offers archiving where that would do.
 
 With more than one vehicle, Home and Stats show the current one, with a switcher at the top. A new fill-up goes to the current vehicle; when a photo's odometer reading fits another vehicle far better, Unfuel asks which one it was.
 
