@@ -14,6 +14,7 @@ import Landing from "@/pages/Landing";
 import MorePage from "@/pages/More";
 import Privacy from "@/pages/Privacy";
 import { StationPage, StationsPage } from "@/pages/Stations";
+import StylePage from "@/pages/Style";
 import VehicleFlowPage from "@/pages/VehicleFlow";
 import VehiclesPage from "@/pages/Vehicles";
 
@@ -71,6 +72,7 @@ export const router = createBrowserRouter([
           { path: "/vehicles/new", element: <VehicleFlowPage /> },
           { path: "/vehicles/:id", element: <VehicleFlowPage /> },
           { path: "/more", element: <MorePage /> },
+          { path: "/more/style", element: <StylePage /> },
           { path: "/admin", element: <AdminOnly /> },
           { path: "*", element: <NotFound /> },
         ],

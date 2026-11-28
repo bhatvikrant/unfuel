@@ -90,6 +90,10 @@ test("a vehicle deleted offline goes at once, with its fill-ups, and stops being
 
 test("settings and station names changed offline show", () => {
   expect(applyOp(queue("settings:update", { efficiencyUnit: "l/100km" }), { name: "settings:get", args: {} }, settings)).toMatchObject({ efficiencyUnit: "l/100km", currency: "INR" });
+  // a style choice made offline: the one changed shows, the others stay
+  const styled = applyOp(queue("settings:update", { accent: "blue", trueBlack: true }), { name: "settings:get", args: {} }, { ...settings, tint: "sage" });
+  expect(styled).toMatchObject({ accent: "blue", trueBlack: true, tint: "sage", theme: "system" });
+  expect(applyOp(queue("settings:update", { tint: "plain", pattern: "dots", corners: "round" }), { name: "settings:get", args: {} }, styled)).toMatchObject({ accent: "blue", tint: "plain", pattern: "dots", corners: "round" });
   const station = { _id: "st1", _creationTime: 1, userId: "user1", googleName: "HP Petrol Pump" } as unknown as Station;
   const renamed = applyOp(queue("stations:rename", { id: "st1", name: "Home pump" }), { name: "stations:list", args: {} }, [station]) as Station[];
   expect(renamed[0].customName).toBe("Home pump");
