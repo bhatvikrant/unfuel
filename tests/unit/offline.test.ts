@@ -79,6 +79,15 @@ test("a vehicle added offline is listed and becomes the current one", () => {
   expect(archived[0].deletedAt).toBeDefined();
 });
 
+test("a vehicle deleted offline goes at once, with its fill-ups, and stops being the current one", () => {
+  const op = queue("vehicles:remove", { id: "veh1" });
+  expect(applyOp(op, { name: "vehicles:list", args: {} }, [vehicle, { ...vehicle, _id: "veh2" }])).toHaveLength(1);
+  const fills = [{ _id: "f1", vehicleId: "veh1" }, { _id: "f2", vehicleId: "veh2" }] as unknown as Fill[];
+  expect((applyOp(op, { name: "fillUps:list", args: {} }, fills) as Fill[]).map((f) => f._id)).toEqual(["f2"]);
+  expect((applyOp(op, { name: "settings:get", args: {} }, { ...settings, currentVehicleId: "veh1" }) as Settings).currentVehicleId).toBeNull();
+  expect((applyOp(op, { name: "settings:get", args: {} }, { ...settings, currentVehicleId: "veh2" }) as Settings).currentVehicleId).toBe("veh2");
+});
+
 test("settings and station names changed offline show", () => {
   expect(applyOp(queue("settings:update", { efficiencyUnit: "l/100km" }), { name: "settings:get", args: {} }, settings)).toMatchObject({ efficiencyUnit: "l/100km", currency: "INR" });
   const station = { _id: "st1", _creationTime: 1, userId: "user1", googleName: "HP Petrol Pump" } as unknown as Station;
@@ -97,7 +106,7 @@ test("a query with nothing cached yet is left alone, and unknown queries pass th
 test("every write that changes what a screen shows can be made offline", () => {
   expect(Object.keys(SPECS).sort()).toEqual([
     "fillUps:createFromPhotos", "fillUps:createManual", "fillUps:remove", "fillUps:restore", "fillUps:update",
-    "settings:update", "stations:chooseCustom", "stations:rename", "vehicles:create", "vehicles:setArchived", "vehicles:update",
+    "settings:update", "stations:chooseCustom", "stations:rename", "vehicles:create", "vehicles:remove", "vehicles:setArchived", "vehicles:update",
   ]);
   for (const fn of ["fillUps:createManual", "fillUps:createFromPhotos", "vehicles:create", "stations:chooseCustom"]) expect(SPECS[fn].clientKey, fn).toBe(true);
 });

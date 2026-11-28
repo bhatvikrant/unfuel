@@ -60,6 +60,8 @@ function fills(op: Op, list: Fill[]): Fill[] {
     }
     case "fillUps:update": return list.map((f) => (f._id === a.id ? patchFill(f, a) : f));
     case "fillUps:remove": return list.filter((f) => f._id !== a.id);
+    // a vehicle's fill-ups go with it
+    case "vehicles:remove": return list.filter((f) => f.vehicleId !== a.id);
     case "fillUps:restore": {
       const prev = op.extra?.prev as Fill | undefined;
       return prev && !list.some((f) => f._id === prev._id) ? [...list, prev] : list;
@@ -86,6 +88,7 @@ function vehicles(op: Op, list: Vehicle[]): Vehicle[] {
       return list.map((x) => (x._id === a.id ? drop({ ...x, ...shown(a) }) : x));
     case "vehicles:setArchived":
       return list.map((x) => (x._id === a.id ? drop({ ...x, deletedAt: a.archived ? op.createdAt : undefined }) : x));
+    case "vehicles:remove": return list.filter((x) => x._id !== a.id);
     default: return list;
   }
 }
@@ -104,6 +107,7 @@ function settings(op: Op, s: Settings): Settings {
   const a = op.args as Record<string, never>;
   if (op.fn === "settings:update") return { ...s, ...drop({ currency: a.currency, efficiencyUnit: a.efficiencyUnit, theme: a.theme, fullTankDefault: a.fullTankDefault, currentVehicleId: a.currentVehicleId }) };
   if (op.fn === "vehicles:create" && op.tempId) return { ...s, currentVehicleId: op.tempId as Settings["currentVehicleId"] };
+  if (op.fn === "vehicles:remove" && s.currentVehicleId === a.id) return { ...s, currentVehicleId: null };
   return s;
 }
 

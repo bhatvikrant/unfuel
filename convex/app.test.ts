@@ -82,6 +82,36 @@ test("a vehicle keeps its shape, colour and plate, and its kind follows its shap
   await expect(b.as.mutation(api.vehicles.update, { id, body: "sedan" })).rejects.toThrow(/Not found/);
 });
 
+test("deleting a vehicle takes its fill-ups with it and leaves the others alone", async () => {
+  const { user } = setup();
+  const a = await user("a@x"), b = await user("b@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const car = await a.as.mutation(api.vehicles.create, { name: "Car", kind: "car", fuelType: "petrol", body: "sedan" });
+  const onBike = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike });
+  await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: car });
+  expect((await a.as.query(api.settings.get, {}))?.currentVehicleId).toBe(car);
+
+  await expect(b.as.mutation(api.vehicles.remove, { id: car })).rejects.toThrow(/Not found/);
+  await a.as.mutation(api.vehicles.remove, { id: car });
+  expect((await a.as.query(api.vehicles.list, {})).map((v) => v.name)).toEqual(["Bike"]);
+  expect((await a.as.query(api.fillUps.list, {})).map((f) => f._id)).toEqual([onBike]);
+  // the current vehicle was the one deleted: none is named, and a new fill-up goes to the one left
+  expect((await a.as.query(api.settings.get, {}))?.currentVehicleId).toBeNull();
+  await a.as.mutation(api.fillUps.createManual, typed);
+  expect((await a.as.query(api.fillUps.list, {})).every((f) => f.vehicleId === bike)).toBe(true);
+  expect(await a.as.query(api.vehicles.list, {})).toHaveLength(1);
+});
+
+test("a fill-up deleted with its vehicle cannot be brought back", async () => {
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const car = await a.as.mutation(api.vehicles.create, { name: "Car", kind: "car", fuelType: "petrol", body: "sedan" });
+  const fill = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: car });
+  await a.as.mutation(api.vehicles.remove, { id: car });
+  expect((await t.run((ctx) => ctx.db.get(fill)))?.deletedAt).toBeDefined();
+  await expect(a.as.mutation(api.fillUps.restore, { id: fill })).rejects.toThrow(/vehicle has been deleted/);
+});
+
 test("the placeholder a fill-up makes for itself is set up in place, keeping its fill-ups", async () => {
   const { user } = setup();
   const a = await user("a@x");

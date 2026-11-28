@@ -1,25 +1,41 @@
 /** The rider's vehicles: the current one on its stage, then each with what is known about it. Adding and changing one happen in the flow (VehicleFlow.tsx). */
-import { Check, Pencil, Plus } from "lucide-react";
+import { Archive, Check, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { BODIES, bodyOf } from "@convex/lib/vehicles";
+import { useConfirm } from "@/components/ConfirmDialog";
 import { Card, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
 import { useMutation } from "@/lib/convex";
 import { errorText, FUEL_NAMES } from "@/lib/format";
-import { useFuel } from "@/lib/fuel";
-
+import { useFuel, type Vehicle } from "@/lib/fuel";
 
 export default function VehiclesPage() {
   const f = useFuel();
+  const confirm = useConfirm();
   const setArchived = useMutation(api.vehicles.setArchived);
+  const remove = useMutation(api.vehicles.remove);
   const setCurrent = useMutation(api.settings.update);
   const live = f.vehicles.filter((v) => !v.deletedAt);
   const archived = f.vehicles.filter((v) => v.deletedAt);
   const count = (id: string) => f.allFills.filter((x) => x.vehicleId === id).length;
   const run = (work: () => Promise<unknown>) => void work().catch((e) => toast.error(errorText(e)));
+  /** The last live vehicle cannot be archived: the app would have nothing to show. */
+  const canArchive = (v: Vehicle) => !v.deletedAt && live.length > 1;
+
+  /** Deleting is for good and takes the fill-ups with it, so it asks for the vehicle's name to be typed, and offers archiving where that would do. */
+  async function destroy(v: Vehicle) {
+    const n = count(v._id);
+    const description = `${n ? `Its ${n} ${n === 1 ? "fill-up is" : "fill-ups are"} deleted with it, photos included. ` : ""}This cannot be undone.${!v.deletedAt && live.length === 1 ? " Unfuel will ask you to add a vehicle again." : ""}`;
+    const answer = n && canArchive(v)
+      ? await confirm({ title: `Delete ${v.name}?`, description: `${description} Archiving it keeps its fill-ups.`, action: "Delete", alternative: "Archive instead", typed: v.name })
+      : await confirm({ title: `Delete ${v.name}?`, description, action: "Delete", typed: v.name });
+    if (answer === "alternative") run(() => setArchived({ id: v._id, archived: true }));
+    else if (answer) run(() => remove({ id: v._id }));
+  }
 
   return (
     <>
@@ -43,7 +59,15 @@ export default function VehiclesPage() {
                       <span className="block truncate text-xs text-muted-foreground tabular">{[BODIES[bodyOf(v)].label, FUEL_NAMES[v.fuelType], v.plate, `${count(v._id)} fill-ups`].filter(Boolean).join(" · ")}</span>
                     </span>
                   </button>
-                  <Button variant="ghost" size="icon" asChild><Link to={`/vehicles/${v._id}`} aria-label={`Change ${v.name}`}><Pencil className="size-4" /></Link></Button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`More for ${v.name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-40">
+                      <DropdownMenuItem asChild><Link to={`/vehicles/${v._id}`}><Pencil />Change</Link></DropdownMenuItem>
+                      {canArchive(v) ? <DropdownMenuItem onSelect={() => run(() => setArchived({ id: v._id, archived: true }))}><Archive />Archive</DropdownMenuItem> : null}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onSelect={() => void destroy(v)}><Trash2 />Delete…</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               );
             })}
@@ -57,7 +81,10 @@ export default function VehiclesPage() {
               {archived.map((v) => (
                 <div key={v._id} className="flex min-w-0 items-center justify-between gap-2 px-4 py-3">
                   <span className="min-w-0 truncate text-sm text-muted-foreground">{v.name} · {count(v._id)} fill-ups</span>
-                  <Button variant="outline" size="sm" onClick={() => run(() => setArchived({ id: v._id, archived: false }))}>Bring back</Button>
+                  <span className="flex shrink-0 gap-1">
+                    <Button variant="outline" size="sm" onClick={() => run(() => setArchived({ id: v._id, archived: false }))}>Bring back</Button>
+                    <Button variant="ghost" size="icon-sm" aria-label={`Delete ${v.name}`} onClick={() => void destroy(v)}><Trash2 className="size-4" /></Button>
+                  </span>
                 </div>
               ))}
             </div>

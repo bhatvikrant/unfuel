@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
+import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { mutation, query, type MutationCtx } from "./_generated/server";
+import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { own, requireUserId } from "./lib/access";
 import { idempotent } from "./lib/idempotency";
 import { BODIES, cleanPlate, isHexColor } from "./lib/vehicles";
@@ -118,6 +119,47 @@ export const setArchived = mutation({
       await ctx.db.patch("settings", settings._id, { currentVehicleId: undefined });
       await vehicleFor(ctx, userId);
     }
+    return null;
+  },
+});
+
+const DROP_BATCH = 200;
+
+/**
+ * Mark a deleted vehicle's fill-ups deleted, a batch at a time. The nightly purge (fillUps.purgeDeleted)
+ * then removes them with their photos, as it does any deleted fill-up.
+ */
+async function dropFillUps(ctx: MutationCtx, userId: Id<"users">, vehicleId: Id<"vehicles">, cursor: string | null) {
+  const { page, isDone, continueCursor } = await ctx.db
+    .query("fillUps")
+    .withIndex("by_userId_and_vehicleId_and_date", (q) => q.eq("userId", userId).eq("vehicleId", vehicleId))
+    .paginate({ numItems: DROP_BATCH, cursor });
+  const now = Date.now();
+  for (const f of page) if (!f.deletedAt) await ctx.db.patch("fillUps", f._id, { deletedAt: now });
+  if (!isDone) await ctx.scheduler.runAfter(0, internal.vehicles.dropMoreFillUps, { userId, vehicleId, cursor: continueCursor });
+}
+
+export const dropMoreFillUps = internalMutation({
+  args: { userId: v.id("users"), vehicleId: v.id("vehicles"), cursor: v.string() },
+  handler: async (ctx, { userId, vehicleId, cursor }) => {
+    await dropFillUps(ctx, userId, vehicleId, cursor);
+    return null;
+  },
+});
+
+/**
+ * Delete a vehicle for good, with its fill-ups (archiving keeps them). No other vehicle is made
+ * current in its place here: the app shows the first one left, and asks for a vehicle when none is.
+ */
+export const remove = mutation({
+  args: { id: v.id("vehicles"), clientKey: v.optional(v.string()) },
+  handler: async (ctx, { id }) => {
+    const userId = await requireUserId(ctx);
+    await own(ctx, userId, id);
+    await ctx.db.delete("vehicles", id);
+    const settings = await ensureSettings(ctx, userId);
+    if (settings.currentVehicleId === id) await ctx.db.patch("settings", settings._id, { currentVehicleId: undefined });
+    await dropFillUps(ctx, userId, id, null);
     return null;
   },
 });

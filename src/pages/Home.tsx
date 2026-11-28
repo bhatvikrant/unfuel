@@ -1,10 +1,11 @@
-import { Camera, ChevronRight, CloudOff, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
+import { Camera, ChevronDown, ChevronRight, CloudOff, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { FillRow } from "@/components/fill/FillRow";
 import { Card, Chip, Empty, Page } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
 import { day, mileage, moneyShort, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
@@ -63,12 +64,19 @@ export default function HomePage() {
 
   return (
     <Page className="space-y-4 md:pt-8">
-      <div className="flex min-w-0 items-center justify-between gap-3 px-1 pb-1">
-        <div className="min-w-0">
-          <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "Unfuel"}</h1>
-          <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}` : "No fill-ups yet"}</p>
-        </div>
-        {f.vehicles.filter((v) => !v.deletedAt).length > 1 ? <Button variant="outline" size="sm" asChild><Link to="/vehicles">Switch</Link></Button> : null}
+      <div className="min-w-0 px-1 pb-1">
+        {/* with more than one vehicle, the name is the picker */}
+        {f.vehicles.filter((v) => !v.deletedAt).length > 1 ? (
+          <h1 className="flex min-w-0">
+            <VehicleMenu align="start">
+              <button type="button" className="-mx-1.5 flex min-w-0 items-center gap-1 rounded-lg px-1.5 text-left text-2xl font-semibold tracking-tight outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted">
+                <span className="truncate">{f.vehicle?.name}</span>
+                <ChevronDown className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </VehicleMenu>
+          </h1>
+        ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "Unfuel"}</h1>}
+        <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}` : "No fill-ups yet"}</p>
       </div>
 
       <Failed />

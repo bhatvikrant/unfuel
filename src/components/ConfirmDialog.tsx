@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export type ConfirmOptions = {
   title: string;
@@ -11,7 +13,12 @@ export type ConfirmOptions = {
   destructive?: boolean;
   /** A third, milder choice between Cancel and the action ("Archive instead"); picking it resolves "alternative". */
   alternative?: string;
+  /** For what cannot be taken back and takes much with it: the action stays off until this is typed (in any case), so it cannot be a slip of the thumb. */
+  typed?: string;
 };
+
+/** What was typed, as it is compared: case and spacing do not count. */
+const loose = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
 type Confirm = {
   (o: ConfirmOptions & { alternative: string }): Promise<boolean | "alternative">;
@@ -29,6 +36,8 @@ export function useConfirm(): Confirm {
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [opts, setOpts] = useState<ConfirmOptions | null>(null);
+  const [text, setText] = useState("");
+  const held = !!opts?.typed && loose(text) !== loose(opts.typed);
   const resolver = useRef<((ok: boolean | "alternative") => void) | null>(null);
 
   const settle = (ok: boolean | "alternative") => {
@@ -39,6 +48,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
 
   const confirm = useCallback((o: ConfirmOptions) => {
     resolver.current?.(false);
+    setText("");
     setOpts(o);
     return new Promise<boolean | "alternative">((resolve) => { resolver.current = resolve; });
   }, []) as Confirm;
@@ -52,10 +62,16 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <AlertDialogTitle>{opts?.title}</AlertDialogTitle>
             {opts?.description ? <AlertDialogDescription>{opts.description}</AlertDialogDescription> : null}
           </AlertDialogHeader>
+          {opts?.typed ? (
+            <div className="space-y-1.5">
+              <Label htmlFor="confirm-typed" className="block leading-5 font-normal text-muted-foreground">Type <span className="font-medium text-foreground">{opts.typed}</span> to confirm</Label>
+              <Input id="confirm-typed" className="h-10" value={text} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !held) settle(true); }} />
+            </div>
+          ) : null}
           <AlertDialogFooter className={opts?.alternative ? "flex-col sm:flex-row" : undefined}>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             {opts?.alternative ? <Button variant="outline" onClick={() => settle("alternative")}>{opts.alternative}</Button> : null}
-            <AlertDialogAction variant={opts?.destructive === false ? "default" : "destructive"} onClick={() => settle(true)}>{opts?.action ?? "Delete"}</AlertDialogAction>
+            <AlertDialogAction variant={opts?.destructive === false ? "default" : "destructive"} disabled={held} onClick={() => settle(true)}>{opts?.action ?? "Delete"}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

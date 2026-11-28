@@ -71,6 +71,7 @@ export const SPECS: Record<string, Spec> = {
   },
   "vehicles:update": plain("Vehicle"),
   "vehicles:setArchived": plain("Vehicle"),
+  "vehicles:remove": plain("Delete vehicle"),
   "stations:rename": plain("Station name"),
   "stations:chooseCustom": {
     label: "Station",

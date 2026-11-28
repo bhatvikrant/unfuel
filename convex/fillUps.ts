@@ -266,7 +266,9 @@ export const restore = mutation({
   args: { id: v.id("fillUps"), clientKey: v.optional(v.string()) },
   handler: async (ctx, { id }) => {
     const userId = await requireUserId(ctx);
-    await own(ctx, userId, id);
+    const f = await own(ctx, userId, id);
+    // a fill-up that went with its vehicle (vehicles.remove) has nothing to come back to
+    if (!(await ctx.db.get("vehicles", f.vehicleId))) throw new ConvexError("Its vehicle has been deleted");
     await ctx.db.patch("fillUps", id, { deletedAt: undefined });
     return null;
   },

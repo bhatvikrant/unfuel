@@ -14,6 +14,9 @@ export type Body = keyof typeof BODIES;
 /** The shape to show a vehicle in: its own, or for one set up before shapes existed, the nearest to its kind. */
 export const bodyOf = (v: { body?: Body; kind: string }): Body => v.body ?? (v.kind === "car" ? "hatchback" : v.kind === "scooter" ? "scooter" : "commuter");
 
+/** What a vehicle wears before it has a colour: bare silver. */
+export const PRIMER = "#b9bcc0";
+
 /** Whether an account has a vehicle to track: a live one that has been through the add-a-vehicle flow. Until it has, the app shows nothing but that flow. */
 export const hasVehicle = (vehicles: { body?: Body; deletedAt?: number }[]) => vehicles.some((v) => !v.deletedAt && !!v.body);
 

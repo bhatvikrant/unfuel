@@ -1,4 +1,4 @@
-import { BarChart3, Fuel as FuelIcon, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck } from "lucide-react";
+import { BarChart3, ChevronsUpDown, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck } from "lucide-react";
 import { useEffect, useState } from "react";
 import { hasVehicle } from "@convex/lib/vehicles";
 import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
@@ -6,6 +6,7 @@ import { FuelProvider, useFuel } from "@/lib/fuel";
 import { applyTheme } from "@/lib/theme";
 import { useUsage } from "@/lib/usage";
 import { Button } from "@/components/ui/button";
+import { PaintDot, VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { cn } from "@/lib/utils";
 import { VehicleFlow } from "@/pages/VehicleFlow";
 import { FullPageLoader } from "./Gate";
@@ -53,6 +54,7 @@ function Shell() {
   if (fuel.loading) return <FullPageLoader />;
   if (welcome) return <VehicleFlow first vehicle={fuel.vehicle ?? undefined} onClose={() => setWelcome(false)} />;
 
+  const several = fuel.vehicles.filter((v) => !v.deletedAt).length > 1;
   // weight never changes with state (the label would shift): colour and the tint say which page is open
   const link = (active: boolean) => cn("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-150", active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground");
   return (
@@ -75,10 +77,21 @@ function Shell() {
           ))}
           {fuel.me?.superadmin ? <NavLink to="/admin" className={link(under(pathname, ["/admin"]))}><ShieldCheck className="size-4" />Superadmin</NavLink> : null}
         </nav>
-        <div className="mt-auto flex min-w-0 items-center gap-2.5 px-2.5 py-1.5 text-sm text-muted-foreground">
-          <FuelIcon className="size-4 shrink-0" />
-          <span className="min-w-0 truncate">{fuel.vehicle?.name ?? "No vehicle yet"}</span>
-        </div>
+        {/* which vehicle the screens are showing: a picker when there is a choice, else the way to the vehicle's page */}
+        {several ? (
+          <VehicleMenu side="top" align="start">
+            <button type="button" className={cn(link(false), "mt-auto w-full min-w-0 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50")}>
+              <span className="flex size-4 shrink-0 items-center justify-center"><PaintDot color={fuel.vehicle?.color} /></span>
+              <span className="min-w-0 flex-1 truncate">{fuel.vehicle?.name}</span>
+              <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" />
+            </button>
+          </VehicleMenu>
+        ) : (
+          <NavLink to="/vehicles" className={cn(link(false), "mt-auto min-w-0")}>
+            <span className="flex size-4 shrink-0 items-center justify-center"><PaintDot color={fuel.vehicle?.color} /></span>
+            <span className="min-w-0 truncate">{fuel.vehicle?.name}</span>
+          </NavLink>
+        )}
       </aside>
       {/* room below the last row for the tab bar on a phone */}
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-[calc(var(--tabbar-h)+1.5rem)] outline-none md:pb-6">
