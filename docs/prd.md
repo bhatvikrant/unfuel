@@ -201,7 +201,7 @@ Finding the station needs a connection. A fill-up saved offline keeps its locati
 
 ## 11. Vehicles
 
-The first vehicle is created without asking, named "My vehicle", with the fuel type taken from the first bill. It can be renamed at any time. Details are optional: type (bike, scooter, car), fuel (petrol, diesel, CNG), tank size.
+The first thing a new account does is add its vehicle: nothing else in the app opens until it has one. The flow is a few short steps under a 3D model that changes with each answer: two- or four-wheeler, shape (scooter, commuter, cruiser, sports, adventure; hatchback, sedan, SUV), name, colour, number plate, then fuel (petrol, diesel, CNG), engine size, tank size and year. Only the first two steps ask for anything; a vehicle left unnamed is called after its shape ("My cruiser"). An account still on the "My vehicle" it used to be handed goes through the same flow, which sets that vehicle up in place.
 
 With more than one vehicle, Home and Stats show the current one, with a switcher at the top. A new fill-up goes to the current vehicle; when a photo's odometer reading fits another vehicle far better, Unfuel asks which one it was.
 

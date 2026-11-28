@@ -27,6 +27,7 @@ import type * as lib_mileage from "../lib/mileage.js";
 import type * as lib_money from "../lib/money.js";
 import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_stations from "../lib/stations.js";
+import type * as lib_vehicles from "../lib/vehicles.js";
 import type * as places from "../places.js";
 import type * as settings from "../settings.js";
 import type * as stations from "../stations.js";
@@ -61,6 +62,7 @@ declare const fullApi: ApiFromModules<{
   "lib/money": typeof lib_money;
   "lib/rateLimit": typeof lib_rateLimit;
   "lib/stations": typeof lib_stations;
+  "lib/vehicles": typeof lib_vehicles;
   places: typeof places;
   settings: typeof settings;
   stations: typeof stations;

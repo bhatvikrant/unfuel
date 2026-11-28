@@ -69,15 +69,21 @@ function fills(op: Op, list: Fill[]): Fill[] {
   }
 }
 
+/** What a queued vehicle create or update says about the vehicle: a `null` clears a field, a key left out leaves it alone. */
+function shown(args: Record<string, unknown>): Partial<Vehicle> {
+  const { id: _id, clientKey: _key, ...fields } = args;
+  return Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== undefined).map(([k, v]) => [k, v === null ? undefined : v]));
+}
+
 function vehicles(op: Op, list: Vehicle[]): Vehicle[] {
   const a = op.args as Record<string, never>;
   switch (op.fn) {
     case "vehicles:create":
       return op.tempId && !list.some((x) => x._id === op.tempId)
-        ? [...list, drop({ _id: op.tempId as Vehicle["_id"], _creationTime: op.createdAt, userId: op.me.id as Vehicle["userId"], name: a.name, kind: a.kind, fuelType: a.fuelType, tankMilli: a.tankMilli, order: list.length })]
+        ? [...list, drop({ _id: op.tempId as Vehicle["_id"], _creationTime: op.createdAt, userId: op.me.id as Vehicle["userId"], ...shown(a), order: list.length } as Vehicle)]
         : list;
     case "vehicles:update":
-      return list.map((x) => (x._id === a.id ? drop({ ...x, name: a.name ?? x.name, kind: a.kind ?? x.kind, fuelType: a.fuelType ?? x.fuelType, tankMilli: a.tankMilli === null ? undefined : a.tankMilli ?? x.tankMilli }) : x));
+      return list.map((x) => (x._id === a.id ? drop({ ...x, ...shown(a) }) : x));
     case "vehicles:setArchived":
       return list.map((x) => (x._id === a.id ? drop({ ...x, deletedAt: a.archived ? op.createdAt : undefined }) : x));
     default: return list;

@@ -1,0 +1,277 @@
+/**
+ * Adding a vehicle, or changing one: a few short steps under its 3D model, which changes with each
+ * answer. Only the first two steps ask for anything; the rest can be passed. A new account sees
+ * this before anything else (components/shell/AppShell.tsx), since every figure in the app belongs
+ * to a vehicle.
+ */
+import { useAuthActions } from "@convex-dev/auth/react";
+import { ChevronLeft, Plus, X } from "lucide-react";
+import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { toast } from "sonner";
+import { api } from "@convex/_generated/api";
+import { BODIES, bodyOf, cleanPlate, PLATE_MAX, type Body } from "@convex/lib/vehicles";
+import { useGoBack } from "@/components/shell/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { VehicleStage } from "@/components/vehicle/VehicleStage";
+import { useMutation } from "@/lib/convex";
+import { errorText, UNIT } from "@/lib/format";
+import { useFuel, type Vehicle } from "@/lib/fuel";
+import { cn } from "@/lib/utils";
+
+const STEPS = ["Type", "Shape", "Name", "Colour", "Plate", "Details"] as const;
+const FUELS = { petrol: "Petrol", diesel: "Diesel", cng: "CNG" } as const;
+const SHAPES = (Object.keys(BODIES) as Body[]);
+const PAINTS = [
+  ["#16171a", "Black"], ["#f3f2ee", "White"], ["#b9bcc0", "Silver"], ["#5d6268", "Grey"], ["#b3261e", "Red"], ["#7a1f2b", "Maroon"],
+  ["#1f4e8c", "Blue"], ["#2c5a4a", "Green"], ["#e2a400", "Yellow"], ["#d4601a", "Orange"],
+] as const;
+const HINTS = { 2: "Royal Enfield Meteor 350", 4: "Mercedes-Benz C-Class" } as const;
+
+/** The newest model year a vehicle can have: next year's are sold this year. */
+const NEXT_YEAR = new Date().getFullYear() + 1;
+
+type Draft = { body: Body; name: string; color?: string; plate: string; cc: string; fuelType: keyof typeof FUELS; tank: string; year: string };
+
+const draftOf = (v?: Vehicle): Draft => ({
+  body: v ? bodyOf(v) : "commuter",
+  // the placeholder an account used to be given is not a name anyone chose
+  name: !v || (v.name === "My vehicle" && !v.body) ? "" : v.name,
+  color: v?.color, plate: v?.plate ?? "", cc: v?.engineCc ? String(v.engineCc) : "", fuelType: v?.fuelType ?? "petrol",
+  tank: v?.tankMilli ? String(v.tankMilli / 1000) : "", year: v?.year ? String(v.year) : "",
+});
+
+/** A choice among a few: the chosen one is ringed in ink. */
+function Choice({ on, onPick, children, className }: { on: boolean; onPick: () => void; children: ReactNode; className?: string }) {
+  return (
+    <button
+      type="button" aria-pressed={on} onClick={onPick}
+      className={cn("rounded-xl bg-card px-4 py-3 text-left text-sm font-medium outline-none transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", on ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Field({ id, label, error, children }: { id: string; label: string; error?: boolean; children: ReactNode }) {
+  return (
+    <div className="min-w-0 space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {error ? <p className="text-xs text-destructive">That does not look right</p> : null}
+    </div>
+  );
+}
+
+/**
+ * `vehicle`: the one being changed (none: a new one). `first`: this is the account's first vehicle,
+ * so there is no way out but through, and the end is a welcome. `onClose`: the flow is over.
+ */
+export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; first?: boolean; onClose: () => void }) {
+  const f = useFuel();
+  const nav = useNavigate();
+  const { signOut } = useAuthActions();
+  const create = useMutation(api.vehicles.create);
+  const update = useMutation(api.vehicles.update);
+  const setArchived = useMutation(api.vehicles.setArchived);
+  const [d, setD] = useState(() => draftOf(vehicle));
+  const [step, setStep] = useState(0);
+  const [from, setFrom] = useState(1);
+  /** The furthest step reached: the bar lets a rider jump back to any of them. Changing a vehicle, all are open. */
+  const [reached, setReached] = useState(vehicle && !first ? STEPS.length - 1 : 0);
+  /** The shape last picked on the other side of the two-wheeler / four-wheeler choice, so switching back returns to it. */
+  const [other, setOther] = useState<Body>(BODIES[d.body].wheels === 2 ? "hatchback" : "commuter");
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
+  const [turned, setTurned] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const [spin, setSpin] = useState(0);
+  const editing = !!vehicle && !first;
+  const wheels = BODIES[d.body].wheels;
+  const plate = cleanPlate(d.plate);
+  const fine = typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
+  const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
+
+  const num = (s: string) => (s.trim() ? Number(s) : undefined);
+  const cc = num(d.cc), tank = num(d.tank), year = num(d.year);
+  const bad = {
+    cc: cc !== undefined && !(Number.isInteger(cc) && cc >= 1 && cc <= 20_000),
+    tank: tank !== undefined && !(tank > 0 && tank <= 1000),
+    year: year !== undefined && !(Number.isInteger(year) && year >= 1900 && year <= NEXT_YEAR),
+  };
+
+  function go(to: number) {
+    setFrom(to > step ? 1 : -1);
+    setStep(to);
+    setReached((r) => Math.max(r, to));
+  }
+
+  async function save() {
+    if (busy) return;
+    if (bad.cc || bad.tank || bad.year) { setChecked(true); go(STEPS.length - 1); return; }
+    const name = d.name.trim() || `My ${BODIES[d.body].noun}`;
+    const fields = { name, kind: BODIES[d.body].kind, fuelType: d.fuelType, body: d.body };
+    const tankMilli = tank === undefined ? undefined : Math.round(tank * 1000);
+    setBusy(true);
+    try {
+      if (vehicle) await update({ id: vehicle._id, ...fields, tankMilli: tankMilli ?? null, color: d.color ?? null, plate: plate || null, engineCc: cc ?? null, year: year ?? null });
+      else await create({ ...fields, tankMilli, color: d.color, plate: plate || undefined, engineCc: cc, year });
+      if (editing) return onClose();
+      navigator.vibrate?.(12);
+      setDone(name);
+      setSpin((n) => n + 1);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (step < STEPS.length - 1) go(step + 1);
+    else void save();
+  }
+
+  const title = ["What do you want to track?", "Which shape is closest?", "What is it?", "What colour is it?", "What is on its number plate?", "A few details"][step];
+  const big = "h-11 text-base md:text-base";
+
+  return (
+    <div className="fixed inset-0 z-50 flex flex-col bg-background md:flex-row">
+      <div className="relative h-[45dvh] min-h-48 shrink-0 bg-secondary md:h-auto md:min-h-0 md:flex-1" onPointerDown={() => setTurned(true)}>
+        <VehicleStage body={d.body} color={d.color} plate={plate} face={step === 4 && !done ? "rear" : "front"} spin={spin} className="absolute inset-0" />
+        <p className={cn("pointer-events-none absolute inset-x-0 bottom-7 text-center text-xs text-muted-foreground transition-opacity duration-300 select-none md:bottom-6", turned && "opacity-0")}>Drag to turn</p>
+      </div>
+
+      {/* on a phone the panel is a sheet drawn up over the foot of the stage */}
+      <form onSubmit={submit} className="relative -mt-4 flex min-h-0 flex-1 flex-col rounded-t-2xl bg-background md:mt-0 md:w-[27rem] md:flex-none md:justify-center md:rounded-none md:border-l">
+        {done ? (
+          <>
+            <div className="flex flex-1 flex-col justify-center gap-2 overflow-y-auto px-6 py-8 md:flex-none">
+              <h1 className="enter text-3xl font-semibold tracking-tight" style={{ "--i": 4 } as CSSProperties}>{done}</h1>
+              <p className="enter text-sm text-muted-foreground tabular" style={{ "--i": 5 } as CSSProperties}>{[BODIES[d.body].label, FUELS[d.fuelType], cc ? `${cc} cc` : "", plate].filter(Boolean).join(" · ")}</p>
+              {first ? <p className="enter mt-3 max-w-sm text-sm text-muted-foreground" style={{ "--i": 6 } as CSSProperties}>Log a fill-up with its odometer reading, and from the second one on Unfuel works out its mileage and cost per km.</p> : null}
+            </div>
+            <div className="safe-bottom enter flex flex-col gap-2 px-6 pt-2 pb-5" style={{ "--i": 7 } as CSSProperties}>
+              {first ? (
+                <>
+                  <Button type="button" className="h-11 text-base" onClick={() => { void nav("/add"); onClose(); }}>Add your first fill-up</Button>
+                  <Button type="button" variant="ghost" className="h-11 text-base" onClick={() => { void nav("/"); onClose(); }}>Not now</Button>
+                </>
+              ) : <Button type="button" className="h-11 text-base" onClick={onClose}>Done</Button>}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="flex h-12 shrink-0 items-center justify-between px-2 pt-1 md:absolute md:inset-x-0 md:top-0">
+              {step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="Back" onClick={() => go(step - 1)}><ChevronLeft className="size-5" /></Button>
+                : first ? <span /> : <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={onClose}><X className="size-5" /></Button>}
+              {first ? <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void signOut()}>Sign out</Button>
+                : editing ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void save()}>Save</Button> : null}
+            </div>
+            <nav aria-label="Steps" className="flex shrink-0 gap-1 px-6">
+              {STEPS.map((name, i) => (
+                <button key={name} type="button" disabled={i > reached} aria-label={`Step ${i + 1} of ${STEPS.length}: ${name}`} aria-current={i === step ? "step" : undefined} onClick={() => go(i)} className="group flex-1 py-3 outline-none disabled:cursor-default">
+                  <span className={cn("block h-[3px] rounded-full transition-colors duration-200 group-focus-visible:ring-3 group-focus-visible:ring-ring/50", i === step ? "bg-foreground" : i <= reached ? "bg-foreground/35" : "bg-border")} />
+                </button>
+              ))}
+            </nav>
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-4 md:min-h-72 md:flex-none">
+              <div key={step} className="step-in mx-auto max-w-md space-y-5" style={{ "--from": from } as CSSProperties}>
+                <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+
+                {step === 0 ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    {([[2, "Two-wheeler", "Scooter or motorcycle"], [4, "Four-wheeler", "Car or SUV"]] as const).map(([n, name, sub]) => (
+                      <Choice key={n} on={wheels === n} onPick={() => { if (wheels !== n) { setOther(d.body); set({ body: other }); } }} className="py-4">
+                        <span className="block">{name}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{sub}</span>
+                      </Choice>
+                    ))}
+                  </div>
+                ) : null}
+
+                {step === 1 ? (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {SHAPES.filter((b) => BODIES[b].wheels === wheels).map((b) => <Choice key={b} on={d.body === b} onPick={() => set({ body: b })}>{BODIES[b].label}</Choice>)}
+                  </div>
+                ) : null}
+
+                {step === 2 ? (
+                  <div className="space-y-2">
+                    <Input aria-label="Name" className={big} value={d.name} maxLength={40} autoFocus={fine} autoComplete="off" placeholder={HINTS[wheels]} onChange={(e) => set({ name: e.target.value })} />
+                    <p className="text-sm text-muted-foreground">Its make and model, or a name of your own. Left empty, it is called My {BODIES[d.body].noun}.</p>
+                  </div>
+                ) : null}
+
+                {step === 3 ? (
+                  <div className="space-y-3">
+                    <div className="grid max-w-80 grid-cols-6 gap-y-3">
+                      {PAINTS.map(([hex, name]) => (
+                        <button key={hex} type="button" aria-label={name} aria-pressed={d.color === hex} onClick={() => set({ color: hex })} className="group flex size-11 items-center justify-center outline-none">
+                          <span style={{ background: hex }} className={cn("size-8 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent transition-[outline-color,scale] duration-150 ease-out group-focus-visible:outline-ring group-active:scale-[0.94]", d.color === hex && "outline-foreground")} />
+                        </button>
+                      ))}
+                      {/* any other colour: the device's own picker */}
+                      <label className="group relative flex size-11 cursor-pointer items-center justify-center">
+                        <input type="color" aria-label="Another colour" className="absolute inset-0 size-full cursor-pointer opacity-0" value={d.color ?? "#b9bcc0"} onChange={(e) => set({ color: e.target.value })} />
+                        <span style={d.color && !PAINTS.some(([hex]) => hex === d.color) ? { background: d.color } : undefined} className={cn("flex size-8 items-center justify-center rounded-full text-muted-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent group-focus-within:outline-ring", d.color && !PAINTS.some(([hex]) => hex === d.color) && "outline-foreground")}>
+                          {d.color && !PAINTS.some(([hex]) => hex === d.color) ? null : <Plus className="size-4" />}
+                        </span>
+                      </label>
+                    </div>
+                    <p className="text-sm text-muted-foreground">{d.color ? PAINTS.find(([hex]) => hex === d.color)?.[1] ?? "Your own colour" : "Pick one, or leave it bare."}</p>
+                  </div>
+                ) : null}
+
+                {step === 4 ? (
+                  <div className="space-y-2">
+                    <Input aria-label="Number plate" className={cn(big, "font-medium tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal")} value={d.plate} autoFocus={fine} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="MH 12 AB 1234" onChange={(e) => set({ plate: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, PLATE_MAX) })} />
+                    <p className="text-sm text-muted-foreground">Optional. It tells two vehicles of yours apart.</p>
+                  </div>
+                ) : null}
+
+                {step === 5 ? (
+                  <div className="space-y-4">
+                    <div className="space-y-1.5">
+                      <span className="text-sm font-medium">Fuel</span>
+                      <div className="grid grid-cols-3 gap-2">
+                        {(Object.keys(FUELS) as (keyof typeof FUELS)[]).map((k) => <Choice key={k} on={d.fuelType === k} onPick={() => set({ fuelType: k })} className="py-2.5 text-center">{FUELS[k]}</Choice>)}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <Field id="v-cc" label="Engine, cc" error={checked && bad.cc}><Input id="v-cc" className="h-10" inputMode="numeric" value={d.cc} aria-invalid={checked && bad.cc} placeholder="349" onChange={(e) => set({ cc: e.target.value })} /></Field>
+                      <Field id="v-tank" label={`Tank, ${UNIT[d.fuelType]}`} error={checked && bad.tank}><Input id="v-tank" className="h-10" inputMode="decimal" value={d.tank} aria-invalid={checked && bad.tank} placeholder="15" onChange={(e) => set({ tank: e.target.value })} /></Field>
+                      <Field id="v-year" label="Year" error={checked && bad.year}><Input id="v-year" className="h-10" inputMode="numeric" value={d.year} aria-invalid={checked && bad.year} placeholder="2023" onChange={(e) => set({ year: e.target.value })} /></Field>
+                    </div>
+                    <p className="text-sm text-muted-foreground">All optional. Tank size lets Unfuel estimate your range.</p>
+                    {vehicle && editing && f.vehicles.filter((v) => !v.deletedAt).length > 1 ? (
+                      <Button type="button" variant="ghost" size="sm" className="-ml-2.5 text-muted-foreground" onClick={() => { void setArchived({ id: vehicle._id, archived: true }).catch((e) => toast.error(errorText(e))); onClose(); }}>Archive this vehicle</Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="safe-bottom shrink-0 px-6 pt-2 pb-5">
+              <Button type="submit" disabled={busy} className="mx-auto flex h-11 w-full max-w-md text-base">{step < STEPS.length - 1 ? "Continue" : editing ? "Save" : "Add vehicle"}</Button>
+            </div>
+          </>
+        )}
+      </form>
+    </div>
+  );
+}
+
+/** /vehicles/new and /vehicles/:id, opened from the Vehicles page. */
+export default function VehicleFlowPage() {
+  const { id } = useParams();
+  const f = useFuel();
+  const goBack = useGoBack();
+  const vehicle = id ? f.vehicles.find((v) => v._id === id) : undefined;
+  if (id && !vehicle) return f.loading ? null : <Navigate to="/vehicles" replace />;
+  return <VehicleFlow key={id ?? "new"} vehicle={vehicle} onClose={() => goBack("/vehicles")} />;
+}

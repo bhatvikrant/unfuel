@@ -194,12 +194,15 @@ nav { user-select: none; }
 */
 .odo-digit { transform: translateY(calc(var(--d) * -10%)); }
 @media (prefers-reduced-motion: no-preference) {
+  /* a step of the add-a-vehicle flow (pages/VehicleFlow.tsx) arrives from the side it was asked for: --from is 1 going on, -1 going back */
+  .step-in { animation: step-in 260ms var(--ease-out-quint) backwards; }
   .enter { animation: enter 700ms var(--ease-out-quint) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
   .odo-digit { animation: odo-roll 1400ms var(--ease-out-quint) backwards; animation-delay: calc(500ms + var(--n, 0) * 90ms); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .enter { animation: fade-in 200ms ease-out backwards; }
+  .enter, .step-in { animation: fade-in 200ms ease-out backwards; }
 }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
+@keyframes step-in { from { opacity: 0; transform: translateX(calc(var(--from, 1) * 14px)); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes odo-roll { from { transform: translateY(0); } }

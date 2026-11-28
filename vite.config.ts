@@ -63,7 +63,8 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
+        // glb: the car models (public/models), so a vehicle's screen opens offline with its model
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,glb}"],
         // The superadmin dashboard (src/pages/admin, lazy in App.tsx) is fetched when it is opened, never
         // precached onto every device. Nor is the on-device reader (src/lib/ocr.ts): it is fetched the first
         // time a photo is read here, and needs its engine from the network that first time anyway.

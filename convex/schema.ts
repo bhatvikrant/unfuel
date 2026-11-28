@@ -3,6 +3,11 @@ import { v } from "convex/values";
 import { authTables } from "@convex-dev/auth/server";
 
 export const vehicleKind = v.union(v.literal("bike"), v.literal("scooter"), v.literal("car"), v.literal("other"));
+/** The shape of the vehicle, which picks its 3D model (convex/lib/vehicles.ts BODIES). */
+export const vehicleBody = v.union(
+  v.literal("scooter"), v.literal("commuter"), v.literal("cruiser"), v.literal("sport"), v.literal("adventure"),
+  v.literal("hatchback"), v.literal("sedan"), v.literal("suv"),
+);
 export const fuelType = v.union(v.literal("petrol"), v.literal("diesel"), v.literal("cng"));
 export const fillStatus = v.union(v.literal("reading"), v.literal("review"), v.literal("done"));
 /** photo: read by AI. device: read on the rider's device. manual: typed. */
@@ -46,6 +51,13 @@ export default defineSchema({
     fuelType,
     /** Tank size in thousandths of a litre (or kg for CNG). */
     tankMilli: v.optional(v.number()),
+    /** Set by the add-a-vehicle flow; a vehicle without one has not been set up (src/components/shell/AppShell.tsx). */
+    body: v.optional(vehicleBody),
+    /** Paint, as "#rrggbb". */
+    color: v.optional(v.string()),
+    plate: v.optional(v.string()),
+    engineCc: v.optional(v.number()),
+    year: v.optional(v.number()),
     order: v.number(),
     deletedAt: v.optional(v.number()),
   }).index("by_userId", ["userId"]),
