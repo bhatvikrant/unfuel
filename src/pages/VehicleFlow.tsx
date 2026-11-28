@@ -15,6 +15,7 @@ import { useGoBack } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PaintDot } from "@/components/vehicle/VehicleMenu";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
 import { useMutation, useOffline } from "@/lib/convex";
 import { errorText, FUEL_NAMES, UNIT } from "@/lib/format";
@@ -72,6 +73,10 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
 export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; first?: boolean; onClose: () => void }) {
   const nav = useNavigate();
   const leave = useLeave();
+  const f = useFuel();
+  const setArchived = useMutation(api.vehicles.setArchived);
+  /** Vehicles the rider archived: with none left to show, bringing one back is as good an answer as adding one. */
+  const shelved = first ? f.vehicles.filter((v) => v.deletedAt && v.body) : [];
   const create = useMutation(api.vehicles.create);
   const update = useMutation(api.vehicles.update);
   const [d, setD] = useState(() => draftOf(vehicle));
@@ -189,6 +194,17 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                         <span className="block">{name}</span>
                         <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{sub}</span>
                       </Choice>
+                    ))}
+                  </div>
+                ) : null}
+
+                {step === 0 && shelved.length ? (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">Or bring back one you archived</p>
+                    {shelved.map((v) => (
+                      <Button key={v._id} type="button" variant="outline" className="h-11 w-full justify-start gap-2.5 px-3.5" onClick={() => void setArchived({ id: v._id, archived: false }).then(onClose, (e) => toast.error(errorText(e)))}>
+                        <PaintDot color={v.color} /><span className="min-w-0 truncate">{v.name}</span>
+                      </Button>
                     ))}
                   </div>
                 ) : null}
