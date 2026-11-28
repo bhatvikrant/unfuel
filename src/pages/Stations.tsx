@@ -1,5 +1,5 @@
 /** The rider's fuel stations: where they fill up, what it costs there, and how the tanks filled there ran. */
-import { ExternalLink, MapPin, Pencil } from "lucide-react";
+import { ExternalLink, MapPin, Pencil, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
@@ -8,7 +8,8 @@ import type { Id } from "@convex/_generated/dataModel";
 import { STATION_MIN_FILLS } from "@convex/lib/mileage";
 import { GOOGLE_NAME_TTL_MS, stationAddress, stationName } from "@convex/lib/stations";
 import { FillRow } from "@/components/fill/FillRow";
-import { Card, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { Card, Empty, Page, PageHeader, useGoBack } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -34,13 +35,13 @@ function versus(x: number) {
 export function StationsPage() {
   const f = useFuel();
   const figures = new Map(f.stationFigures.map((x) => [x.stationId, x]));
-  // most visited first: the ones worth comparing
-  const list = [...f.stations].sort((a, b) => (figures.get(b._id)?.visits ?? 0) - (figures.get(a._id)?.visits ?? 0) || stationName(a).localeCompare(stationName(b)));
+  // Only stations this vehicle has filled up at: one with no visit has nothing to show here. Most visited first: the ones worth comparing.
+  const list = f.stations.filter((s) => figures.get(s._id)?.visits).sort((a, b) => figures.get(b._id)!.visits - figures.get(a._id)!.visits || stationName(a).localeCompare(stationName(b)));
   return (
     <>
       <PageHeader title="Stations" back="/more" />
       <Page className="space-y-4">
-        {!list.length ? <Empty title="No stations yet">A fill-up with a location, or a bill that names the station, adds it here.</Empty> : (
+        {!list.length ? <Empty title="No stations yet">A finished fill-up with a location, or a bill that names the station, adds it here.</Empty> : (
           <Card className="p-0">
             <div className="divide-y">
               {list.map((s) => {
@@ -53,7 +54,7 @@ export function StationsPage() {
                       <div className="truncate text-xs text-muted-foreground">{fig?.versus !== null && fig?.versus !== undefined ? versus(fig.versus) : stationAddress(s) ?? "No address"}</div>
                     </div>
                     <div className="shrink-0 text-right text-xs tabular text-muted-foreground">
-                      <div>{fig?.visits ?? 0} {fig?.visits === 1 ? "visit" : "visits"}</div>
+                      <div>{fig?.visits} {fig?.visits === 1 ? "visit" : "visits"}</div>
                       {fig?.pricePerUnit ? <div>{money(fig.pricePerUnit, f.currency)}/{UNIT[f.fuel]}</div> : null}
                     </div>
                   </Link>
@@ -74,6 +75,10 @@ export function StationPage() {
   const station = f.stationById.get(id);
   useFreshName(station);
   const rename = useMutation(api.stations.rename);
+  // not queued offline (src/offline/specs.ts): it needs a connection, and says so when there is none
+  const remove = useMutation(api.stations.remove);
+  const confirm = useConfirm();
+  const goBack = useGoBack();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   if (f.loading) return <PageHeader title="Station" back="/stations" />;
@@ -95,9 +100,24 @@ export function StationPage() {
     }
   }
 
+  /** The station goes; its fill-ups stay, with no station. Counted across every vehicle, not only the one on screen. */
+  async function del() {
+    const n = f.allFills.filter((x) => x.stationId === id).length;
+    if (!(await confirm({ title: `Delete ${stationName(station!)}?`, description: n ? `Its ${n} ${n === 1 ? "fill-up stays" : "fill-ups stay"}, with no station.` : undefined, action: "Delete" }))) return;
+    try {
+      await remove({ id: station!._id as Id<"stations"> });
+      goBack("/stations");
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  }
+
   return (
     <>
-      <PageHeader title="Station" back="/stations" right={<Button variant="ghost" size="icon" aria-label="Rename station" onClick={() => { setName(station.customName ?? ""); setEditing(true); }}><Pencil className="size-4" /></Button>} />
+      <PageHeader title="Station" back="/stations" right={<>
+        <Button variant="ghost" size="icon" aria-label="Rename station" onClick={() => { setName(station.customName ?? ""); setEditing(true); }}><Pencil className="size-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Delete station" onClick={() => void del()}><Trash2 className="size-4" /></Button>
+      </>} />
       <Page className="space-y-4">
         <Card className="space-y-2">
           <h2 className="text-lg font-semibold tracking-tight break-words">{stationName(station)}</h2>

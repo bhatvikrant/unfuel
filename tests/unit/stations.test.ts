@@ -1,5 +1,38 @@
 import { expect, test } from "vitest";
-import { brandOf, haversineM, nearestOwn, pickByText, pickStation, stationName, type Candidate } from "@convex/lib/stations";
+import { brandOf, haversineM, lastPlace, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
+
+test("a search looks around the fill-up, else the rider, else where they last filled up", () => {
+  const fill = { lat: 1, lng: 1 }, device = { lat: 2, lng: 2 }, last = { lat: 3, lng: 3 };
+  expect(searchOrigin(fill, device, last)).toEqual({ at: fill, here: true });
+  expect(searchOrigin(null, device, last)).toEqual({ at: device, here: true });
+  // the last fill-up's station is only a lean: nothing is "nearby" it, and no distance is measured from it
+  expect(searchOrigin(null, null, last)).toEqual({ at: last, here: false });
+  expect(searchOrigin(null, null, null)).toBeNull();
+});
+
+test("where the rider last filled up: a fill-up's own place counts before its station's", () => {
+  const station = { lat: 1, lng: 1 };
+  // a station picked by hand has no place, but the fill-up was photographed somewhere
+  expect(lastPlace([{ date: "2026-11-20", lat: 5, lng: 6, stationId: "typed" }], () => null)).toEqual({ lat: 5, lng: 6 });
+  expect(lastPlace([{ date: "2026-11-20", lat: 5, lng: 6, stationId: "a" }], () => station)).toEqual({ lat: 5, lng: 6 });
+  // the newest fill-up says nothing, so the one before it does
+  expect(lastPlace([{ date: "2026-11-25" }, { date: "2026-11-20", lat: 5, lng: 6 }], () => null)).toEqual({ lat: 5, lng: 6 });
+});
+
+test("where the rider last filled up: the latest fill-up whose station has a place", () => {
+  const places: Record<string, { lat: number; lng: number }> = { a: { lat: 1, lng: 1 }, b: { lat: 2, lng: 2 } };
+  const placeOf = (id: string) => places[id] ?? null;
+  const fills = [
+    { date: "2026-11-01", stationId: "a" },
+    { date: "2026-11-20", time: "09:00", stationId: "b" },
+    { date: "2026-11-20", time: "18:30", stationId: "typed" },
+    { date: "2026-11-25" },
+  ];
+  // the two newest have no station with a place, so the one before them counts
+  expect(lastPlace(fills, placeOf)).toEqual(places.b);
+  expect(lastPlace([{ date: "2026-11-25" }], placeOf)).toBeNull();
+  expect(lastPlace([], placeOf)).toBeNull();
+});
 
 const c = (placeId: string, name: string, distanceM?: number): Candidate => ({ placeId, name, distanceM });
 
