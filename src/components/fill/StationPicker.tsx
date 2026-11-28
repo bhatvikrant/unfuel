@@ -5,8 +5,8 @@
  *
  * A fill-up that was typed in, or whose photos carried no place, has no location to search around.
  * Then the rider's own position stands in (asked for once the list is open, never before), and
- * failing that the place of their last fill-up, so the names that come back are not from the
- * other side of the world.
+ * failing that the place of their last fill-up that has one, so the names that come back are not
+ * from the other side of the world.
  */
 import { LocateFixed, MapPin, Plus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";

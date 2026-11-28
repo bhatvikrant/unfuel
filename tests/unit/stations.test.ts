@@ -10,6 +10,15 @@ test("a search looks around the fill-up, else the rider, else where they last fi
   expect(searchOrigin(null, null, null)).toBeNull();
 });
 
+test("where the rider last filled up: a fill-up's own place counts before its station's", () => {
+  const station = { lat: 1, lng: 1 };
+  // a station picked by hand has no place, but the fill-up was photographed somewhere
+  expect(lastPlace([{ date: "2026-11-20", lat: 5, lng: 6, stationId: "typed" }], () => null)).toEqual({ lat: 5, lng: 6 });
+  expect(lastPlace([{ date: "2026-11-20", lat: 5, lng: 6, stationId: "a" }], () => station)).toEqual({ lat: 5, lng: 6 });
+  // the newest fill-up says nothing, so the one before it does
+  expect(lastPlace([{ date: "2026-11-25" }, { date: "2026-11-20", lat: 5, lng: 6 }], () => null)).toEqual({ lat: 5, lng: 6 });
+});
+
 test("where the rider last filled up: the latest fill-up whose station has a place", () => {
   const places: Record<string, { lat: number; lng: number }> = { a: { lat: 1, lng: 1 }, b: { lat: 2, lng: 2 } };
   const placeOf = (id: string) => places[id] ?? null;

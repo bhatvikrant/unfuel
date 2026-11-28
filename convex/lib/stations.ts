@@ -109,11 +109,14 @@ export function searchOrigin(fill: LatLng | null, device: LatLng | null, last: L
   return here ? { at: here, here: true } : last ? { at: last, here: false } : null;
 }
 
-/** Where the rider last filled up: the place of the station on their latest fill-up that has one. */
-export function lastPlace(fills: { date: string; time?: string; stationId?: string }[], placeOf: (stationId: string) => LatLng | null): LatLng | null {
+/**
+ * Where the rider last filled up: the latest fill-up that says where. Its own place counts first
+ * (where the photos were taken); a station picked by hand has none, one found by detection does.
+ */
+export function lastPlace(fills: { date: string; time?: string; lat?: number; lng?: number; stationId?: string }[], placeOf: (stationId: string) => LatLng | null): LatLng | null {
   const latest = [...fills].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? ""));
   for (const f of latest) {
-    const at = f.stationId ? placeOf(f.stationId) : null;
+    const at = f.lat !== undefined && f.lng !== undefined ? { lat: f.lat, lng: f.lng } : f.stationId ? placeOf(f.stationId) : null;
     if (at) return at;
   }
   return null;
