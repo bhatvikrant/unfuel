@@ -5,6 +5,8 @@
  */
 import type Anthropic from "@anthropic-ai/sdk";
 import { currencyDecimals } from "./money";
+import { brandOf } from "./stations";
+import { plateKey } from "./vehicles";
 
 export const AI_MODEL = "claude-haiku-5-5";
 /** Fill-ups read by AI per user per calendar month. */
@@ -19,8 +21,10 @@ export const isPhotoMediaType = (s: string): s is PhotoMediaType => (PHOTO_MEDIA
 
 /** A reading further than this from the last one is more likely a misread than a road trip. */
 export const MAX_STRETCH_M = 3_000_000;
-/** A bill older than this is more likely a misread year. */
+/** A bill older than this is believed only when the photo is as old: otherwise it is more likely a misread year. */
 const MAX_AGE_DAYS = 366;
+/** Older than this is no date at all. */
+const OLDEST_DAYS = 3660;
 
 export type FuelType = "petrol" | "diesel" | "cng";
 export type ReadContext = {
@@ -45,12 +49,13 @@ Answer with:
 - "quantity": the fuel dispensed, as a number (9.43), and "quantityUnit": "l" for litres or "kg" (CNG is sold by weight).
 - "unitPrice": the price per litre or per kg as printed (106.05).
 - "currency": the ISO 4217 code if the bill shows one or its symbol makes it certain, else null.
-- "date": the date printed on the bill as YYYY-MM-DD, and "time" as HH:mm (24 hour). Read an ambiguous date the way the country of the currency writes it (day first for INR, month first for USD), and never as later than today.
-- "product": what was sold, as printed ("PETROL", "XP95", "HSD", "CNG").
+- "date": the date printed on the bill as YYYY-MM-DD, and "time" as HH:mm (24 hour). Read an ambiguous date the way the country of the currency writes it (day first for INR, month first for USD), and never as later than today. The bill may be an old one: copy its year as printed.
+- "product": what was sold, as printed ("PETROL", "XP95", "HSD", "CNG"), and "fuel": which fuel that is: "petrol", "diesel" or "cng".
 - "stationName": the fuel station's own name, usually the dealer's name near the top of the bill ("Sri Sai Fuel Station"). Not the oil company.
-- "stationBrand": the oil company ("Indian Oil", "Bharat Petroleum", "HP", "Shell", "Nayara", "Jio-bp").
-- "stationAddress": the station's address as printed, on one line.
-- "odometer": the vehicle's total distance reading as a whole number, and "odometerUnit": "km" or "mi". Read the total (often marked ODO), never a trip meter (TRIP A, TRIP B) and never the speed, the clock, the fuel range or the temperature. If only a trip meter is in view, answer null.
+- "stationBrand": the oil company ("Indian Oil", "Bharat Petroleum", "HP", "Shell", "Nayara", "Jio-bp"), from the bill's text or its logo.
+- "stationAddress": the station's address or locality as printed, on one line ("Sec. 41 Noida"). Not its phone or tax number.
+- "vehicleNumber": the vehicle's registration number, only where the bill prints one ("Vehicle No: MH12AB1234"). null when the bill has none or says it was not entered. Never a number plate seen in a photo: a plate in view may be someone else's.
+- "odometer": the vehicle's total distance reading as the display shows it, with its tenths digit when it has one (3804.4), and "odometerUnit": "km" or "mi". Read the total (often marked ODO), never a trip meter (TRIP A, TRIP B) and never the speed, the clock, the fuel range or the temperature. If only a trip meter is in view, answer null.
 
 Use null for anything that is not in the photos or that you cannot read with confidence: no answer is better than a guess. Copy numbers digit for digit; do not round them or work one out from the others.
 
@@ -61,7 +66,7 @@ const nullable = (type: "string" | "number") => ({ anyOf: [{ type }, { type: "nu
 export const OUTPUT_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["photos", "amount", "quantity", "quantityUnit", "unitPrice", "currency", "date", "time", "product", "stationName", "stationBrand", "stationAddress", "odometer", "odometerUnit"],
+  required: ["photos", "amount", "quantity", "quantityUnit", "unitPrice", "currency", "date", "time", "product", "fuel", "stationName", "stationBrand", "stationAddress", "vehicleNumber", "odometer", "odometerUnit"],
   properties: {
     photos: { type: "array", items: { type: "string", enum: ["bill", "pump", "odometer", "other"] } },
     amount: nullable("number"),
@@ -72,9 +77,11 @@ export const OUTPUT_SCHEMA = {
     date: nullable("string"),
     time: nullable("string"),
     product: nullable("string"),
+    fuel: { anyOf: [{ type: "string", enum: ["petrol", "diesel", "cng"] }, { type: "null" }] },
     stationName: nullable("string"),
     stationBrand: nullable("string"),
     stationAddress: nullable("string"),
+    vehicleNumber: nullable("string"),
     odometer: nullable("number"),
     odometerUnit: { anyOf: [{ type: "string", enum: ["km", "mi"] }, { type: "null" }] },
   },
@@ -99,6 +106,8 @@ export function readRequest(model: string, ctx: ReadContext, photos: { mediaType
 }
 
 const cut = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
+/** Thermal printers leave the space out after a full stop: "LT.VIJYANT", "SEC.41". */
+export const spaced = (s: string) => s.replace(/([A-Za-z]{2})\.(?=[A-Za-z0-9])/g, "$1. ");
 const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : undefined);
 
 /** "2026-02-31" parses to March and "2026-27-11" to nothing: a date that does not print back the same is not a date. */
@@ -111,6 +120,28 @@ export function addDays(date: string, days: number): string {
   const d = new Date(`${date}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
+}
+
+/** A date a bill can carry: real, not after tomorrow (the rider's day may be ahead of the server's), not absurdly old. */
+export function billDate(d: unknown, today: string): string | undefined {
+  return typeof d === "string" && isRealDate(d) && d <= addDays(today, 1) && d >= addDays(today, -OLDEST_DAYS) ? d : undefined;
+}
+
+/** Claude's answer as it came, or null when it is not JSON (cut off, empty). */
+export function parseAnswer(text: string): unknown {
+  try { return JSON.parse(text); } catch { return null; }
+}
+
+/** What of an answer decides which vehicle and which neighbouring fill-ups it is checked against. */
+export function readHints(raw: unknown, today: string): { date?: string; plate?: string } {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const plate = plateKey(cut(r.vehicleNumber, 20));
+  return { date: billDate(r.date, today), plate: plate.length >= 4 ? plate : undefined };
+}
+
+/** The same bill twice: the same day, amount and quantity. */
+export function sameBill(a: { date: string; amountMinor?: number; quantityMilli?: number }, b: { date: string; amountMinor?: number; quantityMilli?: number }): boolean {
+  return a.date === b.date && !!a.amountMinor && a.amountMinor === b.amountMinor && !!a.quantityMilli && a.quantityMilli === b.quantityMilli;
 }
 
 /**
@@ -164,14 +195,15 @@ export type ReadResult = {
 /**
  * Keep what makes sense and say what does not. The fill-up is saved without asking only when
  * `issues` is empty: an amount and a quantity that agree, an odometer (when one was photographed)
- * that moved forward by a believable distance, a quantity the tank can hold.
+ * that moved forward by a believable distance, a quantity the tank can hold, the vehicle's own
+ * fuel, and a date that is recent or as old as the photo.
  */
 export function validateRead(raw: unknown, ctx: ReadContext): ReadResult {
   const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const kinds: Record<string, number> = {};
   for (const k of Array.isArray(r.photos) ? r.photos : []) if (typeof k === "string") kinds[k] = (kinds[k] ?? 0) + 1;
   const printed: Record<string, string> = {};
-  for (const k of ["amount", "quantity", "quantityUnit", "unitPrice", "currency", "date", "time", "product", "stationName", "stationBrand", "stationAddress", "odometer", "odometerUnit"]) {
+  for (const k of ["amount", "quantity", "quantityUnit", "unitPrice", "currency", "date", "time", "product", "fuel", "stationName", "stationBrand", "stationAddress", "vehicleNumber", "odometer", "odometerUnit"]) {
     if (r[k] !== null && r[k] !== undefined) printed[k] = cut(String(r[k]), 200);
   }
   const fields: ReadFields = { date: ctx.captureDate, time: ctx.captureTime };
@@ -192,10 +224,14 @@ export function validateRead(raw: unknown, ctx: ReadContext): ReadResult {
   if (sums.issue) issues.push(sums.issue);
   if (fields.quantityMilli && ctx.tankMilli && fields.quantityMilli > ctx.tankMilli * 1.1) issues.push("tank");
 
-  const d = typeof r.date === "string" ? r.date : "";
-  if (isRealDate(d) && d <= addDays(ctx.today, 1) && d >= addDays(ctx.today, -MAX_AGE_DAYS)) {
+  if (r.fuel !== ctx.fuelType && (r.fuel === "petrol" || r.fuel === "diesel" || r.fuel === "cng")) issues.push("fuel");
+
+  const d = billDate(r.date, ctx.today);
+  if (d) {
     fields.date = d;
-    fields.time = typeof r.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) ? r.time : undefined;
+    // a bill with no time on it, photographed the same day, was paid about when it was photographed
+    fields.time = typeof r.time === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time) ? r.time : d === ctx.captureDate ? ctx.captureTime : undefined;
+    if (d < addDays(ctx.today, -MAX_AGE_DAYS) && (d < addDays(ctx.captureDate, -1) || d > addDays(ctx.captureDate, 1))) issues.push("date");
   }
 
   const odo = num(r.odometer);
@@ -205,9 +241,10 @@ export function validateRead(raw: unknown, ctx: ReadContext): ReadResult {
     else issues.push("odometer");
   } else if (kinds.odometer) issues.push("odometer");
 
-  const name = cut(r.stationName, 80), brand = cut(r.stationBrand, 40), address = cut(r.stationAddress, 160);
+  const name = spaced(cut(r.stationName, 80)), brand = cut(r.stationBrand, 40), address = spaced(cut(r.stationAddress, 160));
   if (name) fields.stationName = name;
-  if (brand) fields.stationBrand = brand;
+  // one spelling per oil company, so a station is not "HPCL" on one bill and "Hindustan Petroleum" on the next
+  if (brand) fields.stationBrand = brandOf(brand) ?? brand;
   if (address) fields.stationAddress = address;
   return { fields, kinds, printed, issues };
 }
@@ -219,6 +256,9 @@ export const ISSUES: Record<string, string> = {
   mismatch: "Amount, litres and price per litre do not agree",
   odometer: "The odometer reading does not fit",
   tank: "More fuel than the tank holds",
+  fuel: "The bill is for a fuel this vehicle does not take",
+  date: "The bill's date is over a year old",
+  duplicate: "This looks like a fill-up you already have",
   unreadable: "The photos could not be read",
   aiOff: "AI reading is not on for this account",
   capReached: "This month's AI reads are used up",

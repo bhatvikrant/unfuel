@@ -1,8 +1,8 @@
 /**
  * Reading a fill-up's photos with Claude. Scheduled by fillUps.createFromPhotos, so the read happens
  * on the server whether or not the app is still open. The rules (prompt, answer shape, checks) are
- * in convex/lib/fuelRead.ts; this file only fetches the photos, makes the call, counts it and
- * writes the result. Only for accounts the superadmin turned AI on for, at most READ_MONTHLY_CAP
+ * in convex/lib/fuelRead.ts; this file only fetches the photos, makes the call and counts it, and
+ * fillUps.applyAnswer checks the answer and writes it. Only for accounts the superadmin turned AI on for, at most READ_MONTHLY_CAP
  * fill-ups a month each.
  */
 import Anthropic from "@anthropic-ai/sdk";
@@ -10,7 +10,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { env, internalAction } from "./_generated/server";
-import { AI_MODEL, READ_MONTHLY_CAP, isPhotoMediaType, readRequest, validateRead, type PhotoMediaType } from "./lib/fuelRead";
+import { AI_MODEL, READ_MONTHLY_CAP, isPhotoMediaType, readRequest, type PhotoMediaType } from "./lib/fuelRead";
 
 /** A failed call is tried again after these waits, then the fill-up is left to be typed. */
 const RETRY_AFTER_MS = [60_000, 600_000, 3_600_000];
@@ -68,18 +68,10 @@ export const readFillUp = internalAction({
 
     // a refused or cut-off answer is billed too, so it is recorded before it is checked
     if (res.stop_reason === "refusal") { await record("refused", { issues: ["refused"], res, latencyMs }); await fail("refused"); return null; }
-    let raw: unknown = null;
-    if (res.stop_reason !== "max_tokens") {
-      try {
-        const text = res.content.find((b) => b.type === "text");
-        raw = text ? JSON.parse(text.text) : null;
-      } catch {
-        raw = null;
-      }
-    }
-    const result = validateRead(raw, job.context);
-    const status = await ctx.runMutation(internal.fillUps.applyRead, { fillUpId, model: res.model, ...result });
-    await record(result.issues.includes("unreadable") ? "unreadable" : status === "done" ? "saved" : "review", { issues: result.issues, kinds: result.kinds, res, latencyMs });
+    // a cut-off answer is not JSON: it is checked as no answer at all
+    const text = res.stop_reason === "max_tokens" ? undefined : res.content.find((b) => b.type === "text");
+    const read: { status: "done" | "review"; issues: string[]; kinds: Record<string, number> } | null = await ctx.runMutation(internal.fillUps.applyAnswer, { fillUpId, model: res.model, today, answer: text?.text ?? "" });
+    await record(read?.issues.includes("unreadable") ? "unreadable" : read?.status === "done" ? "saved" : "review", { issues: read?.issues, kinds: read?.kinds, res, latencyMs });
     return null;
   },
 });

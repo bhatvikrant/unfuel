@@ -282,6 +282,43 @@ test("a clean read saves the fill-up; one with issues waits; neither overwrites 
   expect((await rider.as.query(api.fillUps.get, { id: typedFirst }))?.amountMinor).toBe(50_000);
 });
 
+test("Claude's answer is checked against the bill's own day and vehicle, and a bill already added is not saved again", async () => {
+  const { t, user, photo } = setup();
+  const rider = await user("rider@x", { aiEnabled: true });
+  const bike = await rider.as.mutation(api.vehicles.create, { name: "Meteor", kind: "bike", body: "cruiser", fuelType: "petrol", plate: "UP16 AB 1234" });
+  const car = await rider.as.mutation(api.vehicles.create, { name: "City", kind: "car", body: "sedan", fuelType: "petrol", plate: "DL 3C AB 9876" });
+  // the bike's log already runs past the old bill being added: 3,500 km before it, 9,000 km after
+  await rider.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike, date: "2025-04-20", odometerM: 3_500_000 });
+  await rider.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike, date: "2026-11-20", odometerM: 9_000_000 });
+  const hp = {
+    photos: ["bill", "odometer"], amount: 880.39, quantity: 9.28, quantityUnit: "l", unitPrice: 94.87, currency: null, date: "2025-05-18", time: "12:42",
+    product: "PETROL", fuel: "petrol", stationName: "LT.VIJYANT MOTORS", stationBrand: "Hindustan Petroleum", stationAddress: "SEC.41 NOIDA", vehicleNumber: "UP16AB1234", odometer: 3804.4, odometerUnit: "km",
+  };
+  // added on the car, with the date the photo itself carried
+  const make = async () => rider.as.mutation(api.fillUps.createFromPhotos, { vehicleId: car, date: "2025-05-18", time: "12:44", photoIds: [await photo(rider.as)] });
+  const apply = (fillUpId: Id<"fillUps">, answer: unknown) => t.mutation(internal.fillUps.applyAnswer, { fillUpId, model: "claude-haiku-5-5", today: "2026-11-29", answer: JSON.stringify(answer) });
+
+  const first = await make();
+  expect(await apply(first, hp)).toEqual({ status: "done", issues: [], kinds: { bill: 1, odometer: 1 } });
+  expect(await rider.as.query(api.fillUps.get, { id: first })).toMatchObject({
+    status: "done", vehicleId: bike, date: "2025-05-18", time: "12:42", amountMinor: 88_039, quantityMilli: 9280, odometerM: 3_804_400,
+    billStation: { name: "LT. VIJYANT MOTORS", brand: "HP", address: "SEC. 41 NOIDA" },
+  });
+
+  // the same photos again
+  const again = await make();
+  expect(await apply(again, hp)).toMatchObject({ status: "review", issues: ["duplicate"] });
+
+  // no vehicle number on the bill: it stays on the vehicle it was added to, whose log it does not clash with
+  const plain = await make();
+  expect(await apply(plain, { ...hp, vehicleNumber: null })).toMatchObject({ status: "done" });
+  expect((await rider.as.query(api.fillUps.get, { id: plain }))?.vehicleId).toBe(car);
+
+  // an answer that is not one leaves the fill-up to be typed
+  const cut = await make();
+  expect(await t.mutation(internal.fillUps.applyAnswer, { fillUpId: cut, model: "claude-haiku-5-5", today: "2026-11-29", answer: "" })).toMatchObject({ status: "review", issues: ["unreadable"] });
+});
+
 test("the first bill sets the account's currency; later bills in another do not", async () => {
   const { t, user, photo } = setup();
   const rider = await user("rider@x", { aiEnabled: true });

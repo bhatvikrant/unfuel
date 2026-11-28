@@ -1,10 +1,61 @@
 import { expect, test } from "vitest";
-import { isRealDate, odometerFits, reconcile, validateRead, type ReadContext } from "@convex/lib/fuelRead";
+import { OUTPUT_SCHEMA, isRealDate, odometerFits, parseAnswer, readHints, reconcile, sameBill, validateRead, type ReadContext } from "@convex/lib/fuelRead";
 
 const ctx: ReadContext = { today: "2026-11-27", captureDate: "2026-11-27", captureTime: "18:10", currency: "INR", fuelType: "petrol", prevOdometerM: 12_000_000 };
 const answer = (over: Record<string, unknown> = {}) => ({
   photos: ["bill", "odometer"], amount: 1000, quantity: 9.72, quantityUnit: "l", unitPrice: 102.86, currency: "INR", date: "2026-11-27", time: "18:04",
-  product: "PETROL", stationName: "Sri Sai Fuel Station", stationBrand: "Indian Oil", stationAddress: "Outer Ring Road", odometer: 12410, odometerUnit: "km", ...over,
+  product: "PETROL", fuel: "petrol", stationName: "Sri Sai Fuel Station", stationBrand: "Indian Oil", stationAddress: "Outer Ring Road", vehicleNumber: null, odometer: 12410, odometerUnit: "km", ...over,
+});
+/** What Claude should answer for the HP bill of tests/unit/fuelText.test.ts and a Royal Enfield cluster showing ODO 3804.4 km. */
+const HP = {
+  photos: ["bill", "odometer"], amount: 880.39, quantity: 9.28, quantityUnit: "l", unitPrice: 94.87, currency: null, date: "2025-05-18", time: "12:42",
+  product: "PETROL", fuel: "petrol", stationName: "LT.VIJYANT MOTORS", stationBrand: "Hindustan Petroleum", stationAddress: "SEC.41 NOIDA", vehicleNumber: null, odometer: 3804.4, odometerUnit: "km",
+};
+const added: ReadContext = { today: "2026-11-29", captureDate: "2026-11-29", captureTime: "02:00", currency: "INR", fuelType: "petrol" };
+
+test("the answer's shape names every field it asks for", () => {
+  expect([...OUTPUT_SCHEMA.required].sort()).toEqual(Object.keys(OUTPUT_SCHEMA.properties).sort());
+  expect(Object.keys(answer()).sort()).toEqual(Object.keys(OUTPUT_SCHEMA.properties).sort());
+});
+
+test("an old bill and its odometer: everything from the photos, nothing from when they were added", () => {
+  // the photo carries its own date, as one picked from the gallery does
+  const r = validateRead(HP, { ...added, captureDate: "2025-05-18", captureTime: "12:44" });
+  expect(r.issues).toEqual([]);
+  expect(r.fields).toEqual({
+    amountMinor: 88_039, quantityMilli: 9280, date: "2025-05-18", time: "12:42", odometerM: 3_804_400,
+    stationName: "LT. VIJYANT MOTORS", stationBrand: "HP", stationAddress: "SEC. 41 NOIDA",
+  });
+});
+
+test("a bill over a year older than its photo keeps its date and asks for a look: the year may be a misread", () => {
+  const r = validateRead(HP, added);
+  expect(r.fields).toMatchObject({ date: "2025-05-18", time: "12:42" });
+  expect(r.issues).toEqual(["date"]);
+});
+
+test("a bill with a date and no time takes the photo's time only when the photo is of that day", () => {
+  expect(validateRead(answer({ time: null }), ctx).fields.time).toBe("18:10");
+  expect(validateRead(answer({ time: null, date: "2026-11-20" }), ctx).fields.time).toBeUndefined();
+});
+
+test("a bill for another fuel than the vehicle's needs a look", () => {
+  expect(validateRead(answer({ fuel: "diesel" }), ctx).issues).toEqual(["fuel"]);
+  for (const fuel of [null, "kerosene", "petrol"]) expect(validateRead(answer({ fuel }), ctx).issues).toEqual([]);
+});
+
+test("the vehicle number and the date an answer is checked by; a number plate is compared, letters and digits only", () => {
+  expect(readHints(answer({ vehicleNumber: "mh 12-ab 1234" }), "2026-11-27")).toEqual({ date: "2026-11-27", plate: "MH12AB1234" });
+  expect(readHints(answer({ vehicleNumber: null, date: "18/05/2025" }), "2026-11-27")).toEqual({ date: undefined, plate: undefined });
+  expect(readHints(parseAnswer("{ cut off"), "2026-11-27")).toEqual({ date: undefined, plate: undefined });
+});
+
+test("the same bill twice is the same day, amount and quantity", () => {
+  const bill = { date: "2025-05-18", amountMinor: 88_039, quantityMilli: 9280 };
+  expect(sameBill(bill, { ...bill })).toBe(true);
+  expect(sameBill(bill, { ...bill, date: "2025-05-19" })).toBe(false);
+  expect(sameBill(bill, { ...bill, amountMinor: 88_000 })).toBe(false);
+  expect(sameBill({ date: "2025-05-18" }, { date: "2025-05-18" })).toBe(false);
 });
 
 test("a date must be real, whatever the model sends", () => {
@@ -64,7 +115,7 @@ test("numbers that disagree are not saved", () => {
 });
 
 test("no readable date falls back to when the photo was taken", () => {
-  for (const date of [null, "2026-27-11", "2027-01-01", "2024-01-01"]) {
+  for (const date of [null, "2026-27-11", "2027-01-01", "2014-01-01"]) {
     expect(validateRead(answer({ date }), ctx).fields).toMatchObject({ date: "2026-11-27", time: "18:10" });
   }
 });

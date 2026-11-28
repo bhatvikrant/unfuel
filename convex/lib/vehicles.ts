@@ -22,6 +22,8 @@ export const hasVehicle = (vehicles: { body?: Body; deletedAt?: number }[]) => v
 
 /** A plate as it is kept: capitals, digits, single spaces and hyphens, 14 characters at most (MH 12 AB 1234 is 13). */
 export const PLATE_MAX = 14;
+/** A plate as it is compared: letters and digits only, the letters a reader swaps for digits made digits. */
+export const plateKey = (plate: string) => plate.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/O/g, "0").replace(/I/g, "1");
 export const cleanPlate = (plate: string) => plate.toUpperCase().replace(/[^A-Z0-9 -]/g, "").replace(/\s+/g, " ").trim().slice(0, PLATE_MAX);
 
 export const isHexColor = (s: string) => /^#[0-9a-f]{6}$/i.test(s);
