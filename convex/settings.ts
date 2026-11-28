@@ -5,6 +5,10 @@ import { requireUserId, type Ctx } from "./lib/access";
 import { CURRENCY_CODES } from "./lib/currencies";
 
 export const DEFAULTS = { currency: "INR", efficiencyUnit: "km/l", theme: "system", fullTankDefault: false } as const;
+/** The stock look, for a rider who has chosen nothing on the Style page (src/lib/theme.ts). */
+const LOOK = { accent: "neutral", tint: "plain", pattern: "none", corners: "soft", trueBlack: false };
+/** A style choice is a short key the app looks up; one it does not know draws the stock look. */
+const styleKey = (s: string | undefined) => s === undefined || /^[a-z]{1,20}$/.test(s);
 
 export async function settingsOf(ctx: Ctx, userId: Id<"users">): Promise<Doc<"settings"> | null> {
   return await ctx.db.query("settings").withIndex("by_userId", (q) => q.eq("userId", userId)).unique();
@@ -46,6 +50,11 @@ export const get = query({
       efficiencyUnit: s?.efficiencyUnit ?? DEFAULTS.efficiencyUnit,
       theme: s?.theme ?? DEFAULTS.theme,
       fullTankDefault: s?.fullTankDefault ?? DEFAULTS.fullTankDefault,
+      accent: s?.accent ?? LOOK.accent,
+      tint: s?.tint ?? LOOK.tint,
+      pattern: s?.pattern ?? LOOK.pattern,
+      corners: s?.corners ?? LOOK.corners,
+      trueBlack: s?.trueBlack ?? LOOK.trueBlack,
       currentVehicleId: s?.currentVehicleId ?? null,
       unmoney: s?.unmoney ? { tail: s.unmoney.url.slice(-4), auto: s.unmoney.auto } : null,
     };
@@ -58,6 +67,11 @@ export const update = mutation({
     efficiencyUnit: v.optional(v.union(v.literal("km/l"), v.literal("l/100km"))),
     theme: v.optional(v.union(v.literal("system"), v.literal("light"), v.literal("dark"))),
     fullTankDefault: v.optional(v.boolean()),
+    accent: v.optional(v.string()),
+    tint: v.optional(v.string()),
+    pattern: v.optional(v.string()),
+    corners: v.optional(v.string()),
+    trueBlack: v.optional(v.boolean()),
     currentVehicleId: v.optional(v.id("vehicles")),
     clientKey: v.optional(v.string()),
   },
@@ -65,6 +79,7 @@ export const update = mutation({
     const userId = await requireUserId(ctx);
     const row = await ensureSettings(ctx, userId);
     if (args.currency !== undefined && !CURRENCY_CODES.has(args.currency)) throw new ConvexError("Unknown currency");
+    if (![args.accent, args.tint, args.pattern, args.corners].every(styleKey)) throw new ConvexError("Unknown style");
     if (args.currentVehicleId) {
       const vehicle = await ctx.db.get(args.currentVehicleId);
       if (!vehicle || vehicle.userId !== userId || vehicle.deletedAt) throw new ConvexError("Vehicle not found");

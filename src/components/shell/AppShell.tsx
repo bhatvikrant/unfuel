@@ -1,9 +1,9 @@
 import { BarChart3, ChevronsUpDown, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { hasVehicle } from "@convex/lib/vehicles";
 import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
 import { FuelProvider, useFuel } from "@/lib/fuel";
-import { applyTheme } from "@/lib/theme";
+import { applyTheme, storedTheme } from "@/lib/theme";
 import { useUsage } from "@/lib/usage";
 import { Button } from "@/components/ui/button";
 import { PaintDot, VehicleMenu } from "@/components/vehicle/VehicleMenu";
@@ -42,9 +42,15 @@ function Shell() {
   // screens with a header name themselves (PageHeader); Home has none
   useEffect(() => { if (pathname === "/") document.title = "Unfuel"; }, [pathname]);
 
-  // the rider's theme, once their settings are known (the device's last one painted before that)
-  const theme = fuel.settings?.theme;
-  useEffect(() => { if (theme) applyTheme(theme); }, [theme]);
+  // The rider's theme and style, once their settings are known (the device's last theme painted before
+  // that): set before the paint, so the first screen is never seen in the stock look. Signing out puts
+  // the stock look back for the landing page.
+  const { theme, accent, tint, pattern, corners, trueBlack } = fuel.settings ?? {};
+  useLayoutEffect(() => {
+    if (!theme) return;
+    applyTheme(theme, { accent, tint, pattern, corners, trueBlack });
+    return () => applyTheme(storedTheme(), {});
+  }, [theme, accent, tint, pattern, corners, trueBlack]);
 
   // Every figure belongs to a vehicle, so an account with none that has been set up (new, or still on the
   // "My vehicle" it used to be handed) is asked for one before anything else. Held open until the rider
@@ -58,9 +64,10 @@ function Shell() {
   // weight never changes with state (the label would shift): colour and the tint say which page is open
   const link = (active: boolean) => cn("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-150", active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground");
   return (
-    <div className="flex min-h-dvh bg-background">
+    <div className="page-pattern flex min-h-dvh bg-background">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-ring">Skip to content</a>
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col self-start border-r px-3 py-4 md:flex">
+      {/* its own paper, so a page pattern stops at the sidebar */}
+      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col self-start border-r bg-background px-3 py-4 md:flex">
         <div className="px-2.5 pb-5"><Logo /></div>
         <Button asChild className="mb-4 h-9 justify-start gap-2.5 px-2.5"><NavLink to="/add"><Plus className="size-4" /> Add fill-up</NavLink></Button>
         <nav aria-label="Main" className="flex flex-col gap-0.5">

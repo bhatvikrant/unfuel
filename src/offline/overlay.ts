@@ -105,7 +105,7 @@ function stations(op: Op, list: Station[]): Station[] {
 
 function settings(op: Op, s: Settings): Settings {
   const a = op.args as Record<string, never>;
-  if (op.fn === "settings:update") return { ...s, ...drop({ currency: a.currency, efficiencyUnit: a.efficiencyUnit, theme: a.theme, fullTankDefault: a.fullTankDefault, currentVehicleId: a.currentVehicleId }) };
+  if (op.fn === "settings:update") return { ...s, ...drop({ currency: a.currency, efficiencyUnit: a.efficiencyUnit, theme: a.theme, fullTankDefault: a.fullTankDefault, currentVehicleId: a.currentVehicleId, accent: a.accent, tint: a.tint, pattern: a.pattern, corners: a.corners, trueBlack: a.trueBlack }) };
   if (op.fn === "vehicles:create" && op.tempId) return { ...s, currentVehicleId: op.tempId as Settings["currentVehicleId"] };
   if (op.fn === "vehicles:remove" && s.currentVehicleId === a.id) return { ...s, currentVehicleId: null };
   return s;

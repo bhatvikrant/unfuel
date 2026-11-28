@@ -80,6 +80,7 @@ users            // Convex Auth authTables: name?, email?, image?, plus
                  aiEnabled?                     // set by admin.setAi
 settings         userId, currency, efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
                  currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unmoney?: { url, auto }
+                 accent?, tint?, pattern?, corners?, trueBlack? (bool)   // the Style page: keys of src/lib/theme.ts
                  index by_user
 vehicles         userId, name, kind ("bike"|"scooter"|"car"|"other"), fuelType ("petrol"|"diesel"|"cng"),
                  tankMilli?, body? (the shape, which picks the 3D model and decides kind), color? ("#rrggbb"),

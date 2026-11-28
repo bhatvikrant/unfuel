@@ -40,6 +40,13 @@ export default defineSchema({
     theme: v.union(v.literal("system"), v.literal("light"), v.literal("dark")),
     currentVehicleId: v.optional(v.id("vehicles")),
     fullTankDefault: v.boolean(),
+    /** The Style page: each a key of ACCENTS / TINTS / PATTERNS / CORNERS in src/lib/theme.ts. Unset or unknown: the stock look. */
+    accent: v.optional(v.string()),
+    tint: v.optional(v.string()),
+    pattern: v.optional(v.string()),
+    corners: v.optional(v.string()),
+    /** Dark mode on a pure black page (src/index.css, [data-black]). */
+    trueBlack: v.optional(v.boolean()),
     /** The rider's private UnMoney link (a secret: never returned whole) and whether every fill-up is sent. */
     unmoney: v.optional(v.object({ url: v.string(), auto: v.boolean() })),
   }).index("by_userId", ["userId"]),
