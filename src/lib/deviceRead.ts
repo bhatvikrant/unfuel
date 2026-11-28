@@ -37,7 +37,7 @@ export function odometersAround(fills: { _id: string; vehicleId: string; status:
 export async function readOnDevice(photos: Blob[], ctx: { today: string; currency: string; around: (bill: BillRead) => Neighbours }): Promise<DeviceRead> {
   const out: DeviceRead = {};
   try {
-    const { readText, readDigits } = await import("./ocr");
+    const { readText, readDigits, readDisplay } = await import("./ocr");
     const others: Blob[] = [];
     for (const photo of photos) {
       const bill = await readText<BillRead>(photo, (lines) => { const value = readBill(lines, ctx.today, ctx.currency); return { found: !!value.amountMinor, value }; }, {});
@@ -48,7 +48,8 @@ export async function readOnDevice(photos: Blob[], ctx: { today: string; currenc
     }
     const near = ctx.around(out);
     for (const photo of others) {
-      const m = pickOdometer(await readDigits(photo), near);
+      // plain digits first; then the segmented digits of an LCD, which need a reader of their own
+      const m = pickOdometer(await readDigits(photo), near) ?? pickOdometer(await readDisplay(photo), near);
       if (m !== null) { out.odometerM = m; break; }
     }
   } catch {
