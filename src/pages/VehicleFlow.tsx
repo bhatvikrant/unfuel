@@ -10,7 +10,7 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { normalizeDecimal } from "@convex/lib/money";
-import { BODIES, bodyOf, cleanPlate, PLATE_MAX, type Body } from "@convex/lib/vehicles";
+import { BODIES, bodyOf, cleanPlate, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
 import { useGoBack } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,12 +70,10 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
  * so there is no way out but through, and the end is a welcome. `onClose`: the flow is over.
  */
 export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; first?: boolean; onClose: () => void }) {
-  const f = useFuel();
   const nav = useNavigate();
   const leave = useLeave();
   const create = useMutation(api.vehicles.create);
   const update = useMutation(api.vehicles.update);
-  const setArchived = useMutation(api.vehicles.setArchived);
   const [d, setD] = useState(() => draftOf(vehicle));
   const [step, setStep] = useState(0);
   const [from, setFrom] = useState(1);
@@ -218,7 +216,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                       ))}
                       {/* any other colour: the device's own picker */}
                       <label className="group relative flex size-11 cursor-pointer items-center justify-center">
-                        <input type="color" aria-label="Another colour" className="absolute inset-0 size-full cursor-pointer opacity-0" value={d.color ?? "#b9bcc0"} onChange={(e) => set({ color: e.target.value })} />
+                        <input type="color" aria-label="Another colour" className="absolute inset-0 size-full cursor-pointer opacity-0" value={d.color ?? PRIMER} onChange={(e) => set({ color: e.target.value })} />
                         <span style={ownColour ? { background: d.color } : undefined} className={cn("flex size-8 items-center justify-center rounded-full text-muted-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent group-focus-within:outline-ring", ownColour && "outline-foreground")}>
                           {ownColour ? null : <Plus className="size-4" />}
                         </span>
@@ -249,9 +247,6 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                       <Field id="v-year" label="Year" error={checked && bad.year}><Input id="v-year" className="h-10" inputMode="numeric" value={d.year} aria-invalid={checked && bad.year} placeholder="2023" onChange={(e) => set({ year: e.target.value })} /></Field>
                     </div>
                     <p className="text-sm text-muted-foreground">All optional. Tank size lets Unfuel estimate your range.</p>
-                    {vehicle && editing && f.vehicles.filter((v) => !v.deletedAt).length > 1 ? (
-                      <Button type="button" variant="ghost" size="sm" className="-ml-2.5 text-muted-foreground" onClick={() => { void setArchived({ id: vehicle._id, archived: true }).catch((e) => toast.error(errorText(e))); onClose(); }}>Archive this vehicle</Button>
-                    ) : null}
                   </div>
                 ) : null}
               </div>
