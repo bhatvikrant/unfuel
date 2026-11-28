@@ -128,3 +128,42 @@ export async function prepareForOcr(image: Blob): Promise<Blob> {
     bitmap.close();
   }
 }
+
+/**
+ * A part of a photo, enlarged, in greyscale with its contrast stretched to the full range: a dim
+ * display's digits on its own grey are a faint part of a whole photo's range, and all of a crop's.
+ * `margin` puts that many pixels of plain white around it, for a crop cut close to its text:
+ * Tesseract wants room around a line, and room cut from the photo would bring its neighbours in.
+ */
+export async function cropForOcr(bitmap: ImageBitmap, box: Box, zoom: number, blur = 0, margin = 0): Promise<Blob> {
+  const w = Math.max(1, Math.round(box.w * zoom)), h = Math.max(1, Math.round(box.h * zoom));
+  const canvas = new OffscreenCanvas(w + 2 * margin, h + 2 * margin);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.imageSmoothingQuality = "high";
+  ctx.filter = `grayscale(1)${blur ? ` blur(${blur}px)` : ""}`;
+  ctx.drawImage(bitmap, box.x, box.y, box.w, box.h, margin, margin, w, h);
+  ctx.filter = "none";
+  const image = ctx.getImageData(margin, margin, w, h), px = image.data;
+  const hist = new Array<number>(256).fill(0);
+  for (let i = 0; i < px.length; i += 4) hist[px[i]]++;
+  // the darkest and the lightest fiftieth are let go, so a glint or a shadow does not set the range
+  const edge = (from: number, step: number) => { let n = 0; for (let v = from; v >= 0 && v < 256; v += step) { n += hist[v]; if (n > px.length / 200) return v; } return from; };
+  const lo = edge(0, 1), range = Math.max(1, edge(255, -1) - lo);
+  for (let i = 0; i < px.length; i += 4) px[i] = px[i + 1] = px[i + 2] = Math.max(0, Math.min(255, ((px[i] - lo) / range) * 255));
+  ctx.putImageData(image, margin, margin);
+  return await canvas.convertToBlob({ type: "image/png" });
+}
+
+/** A part of a photo as plain brightness values, one per pixel at `zoom`. */
+export function greyOf(bitmap: ImageBitmap, box: Box, zoom: number): { lum: Uint8Array; w: number; h: number } {
+  const w = Math.max(1, Math.round(box.w * zoom)), h = Math.max(1, Math.round(box.h * zoom));
+  const ctx = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true })!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(bitmap, box.x, box.y, box.w, box.h, 0, 0, w, h);
+  const px = ctx.getImageData(0, 0, w, h).data;
+  const lum = new Uint8Array(w * h);
+  for (let i = 0; i < lum.length; i++) lum[i] = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2];
+  return { lum, w, h };
+}
