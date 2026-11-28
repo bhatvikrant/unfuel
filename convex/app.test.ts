@@ -64,6 +64,35 @@ test("a typed fill-up gets a vehicle of its own accord, and only its owner sees 
   await expect(b.as.mutation(api.fillUps.remove, { id })).rejects.toThrow(/Not found/);
 });
 
+test("a vehicle keeps its shape, colour and plate, and its kind follows its shape", async () => {
+  const { user } = setup();
+  const a = await user("a@x"), b = await user("b@x");
+  const id = await a.as.mutation(api.vehicles.create, { name: " Meteor  350 ", kind: "car", fuelType: "petrol", body: "cruiser", color: "#7A1F2B", plate: " mh 12  ab 1234 ", engineCc: 349, year: 2023 });
+  expect((await a.as.query(api.vehicles.list, {}))[0]).toMatchObject({ name: "Meteor 350", kind: "bike", body: "cruiser", color: "#7a1f2b", plate: "MH 12 AB 1234", engineCc: 349, year: 2023 });
+
+  await a.as.mutation(api.vehicles.update, { id, body: "suv", plate: null, engineCc: null });
+  const changed = (await a.as.query(api.vehicles.list, {}))[0];
+  expect(changed).toMatchObject({ kind: "car", body: "suv", color: "#7a1f2b", year: 2023 });
+  expect(changed.plate).toBeUndefined();
+  expect(changed.engineCc).toBeUndefined();
+
+  await expect(a.as.mutation(api.vehicles.update, { id, color: "red" })).rejects.toThrow(/colour/);
+  await expect(a.as.mutation(api.vehicles.update, { id, engineCc: 1.5 })).rejects.toThrow(/engine size/);
+  await expect(a.as.mutation(api.vehicles.update, { id, year: 1492 })).rejects.toThrow(/year/);
+  await expect(b.as.mutation(api.vehicles.update, { id, body: "sedan" })).rejects.toThrow(/Not found/);
+});
+
+test("the placeholder a fill-up makes for itself is set up in place, keeping its fill-ups", async () => {
+  const { user } = setup();
+  const a = await user("a@x");
+  await a.as.mutation(api.fillUps.createManual, typed);
+  const [placeholder] = await a.as.query(api.vehicles.list, {});
+  expect(placeholder.body).toBeUndefined();
+  await a.as.mutation(api.vehicles.update, { id: placeholder._id, name: "My scooter", kind: "scooter", fuelType: "petrol", body: "scooter" });
+  expect(await a.as.query(api.vehicles.list, {})).toHaveLength(1);
+  expect((await a.as.query(api.fillUps.list, {}))[0].vehicleId).toBe(placeholder._id);
+});
+
 test("the same queued fill-up sent twice is one fill-up", async () => {
   const { user } = setup();
   const a = await user("a@x");

@@ -1,0 +1,21 @@
+/** The body styles a vehicle can have: each has a 3D model (src/components/vehicle) and decides the vehicle's `kind`; `noun` names one nobody named (My cruiser). Shared by the app and the server. */
+export const BODIES = {
+  scooter: { label: "Scooter", noun: "scooter", wheels: 2, kind: "scooter" },
+  commuter: { label: "Commuter", noun: "bike", wheels: 2, kind: "bike" },
+  cruiser: { label: "Cruiser", noun: "cruiser", wheels: 2, kind: "bike" },
+  sport: { label: "Sports", noun: "sports bike", wheels: 2, kind: "bike" },
+  adventure: { label: "Adventure", noun: "adventure bike", wheels: 2, kind: "bike" },
+  hatchback: { label: "Hatchback", noun: "hatchback", wheels: 4, kind: "car" },
+  sedan: { label: "Sedan", noun: "sedan", wheels: 4, kind: "car" },
+  suv: { label: "SUV", noun: "SUV", wheels: 4, kind: "car" },
+} as const;
+export type Body = keyof typeof BODIES;
+
+/** The shape to show a vehicle in: its own, or for one set up before shapes existed, the nearest to its kind. */
+export const bodyOf = (v: { body?: Body; kind: string }): Body => v.body ?? (v.kind === "car" ? "hatchback" : v.kind === "scooter" ? "scooter" : "commuter");
+
+/** A plate as it is kept: capitals, digits, single spaces and hyphens, 14 characters at most (MH 12 AB 1234 is 13). */
+export const PLATE_MAX = 14;
+export const cleanPlate = (plate: string) => plate.toUpperCase().replace(/[^A-Z0-9 -]/g, "").replace(/\s+/g, " ").trim().slice(0, PLATE_MAX);
+
+export const isHexColor = (s: string) => /^#[0-9a-f]{6}$/i.test(s);

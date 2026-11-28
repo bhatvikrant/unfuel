@@ -3,7 +3,8 @@ import type { Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx } from "./_generated/server";
 import { own, requireUserId } from "./lib/access";
 import { idempotent } from "./lib/idempotency";
-import { fuelType, vehicleKind } from "./schema";
+import { BODIES, cleanPlate, isHexColor } from "./lib/vehicles";
+import { fuelType, vehicleBody, vehicleKind } from "./schema";
 import { ensureSettings } from "./settings";
 
 /** A rider has a handful of vehicles; this is far more than anyone keeps. */
@@ -19,10 +20,27 @@ const cleanTank = (tankMilli: number | undefined | null) => {
   if (!Number.isInteger(tankMilli) || tankMilli <= 0 || tankMilli > 1_000_000) throw new ConvexError("That tank size does not look right");
   return tankMilli;
 };
+const whole = (n: number | undefined | null, min: number, max: number, what: string) => {
+  if (n === undefined || n === null) return undefined;
+  if (!Number.isInteger(n) || n < min || n > max) throw new ConvexError(`That ${what} does not look right`);
+  return n;
+};
+/** The optional details of a vehicle, cleaned. `null` clears one (update); a key left out is left alone. */
+const details = { color: v.optional(v.union(v.string(), v.null())), plate: v.optional(v.union(v.string(), v.null())), engineCc: v.optional(v.union(v.number(), v.null())), year: v.optional(v.union(v.number(), v.null())) };
+function cleanDetails(a: { color?: string | null; plate?: string | null; engineCc?: number | null; year?: number | null }) {
+  if (a.color && !isHexColor(a.color)) throw new ConvexError("That colour does not look right");
+  return {
+    ...(a.color !== undefined ? { color: a.color?.toLowerCase() || undefined } : {}),
+    ...(a.plate !== undefined ? { plate: (a.plate && cleanPlate(a.plate)) || undefined } : {}),
+    ...(a.engineCc !== undefined ? { engineCc: whole(a.engineCc, 1, 20_000, "engine size") } : {}),
+    ...(a.year !== undefined ? { year: whole(a.year, 1900, 2100, "year") } : {}),
+  };
+}
 
 /**
  * The vehicle a new fill-up goes to: the one named, else the current one, else the first, else a
- * new "My vehicle". The first session is photos only, so nobody is asked to set a vehicle up first.
+ * new "My vehicle". The app asks for a vehicle before anything else (AppShell.tsx), so the last is
+ * only for a fill-up that arrives without one: an older copy of the app, or one queued offline.
  */
 export async function vehicleFor(ctx: MutationCtx, userId: Id<"users">, vehicleId?: Id<"vehicles">): Promise<Id<"vehicles">> {
   if (vehicleId) return (await own(ctx, userId, vehicleId))._id;
@@ -46,13 +64,16 @@ export const list = query({
 });
 
 export const create = mutation({
-  args: { name: v.string(), kind: vehicleKind, fuelType, tankMilli: v.optional(v.number()), clientKey: v.optional(v.string()) },
+  args: { name: v.string(), kind: vehicleKind, fuelType, tankMilli: v.optional(v.number()), body: v.optional(vehicleBody), ...details, clientKey: v.optional(v.string()) },
   handler: async (ctx, { clientKey, ...args }) => {
     const userId = await requireUserId(ctx);
     return await idempotent(ctx, userId, clientKey, async () => {
       const rows = await ctx.db.query("vehicles").withIndex("by_userId", (q) => q.eq("userId", userId)).take(MAX_VEHICLES);
       if (rows.length >= MAX_VEHICLES) throw new ConvexError("That is the most vehicles an account can have");
-      const id = await ctx.db.insert("vehicles", { userId, name: cleanName(args.name), kind: args.kind, fuelType: args.fuelType, tankMilli: cleanTank(args.tankMilli), order: rows.length });
+      const id = await ctx.db.insert("vehicles", {
+        userId, name: cleanName(args.name), kind: args.body ? BODIES[args.body].kind : args.kind, fuelType: args.fuelType, tankMilli: cleanTank(args.tankMilli),
+        body: args.body, ...cleanDetails(args), order: rows.length,
+      });
       const settings = await ensureSettings(ctx, userId);
       await ctx.db.patch("settings", settings._id, { currentVehicleId: id });
       return id;
@@ -67,15 +88,19 @@ export const update = mutation({
     kind: v.optional(vehicleKind),
     fuelType: v.optional(fuelType),
     tankMilli: v.optional(v.union(v.number(), v.null())),
+    body: v.optional(vehicleBody),
+    ...details,
     clientKey: v.optional(v.string()),
   },
-  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, ...rest }) => {
+  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, color, plate, engineCc, year, ...rest }) => {
     const userId = await requireUserId(ctx);
     await own(ctx, userId, id);
     await ctx.db.patch("vehicles", id, {
       ...rest,
+      ...(rest.body ? { kind: BODIES[rest.body].kind } : {}),
       ...(name !== undefined ? { name: cleanName(name) } : {}),
       ...(tankMilli !== undefined ? { tankMilli: cleanTank(tankMilli) } : {}),
+      ...cleanDetails({ color, plate, engineCc, year }),
     });
     return null;
   },
@@ -94,13 +119,5 @@ export const setArchived = mutation({
       await vehicleFor(ctx, userId);
     }
     return null;
-  },
-});
-
-/** Called once after sign-in: a new account gets "My vehicle" straight away, so a fill-up made offline later has somewhere to go. */
-export const ensure = mutation({
-  args: {},
-  handler: async (ctx) => {
-    return await vehicleFor(ctx, await requireUserId(ctx));
   },
 });

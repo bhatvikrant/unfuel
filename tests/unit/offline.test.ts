@@ -71,6 +71,10 @@ test("a vehicle added offline is listed and becomes the current one", () => {
   const vehicles = applyOp(op, { name: "vehicles:list", args: {} }, [vehicle]) as Vehicle[];
   expect(vehicles.map((v) => v.name)).toEqual(["Activa", "Bullet"]);
   expect((applyOp(op, { name: "settings:get", args: {} }, settings) as Settings).currentVehicleId).toBe(op.tempId);
+  // the flow's details ride along, and a null clears one
+  const styled = applyOp(queue("vehicles:update", { id: "veh1", body: "scooter", color: "#b3261e", plate: "KA 01 AB 1234", tankMilli: null }), { name: "vehicles:list", args: {} }, [{ ...vehicle, tankMilli: 5300 }]) as Vehicle[];
+  expect(styled[0]).toMatchObject({ name: "Activa", body: "scooter", color: "#b3261e", plate: "KA 01 AB 1234" });
+  expect(styled[0].tankMilli).toBeUndefined();
   const archived = applyOp(queue("vehicles:setArchived", { id: "veh1", archived: true }), { name: "vehicles:list", args: {} }, vehicles) as Vehicle[];
   expect(archived[0].deletedAt).toBeDefined();
 });
