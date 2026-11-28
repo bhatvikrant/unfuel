@@ -1,11 +1,8 @@
 /** A vehicle's 3D model, turnable by a drag. The 3D engine (stage.ts, three.js) is fetched the first time a model is shown. */
 import { useEffect, useRef, useState } from "react";
-import { BODIES, type Body } from "@convex/lib/vehicles";
+import { BODIES, PRIMER, type Body } from "@convex/lib/vehicles";
 import { cn } from "@/lib/utils";
 import type { Stage } from "./stage";
-
-/** What a vehicle wears before it has a colour: bare silver. */
-const PRIMER = "#b9bcc0";
 
 type Props = {
   body: Body;

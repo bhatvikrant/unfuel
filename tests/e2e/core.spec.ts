@@ -63,3 +63,34 @@ test("signed out, every address leads to the landing page; the dashboard is clos
   await page.goto("/more");
   await expect(page.getByText("Superadmin")).toHaveCount(0);
 });
+
+test("with two vehicles the name on Home picks between them; a vehicle can be deleted", async ({ page }) => {
+  await signUp(page);
+  await page.goto("/vehicles/new");
+  await page.getByRole("button", { name: /Four-wheeler/ }).click();
+  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Add vehicle" }).click();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // the vehicle just added is the current one, and its name opens the picker
+  await page.goto("/");
+  await page.getByRole("button", { name: "My hatchback" }).click();
+  await page.getByRole("menuitemradio", { name: "My bike" }).click();
+  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
+  // the choice is kept with the account
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
+
+  await page.goto("/vehicles");
+  await page.getByRole("button", { name: "More for My hatchback" }).click();
+  await page.getByRole("menuitem", { name: "Delete…" }).click();
+  // deleting is held back until the vehicle's name has been typed
+  await expect(page.getByRole("button", { name: "Delete", exact: true })).toBeDisabled();
+  await page.getByRole("textbox", { name: /Type My hatchback/ }).fill("my hatchback");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByText("My hatchback")).toHaveCount(0);
+  // one vehicle left: its name is just a name again
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "My bike" })).toHaveCount(0);
+});
