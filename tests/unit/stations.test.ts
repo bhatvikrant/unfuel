@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { brandOf, haversineM, lastPlace, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
+import { billConfirms, brandOf, haversineM, lastPlace, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
 
 test("a search looks around the fill-up, else the rider, else where they last filled up", () => {
   const fill = { lat: 1, lng: 1 }, device = { lat: 2, lng: 2 }, last = { lat: 3, lng: 3 };
@@ -57,6 +57,21 @@ test("brands in the forms bills and Google use", () => {
 
 test("one result nearby is the station", () => {
   expect(pickStation([c("a", "HP Petrol Pump", 40)])?.placeId).toBe("a");
+});
+
+test("one result nearby is not the station when it is another oil company's than the bill's", () => {
+  expect(pickStation([c("a", "Indian Oil Petrol Pump", 40)], { brand: "HP", name: "LT. VIJYANT MOTORS" })).toBeNull();
+  expect(pickStation([c("a", "Hindustan Petroleum Corporation Limited", 40)], { brand: "HP", name: "LT. VIJYANT MOTORS" })?.placeId).toBe("a");
+  // no oil company on one side: nothing says it is not
+  expect(pickStation([c("a", "Sri Sai Fuel Station", 40)], { brand: "HP" })?.placeId).toBe("a");
+  expect(pickStation([c("a", "Indian Oil Petrol Pump", 40)], { name: "Sri Sai Fuel Station" })?.placeId).toBe("a");
+});
+
+test("the bill confirms a result by a word of its name or by its address, not by the oil company alone", () => {
+  const bill = { brand: "HP", name: "LT. VIJYANT MOTORS", address: "SEC. 41 NOIDA" };
+  expect(billConfirms(c("a", "HP Petrol Pump - Vijyant Motors"), bill)).toBe(true);
+  expect(billConfirms({ ...c("a", "Hindustan Petroleum Corporation Limited"), address: "Dadri Road, Sector 41, Noida" }, bill)).toBe(true);
+  expect(billConfirms({ ...c("a", "HP Petrol Pump"), address: "80 Feet Rd, Koramangala, Bengaluru" }, bill)).toBe(false);
 });
 
 test("several results: the one the bill names, by brand and by name", () => {
