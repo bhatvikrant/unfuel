@@ -327,7 +327,7 @@ Free monthly allowance, then price per 1,000 (Google's pricing pages; which colu
 
 ### 9.3 Detection (`places.detect`, internal action)
 
-Scheduled by every mutation that saves a fill-up with a location or a bill name and no station (`applyRead`, `createManual`, `update`). Because it runs on the server after the write, it also covers fill-ups queued offline. In order:
+Scheduled by every mutation that saves a fill-up with a location or a bill name and no station (`applyRead`, `createManual`, `update`), also for one left waiting for a look, so the review form already shows the station. Because it runs on the server after the write, it also covers fill-ups queued offline. In order:
 
 1. **Own station**: the rider's nearest station by haversine distance between this fill-up's coordinates and the station's stored coordinates. Within 150 m, use it. No Google call. Both sets of coordinates are the rider's own GPS fixes, not Google's.
 2. **Nearby Search**, when the fill-up has coordinates. Choose with `pickStation` (`convex/lib/stations.ts`, pure, tested):
@@ -335,7 +335,7 @@ Scheduled by every mutation that saves a fill-up with a location or a bill name 
    - several, and the bill gave a brand or name: the best match by shared words, brand counted first; a tie goes to the nearer;
    - several, no bill name: the nearest, but only if it is within 60 m and the next is at least twice as far;
    - otherwise no choice.
-3. **Text Search**, when there are no coordinates but the bill gave a name: chosen only if exactly one result shares the brand and at least one other word.
+3. **Text Search**, when there are no coordinates but the bill gave a name: chosen only if exactly one result shares the brand and at least one other word. Failing that, if exactly one result shares the brand or a word and sits at the bill's address (every number of it and at least two of its words, "Sec.41 Noida" in "Sector 41, Noida"): Google lists many stations under the oil company's name alone ("Hindustan Petroleum Corporation Limited"). Such a station is shown by the bill's name, with Google's address.
 4. A choice becomes the fill-up's station: an existing station of the rider with that `placeId`, or a new one. No choice leaves `stationId` empty; the drop-down offers the candidates.
 
 Detection never overwrites a station the rider picked: `fillUps.stationSetBy` is `"auto"` or `"user"`, and only empty or `"auto"` is touched.

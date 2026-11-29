@@ -41,7 +41,7 @@ export const BRANDS: { name: string; forms: RegExp }[] = [
 ];
 export const brandOf = (text: string): string | undefined => BRANDS.find((b) => b.forms.test(text))?.name;
 
-const GENERIC = new Set(["fuel", "fuels", "filling", "station", "service", "petrol", "pump", "petroleum", "auto", "the", "and", "of", "co", "pvt", "ltd"]);
+const GENERIC = new Set(["fuel", "fuels", "filling", "station", "service", "petrol", "pump", "petroleum", "auto", "the", "and", "of", "co", "pvt", "ltd", "limited", "corporation"]);
 /** The words that tell one station from another: lower case, no brand, no "fuel station". */
 export function nameWords(text: string): string[] {
   let t = text.toLowerCase();
@@ -50,7 +50,20 @@ export function nameWords(text: string): string[] {
 }
 
 export type Candidate = { placeId: string; name: string; address?: string; distanceM?: number };
-export type BillStation = { name?: string; brand?: string };
+export type BillStation = { name?: string; brand?: string; address?: string };
+
+/** An address's words and numbers, with the short forms bills print spelled out ("Sec.41" is "Sector 41"). No pin code: Google's short address has none. */
+function addressWords(text: string): Set<string> {
+  const full: Record<string, string> = { sec: "sector", rd: "road" };
+  return new Set((text.toLowerCase().match(/[a-z]{2,}|\d+/g) ?? []).filter((w) => w.length < 6 || !/\d/.test(w)).map((w) => full[w] ?? w));
+}
+
+/** Whether a result sits where the bill says it is: every number of the bill's address ("41" of "Sec. 41"), and at least two of its words. */
+function sameLocality(c: Candidate, bill: BillStation): boolean {
+  const theirs = addressWords(c.address ?? "");
+  const words = [...addressWords(bill.address ?? "")];
+  return words.filter((w) => theirs.has(w)).length >= 2 && words.every((w) => !/\d/.test(w) || theirs.has(w));
+}
 
 /** How well a Google result matches what the bill says: the brand counts, each shared word counts more. */
 function matchScore(c: Candidate, bill: BillStation): number {
@@ -82,18 +95,26 @@ export function pickStation(candidates: Candidate[], bill: BillStation = {}): Ca
   return second.distanceM === undefined || second.distanceM >= first.distanceM * 2 ? first : null;
 }
 
-/** A text search result is taken only when the brand and at least one other word match the bill. */
+/**
+ * A text search result is taken only when the brand and at least one other word match the bill.
+ * Failing that, when the brand or a word matches and it sits at the bill's address: Google lists
+ * many stations under the oil company's name alone ("Hindustan Petroleum Corporation Limited").
+ */
 export function pickByText(candidates: Candidate[], bill: BillStation): Candidate | null {
-  const hits = candidates.filter((c) => matchScore(c, bill) >= 3);
+  const named = candidates.filter((c) => matchScore(c, bill) >= 3);
+  const hits = named.length ? named : candidates.filter((c) => matchScore(c, bill) > 0 && sameLocality(c, bill));
   return hits.length === 1 ? hits[0] : null;
 }
 
 export type StationNames = { customName?: string; googleName?: string; billName?: string; billBrand?: string; googleAddress?: string; billAddress?: string };
 
-/** The name shown: the rider's own, else Google's, else the bill's, else a plain fallback. */
+/**
+ * The name shown: the rider's own, else Google's, else the bill's, else a plain fallback. Where
+ * Google's name is the oil company's alone, the bill's says which station it is, so it goes first.
+ */
 export function stationName(s: StationNames): string {
   if (s.customName) return s.customName;
-  if (s.googleName) return s.googleName;
+  if (s.googleName && (!s.billName || nameWords(s.googleName).length)) return s.googleName;
   if (s.billName) return s.billBrand && !brandOf(s.billName) ? `${s.billBrand} · ${s.billName}` : s.billName;
   return s.billBrand ? `${s.billBrand} station` : "Fuel station";
 }
