@@ -876,3 +876,52 @@ test("deleting an account removes every row and photo of that user, and nothing 
   expect(left.users).toEqual(["other@x"]);
   vi.useRealTimers();
 });
+
+test("upkeep: an entry is its owner's, is cleaned, and goes with its vehicle and its account", async () => {
+  vi.useFakeTimers();
+  const { t, user } = setup();
+  const a = await user("a@x"), b = await user("b@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const car = await a.as.mutation(api.vehicles.create, { name: "Car", kind: "car", fuelType: "petrol", body: "sedan" });
+  const service = { kind: "service" as const, title: "  Second   service ", date: "2026-03-05", amountMinor: 180_000, odometerM: 5_360_000, nextDate: "2026-09-05", nextOdometerM: 10_360_000 };
+  const id = await a.as.mutation(api.upkeep.create, { vehicleId: bike, ...service });
+  await a.as.mutation(api.upkeep.create, { vehicleId: car, kind: "insurance", date: "2026-01-12", nextDate: "2027-01-12" });
+  expect(await a.as.query(api.upkeep.list, {})).toEqual([
+    expect.objectContaining({ vehicleId: bike, title: "Second service", currency: "INR", amountMinor: 180_000, nextOdometerM: 10_360_000 }),
+    expect.objectContaining({ vehicleId: car, kind: "insurance", nextDate: "2027-01-12" }),
+  ]);
+
+  // nobody else sees it, adds to the vehicle, changes it or deletes it
+  expect(await b.as.query(api.upkeep.list, {})).toEqual([]);
+  await expect(b.as.mutation(api.upkeep.create, { vehicleId: bike, ...service })).rejects.toThrow(/Not found/);
+  await expect(b.as.mutation(api.upkeep.update, { id, ...service })).rejects.toThrow(/Not found/);
+  await expect(b.as.mutation(api.upkeep.remove, { id })).rejects.toThrow(/Not found/);
+  await expect(a.as.mutation(api.upkeep.create, { vehicleId: bike, kind: "service", date: "2026-02-31" })).rejects.toThrow(/date/);
+  await expect(a.as.mutation(api.upkeep.create, { vehicleId: bike, ...service, nextDate: "soon" })).rejects.toThrow(/due date/);
+  await expect(a.as.mutation(api.upkeep.create, { vehicleId: bike, ...service, amountMinor: -5 })).rejects.toThrow(/amount/);
+
+  // an edit sends every field: one left out is cleared
+  await a.as.mutation(api.upkeep.update, { id, kind: "service", date: "2026-03-06" });
+  const edited = (await a.as.query(api.upkeep.list, {}))[0];
+  expect(edited).toMatchObject({ date: "2026-03-06", kind: "service" });
+  expect([edited.title, edited.amountMinor, edited.nextDate, edited.nextOdometerM]).toEqual([undefined, undefined, undefined, undefined]);
+
+  // deleting the car takes its entry and leaves the bike's; deleting the account takes the rest
+  await a.as.mutation(api.vehicles.remove, { id: car });
+  expect((await a.as.query(api.upkeep.list, {})).map((u) => u._id)).toEqual([id]);
+  await a.as.mutation(api.account.remove, { confirm: "DELETE" });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await t.run((ctx) => ctx.db.query("upkeep").collect())).toEqual([]);
+  vi.useRealTimers();
+});
+
+test("a vehicle's monthly fuel budget is set, checked and cleared", async () => {
+  const { user } = setup();
+  const a = await user("a@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  await a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: 60_000 });
+  expect((await a.as.query(api.vehicles.list, {}))[0].budgetMinor).toBe(60_000);
+  await expect(a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: -1 })).rejects.toThrow(/budget/);
+  await a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: null });
+  expect((await a.as.query(api.vehicles.list, {}))[0].budgetMinor).toBeUndefined();
+});

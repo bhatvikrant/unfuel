@@ -8,6 +8,7 @@ const sections: { title: string; body: string[] }[] = [
     "Your fill-ups: date, amount, fuel quantity, odometer reading, notes, and the photos you add.",
     "Where a fill-up was made, if you allow location, and the fuel station it was at.",
     "Your vehicles and settings.",
+    "Your upkeep entries: what was serviced, insured or paid for, its date, cost, odometer reading, when it is next due, and notes.",
     "How the app is used: how often it is opened, for how long, on what kind of device, and which screens. Counts only.",
   ] },
   { title: "Who else sees it", body: [
@@ -24,7 +25,7 @@ const sections: { title: string; body: string[] }[] = [
   { title: "Your choices", body: [
     "Location is optional. Unfuel asks when you add photos, and works without it.",
     "You can export your log as a spreadsheet from More.",
-    "You can delete your account from More. Everything listed here is deleted with it: fill-ups, photos, vehicles, stations, settings and usage counts.",
+    "You can delete your account from More. Everything listed here is deleted with it: fill-ups, photos, vehicles, stations, upkeep entries, settings and usage counts.",
   ] },
 ];
 

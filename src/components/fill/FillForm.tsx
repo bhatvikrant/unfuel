@@ -103,7 +103,7 @@ export function useFillForm(initial: FormState) {
   return { form, set, setSum, setForm };
 }
 
-function Field({ label, hint, from, children, className }: { label: string; hint?: string; from?: boolean; children: ReactNode; className?: string }) {
+export function Field({ label, hint, from, children, className }: { label: string; hint?: string; from?: boolean; children: ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0 space-y-1.5", className)}>
       <div className="flex items-baseline justify-between gap-2">

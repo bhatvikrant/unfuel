@@ -18,6 +18,8 @@ import StylePage from "@/pages/Style";
 import VehicleFlowPage from "@/pages/VehicleFlow";
 import VehiclesPage from "@/pages/Vehicles";
 
+import UpkeepPage from "@/pages/Upkeep";
+
 // Charts (Recharts) load with the screen that draws them, not with the first paint.
 const StatsPage = lazy(() => import("@/pages/Stats"));
 // Its own chunk (AdminPage-*.js), left out of the service worker's precache (vite.config.ts): only the superadmin ever downloads it.
@@ -68,6 +70,7 @@ export const router = createBrowserRouter([
           { path: "/stats", element: screen(<StatsPage />) },
           { path: "/stations", element: <StationsPage /> },
           { path: "/stations/:id", element: <StationPage /> },
+          { path: "/upkeep", element: <UpkeepPage /> },
           { path: "/vehicles", element: <VehiclesPage /> },
           { path: "/vehicles/new", element: <VehicleFlowPage /> },
           { path: "/vehicles/:id", element: <VehicleFlowPage /> },

@@ -48,6 +48,13 @@ export function todayISO(at = new Date()): string {
 }
 export const timeHHmm = (at = new Date()) => `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 
+/** The rider's calendar day this many days from today. */
+export function daysFromNow(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return todayISO(d);
+}
+
 const asDate = (iso: string) => new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10) || 1);
 /** "10 Jan" this year, "10 Jan 2025" otherwise. */
 export function day(iso: string): string {
@@ -62,6 +69,13 @@ export const monthYear = (iso: string) => asDate(iso).toLocaleDateString("en-GB"
 /** "30 Mar", whatever the year. */
 export const dayMonth = (iso: string) => asDate(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 export const monthShort = (month: string) => asDate(`${month}-01`).toLocaleDateString("en-GB", { month: "short" });
+
+/** When an upkeep reminder falls (convex/lib/upkeep.ts): "due 12 Jan 2027", "due around 5 Sep, at 10,360 km", or "was due …" once it has passed. */
+export function dueText(d: { date: string; by: "date" | "distance"; entry: { nextOdometerM?: number } }, today = todayISO()): string {
+  const late = d.date < today;
+  if (d.by === "distance" && d.entry.nextOdometerM !== undefined) return late ? `was due at ${km(d.entry.nextOdometerM)}` : `due around ${day(d.date)}, at ${km(d.entry.nextOdometerM)}`;
+  return `${late ? "was due" : "due"} ${day(d.date)}`;
+}
 
 export function bytes(n: number): string {
   if (n < 1024) return `${n} B`;

@@ -35,8 +35,8 @@ export async function requireSuperadmin(ctx: Ctx): Promise<Id<"users">> {
 }
 
 /** A document of the caller's, or an error: nobody reads or writes another account's rows. */
-export async function own<T extends "vehicles" | "fillUps" | "stations">(ctx: Ctx, userId: Id<"users">, id: Id<T>): Promise<Doc<T>> {
-  const doc = (await ctx.db.get(id)) as Doc<"vehicles" | "fillUps" | "stations"> | null;
+export async function own<T extends "vehicles" | "fillUps" | "stations" | "upkeep">(ctx: Ctx, userId: Id<"users">, id: Id<T>): Promise<Doc<T>> {
+  const doc = (await ctx.db.get(id)) as Doc<"vehicles" | "fillUps" | "stations" | "upkeep"> | null;
   if (!doc || doc.userId !== userId) throw new ConvexError("Not found");
   return doc as unknown as Doc<T>;
 }

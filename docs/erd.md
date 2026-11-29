@@ -84,8 +84,12 @@ settings         userId, currency, efficiencyUnit ("km/l" | "l/100km"), theme ("
                  index by_user
 vehicles         userId, name, kind ("bike"|"scooter"|"car"|"other"), fuelType ("petrol"|"diesel"|"cng"),
                  tankMilli?, body? (the shape, which picks the 3D model and decides kind), color? ("#rrggbb"),
-                 plate?, engineCc?, year?, order, deletedAt?
+                 plate?, engineCc?, year?, budgetMinor? (monthly fuel budget), order, deletedAt?
                  index by_user
+upkeep           userId, vehicleId, kind ("service"|"insurance"|"emission"|"tyres"|"repair"|"other"), title?,
+                 date, amountMinor?, currency, odometerM?, note?,
+                 nextDate?, nextOdometerM?   // when this kind is next due; the newest row of a kind is the one that counts
+                 index by_userId             // at most 1,000 per account; deleted with its vehicle and its account
 fillUps          userId, vehicleId, status ("reading" | "review" | "done"),
                  source ("photo" = read by AI | "device" = read on the device | "manual"),
                  date, time?, odometerM?, quantityMilli?, amountMinor?, currency,
@@ -142,7 +146,8 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | --- | --- | --- |
 | `users.me` | q | current user, with `ai` (may use photo reading) and `superadmin` |
 | `settings.get` / `update` | q / m | creates defaults on first read |
-| `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | |
+| `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | `update` also sets or clears the monthly fuel budget |
+| `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field; not queued offline |
 | `fillUps.list` | q | every live fill-up of one vehicle, newest first |
 | `fillUps.pending` | q | fill-ups in `reading` or `review` across vehicles |
 | `fillUps.get` | q | one fill-up with photo URLs |

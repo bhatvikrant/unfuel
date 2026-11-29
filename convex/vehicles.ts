@@ -7,6 +7,7 @@ import { idempotent } from "./lib/idempotency";
 import { BODIES, cleanPlate, isHexColor } from "./lib/vehicles";
 import { fuelType, vehicleBody, vehicleKind } from "./schema";
 import { ensureSettings } from "./settings";
+import { MAX_UPKEEP } from "./upkeep";
 
 /** A rider has a handful of vehicles; this is far more than anyone keeps. */
 export const MAX_VEHICLES = 50;
@@ -20,6 +21,11 @@ const cleanTank = (tankMilli: number | undefined | null) => {
   if (tankMilli === undefined || tankMilli === null) return undefined;
   if (!Number.isInteger(tankMilli) || tankMilli <= 0 || tankMilli > 1_000_000) throw new ConvexError("That tank size does not look right");
   return tankMilli;
+};
+const cleanBudget = (budgetMinor: number | undefined | null) => {
+  if (budgetMinor === undefined || budgetMinor === null) return undefined;
+  if (!Number.isInteger(budgetMinor) || budgetMinor <= 0 || budgetMinor > 100_000_000_000) throw new ConvexError("That budget does not look right");
+  return budgetMinor;
 };
 const whole = (n: number | undefined | null, min: number, max: number, what: string) => {
   if (n === undefined || n === null) return undefined;
@@ -89,11 +95,12 @@ export const update = mutation({
     kind: v.optional(vehicleKind),
     fuelType: v.optional(fuelType),
     tankMilli: v.optional(v.union(v.number(), v.null())),
+    budgetMinor: v.optional(v.union(v.number(), v.null())),
     body: v.optional(vehicleBody),
     ...details,
     clientKey: v.optional(v.string()),
   },
-  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, color, plate, engineCc, year, ...rest }) => {
+  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, budgetMinor, color, plate, engineCc, year, ...rest }) => {
     const userId = await requireUserId(ctx);
     await own(ctx, userId, id);
     await ctx.db.patch("vehicles", id, {
@@ -101,6 +108,7 @@ export const update = mutation({
       ...(rest.body ? { kind: BODIES[rest.body].kind } : {}),
       ...(name !== undefined ? { name: cleanName(name) } : {}),
       ...(tankMilli !== undefined ? { tankMilli: cleanTank(tankMilli) } : {}),
+      ...(budgetMinor !== undefined ? { budgetMinor: cleanBudget(budgetMinor) } : {}),
       ...cleanDetails({ color, plate, engineCc, year }),
     });
     return null;
@@ -149,7 +157,7 @@ export const dropMoreFillUps = internalMutation({
 });
 
 /**
- * Delete a vehicle for good, with its fill-ups (archiving keeps them). No other vehicle is made
+ * Delete a vehicle for good, with its fill-ups and upkeep entries (archiving keeps them). No other vehicle is made
  * current in its place here: the app shows the first one left, and asks for a vehicle when none is.
  */
 export const remove = mutation({
@@ -161,6 +169,9 @@ export const remove = mutation({
     const settings = await ensureSettings(ctx, userId);
     if (settings.currentVehicleId === id) await ctx.db.patch("settings", settings._id, { currentVehicleId: undefined });
     await dropFillUps(ctx, userId, id, null);
+    for (const u of await ctx.db.query("upkeep").withIndex("by_userId", (q) => q.eq("userId", userId)).take(MAX_UPKEEP)) {
+      if (u.vehicleId === id) await ctx.db.delete("upkeep", u._id);
+    }
     return null;
   },
 });
