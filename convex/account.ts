@@ -13,7 +13,7 @@ type Row = { _id: string; storageId?: Id<"_storage"> };
 
 /** Each step: up to BATCH of the user's documents, and what else to remove with each. */
 const STEPS: { take: (ctx: MutationCtx, userId: Id<"users">) => Promise<Row[]>; also?: (ctx: MutationCtx, doc: Row) => Promise<void> }[] = [
-  ...(["fillUps", "vehicles", "stations", "settings", "adminStats"] as const).map((t) => ({
+  ...(["fillUps", "vehicles", "stations", "upkeep", "settings", "adminStats"] as const).map((t) => ({
     take: (ctx: MutationCtx, u: Id<"users">) => ctx.db.query(t).withIndex("by_userId", (q) => q.eq("userId", u)).take(BATCH),
   })),
   { take: (ctx, u) => ctx.db.query("fileOwners").withIndex("by_userId", (q) => q.eq("userId", u)).take(BATCH),
