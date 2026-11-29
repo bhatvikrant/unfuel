@@ -25,6 +25,7 @@ const place = {
   lng: v.optional(v.number()),
   accuracyM: v.optional(v.number()),
   locationSource: v.optional(locationSource),
+  locatedOn: v.optional(v.string()),
 };
 const billStation = v.object({ name: v.optional(v.string()), brand: v.optional(v.string()), address: v.optional(v.string()) });
 
@@ -38,10 +39,10 @@ function whole(n: number | undefined, max: number, what: string): number | undef
   if (!Number.isInteger(n) || n <= 0 || n > max) throw new ConvexError(`That ${what} does not look right`);
   return n;
 }
-function checkPlace(p: { lat?: number; lng?: number; accuracyM?: number; locationSource?: Doc<"fillUps">["locationSource"] }) {
+function checkPlace(p: { lat?: number; lng?: number; accuracyM?: number; locationSource?: Doc<"fillUps">["locationSource"]; locatedOn?: string }) {
   if (p.lat === undefined || p.lng === undefined) return {};
   if (!(Math.abs(p.lat) <= 90) || !(Math.abs(p.lng) <= 180)) throw new ConvexError("That location does not look right");
-  return { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM !== undefined && p.accuracyM >= 0 ? Math.round(p.accuracyM) : undefined, locationSource: p.locationSource ?? "device" };
+  return { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM !== undefined && p.accuracyM >= 0 ? Math.round(p.accuracyM) : undefined, locationSource: p.locationSource ?? "device", locatedOn: p.locatedOn && isRealDate(p.locatedOn) ? p.locatedOn : undefined };
 }
 
 /** Each photo must be one the caller uploaded and claimed (convex/files.ts). */

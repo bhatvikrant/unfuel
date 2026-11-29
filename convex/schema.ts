@@ -94,6 +94,8 @@ export default defineSchema({
     lng: v.optional(v.number()),
     accuracyM: v.optional(v.number()),
     locationSource: v.optional(locationSource),
+    /** The day the location is from (YYYY-MM-DD): today for the device's fix, the photo's own day for a photo's. More than a day from `date`, it is not where the station is. */
+    locatedOn: v.optional(v.string()),
     photoIds: v.array(v.id("_storage")),
     /** What a read (AI or device) made of the photos: kept so a wrong read can be looked at. */
     read: v.optional(v.object({

@@ -36,7 +36,7 @@ function fillOf(op: Op): LocalFill | null {
     date: a.date, time: a.time, odometerM: a.odometerM, quantityMilli: a.quantityMilli, amountMinor: a.amountMinor,
     currency: x.currency ?? "INR", fullTank: a.fullTank ?? x.fullTank ?? false, missedBefore: a.missedBefore ?? false, note: a.note,
     stationId: a.stationId, stationSetBy: a.stationId ? "user" : undefined, billStation: a.billStation,
-    lat: a.lat, lng: a.lng, accuracyM: a.accuracyM, locationSource: a.lat === undefined ? undefined : a.locationSource ?? "device",
+    lat: a.lat, lng: a.lng, accuracyM: a.accuracyM, locationSource: a.lat === undefined ? undefined : a.locationSource ?? "device", locatedOn: a.locatedOn,
     photoIds: (a.photoIds ?? []) as Fill["photoIds"], localPhotos: x.blobKeys,
   } as LocalFill);
 }
