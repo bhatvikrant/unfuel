@@ -30,7 +30,7 @@ export function Row({ label, sub, children }: { label: string; sub?: string; chi
 }
 function Nav({ to, icon, label, sub }: { to: string; icon: typeof Truck; label: string; sub?: string }) {
   return (
-    <Link to={to} className="group flex min-w-0 items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/60">
+    <Link to={to} className="group flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
       <Chip icon={icon} />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{label}</span>{sub ? <span className="block truncate text-xs text-muted-foreground">{sub}</span> : null}</span>
       <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" />
@@ -115,7 +115,7 @@ export default function MorePage() {
         <Group title="How figures are shown">
           <Row label="Mileage as">
             <Select value={s?.efficiencyUnit ?? "km/l"} onValueChange={(v) => run(() => update({ efficiencyUnit: v as "km/l" | "l/100km" }))}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-32" aria-label="Mileage as"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="km/l">km per litre</SelectItem><SelectItem value="l/100km">L per 100 km</SelectItem></SelectContent>
             </Select>
           </Row>
@@ -123,7 +123,7 @@ export default function MorePage() {
           <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
             <div className="shrink-0 text-sm font-medium">Currency</div>
             <Select value={s?.currency ?? "INR"} onValueChange={(v) => run(() => update({ currency: v }))}>
-              <SelectTrigger className="min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label="Currency"><SelectValue /></SelectTrigger>
               <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code} · {c.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
@@ -147,17 +147,17 @@ export default function MorePage() {
           ) : (
             <div className="space-y-2 px-4 py-3">
               <p className="text-sm text-muted-foreground">Log fill-ups in UnMoney as expenses, one at a time or all of them. Paste your UnMoney link here.</p>
-              <div className="flex min-w-0 gap-2">
-                <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…/unfuel/…" aria-label="UnMoney link" autoComplete="off" className="min-w-0" />
-                <Button disabled={!link.trim() || !status.connected} onClick={() => run(async () => { await setUnmoney({ url: link }); setLink(""); }, "UnMoney connected")}>Connect</Button>
-              </div>
+              <form className="flex min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await setUnmoney({ url: link }); setLink(""); }, "UnMoney connected"); }}>
+                <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…/unfuel/…" aria-label="UnMoney link" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} className="min-w-0" />
+                <Button type="submit" disabled={!link.trim() || !status.connected}>Connect</Button>
+              </form>
             </div>
           )}
         </Group>
 
         <Group title="This device">
           {!install.installed ? (
-            <Row label="Install Unfuel" sub={install.manual ? "In Safari: Share, then Add to Home Screen." : install.canPrompt ? "Opens full screen from your home screen and works offline." : "Use your browser's menu: Install app, or Add to Home Screen."}>
+            <Row label="Install Unfuel" sub={install.manual ? "In Safari: Share, then Add to Home Screen." : install.canPrompt ? "Opens full screen from your home screen and works offline." : "Use your browser’s menu: Install app, or Add to Home Screen."}>
               {install.canPrompt ? <Button variant="outline" size="sm" onClick={() => void install.install()}><Smartphone />Install</Button> : null}
             </Row>
           ) : <Row label="Installed" sub="Unfuel is running as an app on this device." />}
@@ -167,7 +167,7 @@ export default function MorePage() {
 
         <Group title="Your data">
           <Row label="Export as a spreadsheet" sub="Every fill-up, as a CSV file."><Button variant="outline" size="sm" onClick={() => void exportCsv()}><Download />Export</Button></Row>
-          <Link to="/privacy" className="flex items-center justify-between px-4 py-3 text-sm font-medium hover:bg-muted/60">Privacy <ChevronRight className="size-4 text-muted-foreground" /></Link>
+          <Link to="/privacy" className="flex items-center justify-between px-4 py-3 text-sm font-medium transition-colors duration-150 hover:bg-muted/60 active:bg-muted">Privacy <ChevronRight className="size-4 text-muted-foreground" /></Link>
           <Row label="Sign out"><Button variant="outline" size="sm" onClick={() => void leave()}><LogOut />Sign out</Button></Row>
           <Row label="Delete account" sub="Everything is deleted for good."><Button variant="destructive" size="sm" onClick={() => void deleteAccount()}><Trash2 />Delete</Button></Row>
         </Group>

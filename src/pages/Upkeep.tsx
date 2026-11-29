@@ -89,7 +89,7 @@ export default function UpkeepPage() {
     <>
       <PageHeader title="Upkeep" back="/more" right={<Button variant="ghost" size="icon" aria-label="Add entry" onClick={() => setD(blank())}><Plus className="size-5" /></Button>} />
       <Page className="space-y-4">
-        {!f.loading && !f.upkeep.length ? (
+        {!f.loading && f.upkeepReady && !f.upkeep.length ? (
           <Empty title="Nothing logged yet" action={<Button onClick={() => setD(blank())}>Add entry</Button>}>
             Log a service, insurance, or any cost other than fuel. Say when it is next due, by date or by odometer, and it shows on Home as the day comes near.
           </Empty>
@@ -100,7 +100,7 @@ export default function UpkeepPage() {
             <h2 className="px-4 pt-3 text-sm font-medium">Coming up</h2>
             <div className="divide-y">
               {f.dues.map((x) => (
-                <button key={x.entry._id} type="button" onClick={() => setD(draftOf(x.entry))} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left hover:bg-muted/60">
+                <button key={x.entry._id} type="button" onClick={() => setD(draftOf(x.entry))} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
                   <Chip icon={CalendarClock} tone={x.date < today ? "bad" : undefined} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{entryName(x.entry)}</span>
@@ -121,7 +121,7 @@ export default function UpkeepPage() {
               </div>
               <div className="divide-y">
                 {f.upkeep.map((u) => (
-                  <button key={u._id} type="button" onClick={() => setD(draftOf(u))} className="flex w-full min-w-0 items-baseline justify-between gap-3 px-4 py-3 text-left hover:bg-muted/60">
+                  <button key={u._id} type="button" onClick={() => setD(draftOf(u))} className="flex w-full min-w-0 items-baseline justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{entryName(u)}</span>
                       <span className="block truncate text-xs text-muted-foreground">{u.title ? `${KIND_NAMES[u.kind]} · ` : ""}{day(u.date)}{u.odometerM !== undefined ? ` · ${km(u.odometerM)}` : ""}</span>

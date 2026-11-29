@@ -24,7 +24,7 @@ export function FillRow({ fill }: { fill: Fill }) {
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
           <span className="shrink-0">{day(fill.date)}</span>
-          {isTempId(fill._id) && fill.status === "done" ? <CloudOff className="size-3.5 shrink-0 text-muted-foreground" aria-label="Not synced yet" /> : null}
+          {isTempId(fill._id) && fill.status === "done" ? <CloudOff className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label="Not synced yet" /> : null}
         </div>
         <div className={cn("flex min-w-0 items-center gap-1.5 text-xs", fill.status === "review" ? "text-warn" : "text-muted-foreground")}>
           {state ? <state.icon className={cn("size-3.5 shrink-0", state.spin && "animate-spin")} aria-hidden="true" /> : null}

@@ -147,7 +147,7 @@ export class SyncEngine {
     };
     const durable = await this.store.enqueue(op);
     if (!durable && !this.isConnected()) {
-      toast.warning("This change couldn't be saved on this device. Keep the app open until you're back online, or it will be lost.", { id: "outbox-volatile", duration: 8000 });
+      toast.warning("This change couldn’t be saved on this device. Keep the app open until you’re back online, or it will be lost.", { id: "outbox-volatile", duration: 8000 });
     }
     if (!this.isConnected()) {
       bump("opsQueuedOffline");
@@ -180,7 +180,7 @@ export class SyncEngine {
         const op = this.store.outbox[0];
         const args = rewriteIds(op.args, this.store.idMap);
         if (containsTempId(args)) {
-          await this.fail(op, "it depends on an earlier change that didn't go through");
+          await this.fail(op, "it depends on an earlier change that didn’t go through");
           continue;
         }
         const spec = SPECS[op.fn];
@@ -268,7 +268,7 @@ export class SyncEngine {
       // Nobody is waiting (it was queued offline): say so, since the UI showed it as done.
       const label = spec?.label ?? "A change";
       const what = typeof op.args.date === "string" ? `${label} of ${op.args.date}` : label;
-      toast.error(`${what} couldn't be synced: ${reason}`, { duration: 8000 });
+      toast.error(`${what} couldn’t be synced: ${reason}`, { duration: 8000 });
     }
     this.status = { ...this.status, lastError: reason };
   }

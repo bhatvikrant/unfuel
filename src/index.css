@@ -58,6 +58,8 @@
   and --good as text are 4.9:1 or more on --muted; --brand as a line or bar is 3.4:1 on a card.
 */
 :root {
+    /* native controls (date pickers, scrollbars) follow the app's theme, which can differ from the system's */
+    color-scheme: light;
     --background: oklch(0.985 0.002 85);
     --foreground: oklch(0.205 0.006 85);
     --card: oklch(1 0 0);
@@ -99,6 +101,7 @@
 }
 
 .dark {
+    color-scheme: dark;
     --background: oklch(0.165 0.004 85);
     --foreground: oklch(0.955 0.004 85);
     --card: oklch(0.205 0.004 85);
@@ -210,11 +213,24 @@
   h1, h2, h3 {
     text-wrap: balance;
     }
+  p {
+    text-wrap: pretty;
+    }
+  /* keyboard focus on anything without a ring of its own (plain links, rows): the grey ring at full strength */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    }
+  button, [role="button"] {
+    -webkit-user-select: none;
+    user-select: none;
+    }
   button:not(:disabled), [role="button"]:not(:disabled) {
     cursor: pointer;
     }
   html {
     @apply font-sans;
+    font-synthesis: none;
     }
   /* iOS Safari gives native date and time inputs an intrinsic width/height that ignores w-full/h-*, so they overflow their container. */
   input[type="date"], input[type="time"] {
@@ -239,6 +255,13 @@ nav { user-select: none; }
 /* the phone tab bar: 3.5rem of tabs + its top border + the home-indicator area of an installed iPhone app */
 :root { --tabbar-h: calc(3.5rem + 1px + env(safe-area-inset-bottom)); }
 @utility safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
+/* a phone on its side: keep clear of the notch */
+@utility safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+/* toasts sit above the tab bar wherever it shows (main.tsx) */
+:root { --toast-bottom: calc(var(--tabbar-h) + 2rem); }
+@media (min-width: 48rem) { :root { --toast-bottom: 1.5rem; } }
+/* a theme switch snaps (lib/theme.ts): otherwise the few elements with a colour transition fade while the rest jump */
+.no-transitions, .no-transitions * { transition: none !important; }
 .tabular { font-variant-numeric: tabular-nums; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
@@ -271,8 +294,17 @@ nav { user-select: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .enter, .step-in { animation: fade-in 200ms ease-out backwards; }
+  /* menus, dialogs and sheets (tw-animate-css) keep their fade and lose the zoom and the slide */
+  [data-slot] {
+    --tw-enter-scale: 1 !important; --tw-enter-translate-x: 0 !important; --tw-enter-translate-y: 0 !important;
+    --tw-exit-scale: 1 !important; --tw-exit-translate-x: 0 !important; --tw-exit-translate-y: 0 !important;
+  }
+  /* the station drawer (vaul) fades instead of travelling up the screen */
+  [data-vaul-drawer][data-state="open"] { animation-name: fade-in !important; }
+  [data-vaul-drawer][data-state="closed"] { animation-name: fade-out !important; }
 }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 @keyframes step-in { from { opacity: 0; transform: translateX(calc(var(--from, 1) * 14px)); } }
 @keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
 @keyframes odo-roll { from { transform: translateY(0); } }

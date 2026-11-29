@@ -51,7 +51,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
     if (now !== was) setForm((s) => (s.stationId === was ? { ...s, stationId: now } : s));
   }, [fill.stationId, setForm]);
   const [filled, setFilled] = useState<string[]>([]);
-  const [busy, setBusy] = useState<"save" | "read" | null>(null);
+  const [busy, setBusy] = useState<"save" | "read" | "ai" | null>(null);
 
   const vehicle = fuel.vehicles.find((v) => v._id === fill.vehicleId);
   const fuelType = vehicle?.fuelType ?? "petrol";
@@ -85,7 +85,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
     try {
       await remove({ id: fill._id });
       nav("/history", { replace: true });
-      toast("Fill-up deleted", { action: { label: "Undo", onClick: () => void restore({ id: fill._id, prev: fill } as never).catch((e) => toast.error(errorText(e))) } });
+      toast("Fill-up deleted", { duration: 6000, action: { label: "Undo", onClick: () => void restore({ id: fill._id, prev: fill } as never).catch((e) => toast.error(errorText(e))) } });
     } catch (e) {
       toast.error(errorText(e));
     }
@@ -95,7 +95,11 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   async function readHere() {
     setBusy("read");
     try {
-      const blobs = await Promise.all(urls.map(async (u) => (await fetch(u)).blob()));
+      const blobs = await Promise.all(urls.map(async (u) => {
+        const res = await fetch(u);
+        if (!res.ok) throw new Error(`photo ${res.status}`); // an error page is not a photo to read
+        return res.blob();
+      }));
       const r = await readOnDevice(blobs, {
         today: todayISO(), currency: fill.currency,
         around: (bill) => odometersAround(fuel.allFills, vehicleByPlate(fuel.vehicles, bill.vehicleNo)?._id ?? form.form.vehicleId, bill.date ?? form.form.date, fill._id),
@@ -126,13 +130,13 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
           </Card>
         ) : null}
         {fill.status === "review" ? (
-          <Card className="space-y-2 border border-amber-500/40 text-sm">
-            <div className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />Needs a look</div>
+          <Card className="space-y-2 border border-warn/40 text-sm">
+            <div className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4 shrink-0 text-warn" />Needs a look</div>
             <ul className="list-disc pl-5 text-muted-foreground">{(issues.length ? issues : ["amount"]).map((i) => <li key={i}>{ISSUES[i] ?? i}</li>)}</ul>
             <p className="text-muted-foreground">It is not in your figures until it has an amount and a quantity. Fill in what is missing and save.</p>
             <div className="flex flex-wrap gap-2 pt-1">
               {urls.length ? <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void readHere()}>{busy === "read" ? "Reading…" : "Try reading on this device"}</Button> : null}
-              {fuel.me?.ai && fill.photoIds.length && connected && !issues.includes("capReached") ? <Button size="sm" variant="outline" onClick={act(() => retry({ id: fill._id as Id<"fillUps"> }), "Reading again…")}><Sparkles />Read with AI again</Button> : null}
+              {fuel.me?.ai && fill.photoIds.length && connected && !issues.includes("capReached") ? <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => { setBusy("ai"); void retry({ id: fill._id as Id<"fillUps"> }).then(() => toast.success("Reading again…")).catch((e) => toast.error(errorText(e))).finally(() => setBusy(null)); }}><Sparkles />Read with AI again</Button> : null}
             </div>
           </Card>
         ) : null}
@@ -145,11 +149,14 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
           </Card>
         ) : null}
 
-        <Card className="space-y-4">
-          <PhotoStrip urls={urls} />
+        <Card>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (busy === null) void save(); }}>
+          {/* the strip's row is held while the photos' addresses load, so the form does not drop under a finger */}
+          {urls.length || fill.photoIds.length || fill.localPhotos?.length ? <div className="min-h-20"><PhotoStrip urls={urls} /></div> : null}
           <FillFields api={form} currencySymbol={currencySymbol(fill.currency)} fuel={fuelType} vehicles={fuel.vehicles} filled={filled}
             at={fill.lat !== undefined && fill.lng !== undefined ? { lat: fill.lat, lng: fill.lng } : null} />
-          <Button size="lg" className="h-12 w-full text-base" disabled={busy !== null} onClick={() => void save()}>{busy === "save" ? "Saving…" : fill.status === "done" ? "Save changes" : "Save fill-up"}</Button>
+          <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={busy !== null}>{busy === "save" ? "Saving…" : fill.status === "done" ? "Save changes" : "Save fill-up"}</Button>
+          </form>
         </Card>
 
         {fill.status === "done" && fuel.settings?.unmoney ? (

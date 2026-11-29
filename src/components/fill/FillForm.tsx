@@ -108,7 +108,7 @@ export function Field({ label, hint, from, children, className }: { label: strin
     <div className={cn("min-w-0 space-y-1.5", className)}>
       <div className="flex items-baseline justify-between gap-2">
         <Label className="truncate">{label}</Label>
-        {from ? <span className="shrink-0 text-xs text-amber-700 dark:text-amber-400">from photo, check it</span> : hint ? <span className="shrink-0 text-xs text-muted-foreground">{hint}</span> : null}
+        {from ? <span className="shrink-0 text-xs text-warn">from photo, check it</span> : hint ? <span className="shrink-0 text-xs text-muted-foreground">{hint}</span> : null}
       </div>
       {children}
     </div>
@@ -118,7 +118,7 @@ export function Field({ label, hint, from, children, className }: { label: strin
 function Toggle({ id, label, sub, checked, onChange }: { id: string; label: string; sub: string; checked: boolean; onChange: (v: boolean) => void }) {
   return (
     <div className="flex items-center justify-between gap-3">
-      <label htmlFor={id} className="min-w-0">
+      <label htmlFor={id} className="min-w-0 flex-1">
         <div className="text-sm font-medium">{label}</div>
         <div className="text-xs text-muted-foreground">{sub}</div>
       </label>

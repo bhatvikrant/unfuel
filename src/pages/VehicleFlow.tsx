@@ -5,7 +5,7 @@
  * to a vehicle.
  */
 import { ChevronLeft, Plus, X } from "lucide-react";
-import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -92,6 +92,13 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const [done, setDone] = useState<string | null>(null);
   const [spin, setSpin] = useState(0);
   const editing = !!vehicle && !first;
+  // the tab and the screen reader say which screen this is (as PageHeader does for the others)
+  const screen = editing && vehicle ? vehicle.name : "Add vehicle";
+  useEffect(() => {
+    const before = document.title;
+    document.title = `${screen} · Unfuel`;
+    return () => { document.title = before; };
+  }, [screen]);
   const wheels = BODIES[d.body].wheels;
   const plate = cleanPlate(d.plate);
   const fine = typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
@@ -143,7 +150,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const big = "h-11 text-base md:text-base";
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-background md:flex-row">
+    <div className="safe-x fixed inset-0 z-50 flex flex-col bg-background md:flex-row">
       <div className="relative h-[45dvh] min-h-48 shrink-0 bg-secondary md:h-auto md:min-h-0 md:flex-1" onPointerDown={() => setTurned(true)}>
         <VehicleStage body={d.body} color={d.color} plate={plate} face={step === 4 && !done ? "rear" : "front"} spin={spin} className="absolute inset-0" />
         <p className={cn("pointer-events-none absolute inset-x-0 bottom-7 text-center text-xs text-muted-foreground transition-opacity duration-300 select-none md:bottom-6", turned && "opacity-0")}>Drag to turn</p>
@@ -158,7 +165,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
               <p className="enter text-sm text-muted-foreground tabular" style={{ "--i": 5 } as CSSProperties}>{[BODIES[d.body].label, FUEL_NAMES[d.fuelType], cc ? `${cc} cc` : "", plate].filter(Boolean).join(" · ")}</p>
               {first ? <p className="enter mt-3 max-w-sm text-sm text-muted-foreground" style={{ "--i": 6 } as CSSProperties}>Log a fill-up with its odometer reading, and from the second one on Unfuel works out its mileage and cost per km.</p> : null}
             </div>
-            <div className="safe-bottom enter flex flex-col gap-2 px-6 pt-2 pb-5" style={{ "--i": 7 } as CSSProperties}>
+            <div className="enter flex flex-col gap-2 px-6 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" style={{ "--i": 7 } as CSSProperties}>
               {first ? (
                 <>
                   <Button type="button" className="h-11 text-base" onClick={() => { void nav("/add"); onClose(); }}>Add your first fill-up</Button>
@@ -227,7 +234,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                     <div className="grid max-w-80 grid-cols-6 gap-y-3">
                       {PAINTS.map(([hex, name]) => (
                         <button key={hex} type="button" aria-label={name} aria-pressed={d.color === hex} onClick={() => set({ color: hex })} className="group flex size-11 items-center justify-center outline-none">
-                          <span style={{ background: hex }} className={cn("size-8 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent transition-[outline-color,scale] duration-150 ease-out group-focus-visible:outline-ring group-active:scale-[0.94]", d.color === hex && "outline-foreground")} />
+                          <span style={{ background: hex }} className={cn("size-8 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent transition-[outline-color,scale] duration-150 ease-out group-focus-visible:outline-ring group-active:scale-[0.95]", d.color === hex && "outline-foreground")} />
                         </button>
                       ))}
                       {/* any other colour: the device's own picker */}
@@ -268,7 +275,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
               </div>
             </div>
 
-            <div className="safe-bottom shrink-0 px-6 pt-2 pb-5">
+            <div className="shrink-0 px-6 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
               <Button type="submit" disabled={busy} className="mx-auto flex h-11 w-full max-w-md text-base">{step < STEPS.length - 1 ? "Continue" : editing ? "Save" : "Add vehicle"}</Button>
             </div>
           </>

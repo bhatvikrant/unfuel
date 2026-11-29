@@ -161,7 +161,7 @@ export default function StatsPage() {
       <PageHeader title="Stats" />
       <Page className="space-y-4">
         <ToggleGroup type="single" value={period} onValueChange={(v) => v && setPeriod(v as PeriodKey)} variant="outline" className="w-full" aria-label="Period">
-          {PERIODS.map((p) => <ToggleGroupItem key={p.key} value={p.key} className="flex-1">{p.label}</ToggleGroupItem>)}
+          {PERIODS.map((p) => <ToggleGroupItem key={p.key} value={p.key} className="relative flex-1 after:absolute after:inset-x-0 after:-inset-y-[7px]">{p.label}</ToggleGroupItem>)}
         </ToggleGroup>
 
         {points.length ? (
@@ -232,7 +232,7 @@ export default function StatsPage() {
               footer={(
                 <p className="mt-3 text-xs text-muted-foreground">
                   {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${moneyWhole(budget, f.currency)} budget, the dashed line. ` : null}
-                  <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
+                  <button type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
                 </p>
               )}
             >
@@ -247,7 +247,7 @@ export default function StatsPage() {
               </BarChart>
             </Chart>
             {monthly.some((m) => m.distance) ? (
-              <Chart title="Distance per month" hint="Each tank's distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined}>
+              <Chart title="Distance per month" hint="Each tank’s distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined}>
                 <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
@@ -294,7 +294,7 @@ export default function StatsPage() {
         </Card>
         {f.vehicle && !f.vehicle.tankMilli ? (
           <p className="px-1 text-xs text-muted-foreground">
-            <Link to={`/vehicles/${f.vehicle._id}`} className="font-medium text-foreground underline underline-offset-2">Add the tank's size</Link> to see your range, and how much is left when you refuel.
+            <Link to={`/vehicles/${f.vehicle._id}`} className="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3.5">Add the tank’s size</Link> to see your range, and how much is left when you refuel.
           </p>
         ) : null}
       </Page>

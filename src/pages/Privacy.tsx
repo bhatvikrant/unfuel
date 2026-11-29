@@ -12,10 +12,10 @@ const sections: { title: string; body: string[] }[] = [
     "How the app is used: how often it is opened, for how long, on what kind of device, and which screens. Counts only.",
   ] },
   { title: "Who else sees it", body: [
-    "Convex stores the data and runs the app's server. Vercel serves the app.",
-    "Google signs you in. Google Maps Platform is asked for the fuel stations near a fill-up: it is sent the fill-up's coordinates and the station name on the bill, and nothing that identifies you.",
+    "Convex stores the data and runs the app’s server. Vercel serves the app.",
+    "Google signs you in. Google Maps Platform is asked for the fuel stations near a fill-up: it is sent the fill-up’s coordinates and the station name on the bill, and nothing that identifies you.",
     "Anthropic reads your photos if AI reading is switched on for your account. The photos are sent to its Claude model to be read and are not used by Unfuel for anything else. With AI reading off, photos are read on your own device and sent to nobody to be read.",
-    "UnMoney receives a fill-up's amount, date and description only if you connect it and send one.",
+    "UnMoney receives a fill-up’s amount, date and description only if you connect it and send one.",
     "The person who runs Unfuel can see who has an account and how the app is used, as counts. To fix wrong readings, they can also open the photos and the reading of an AI read that failed or that you corrected. They do not see the rest of your log.",
   ] },
   { title: "Photos", body: [
@@ -32,8 +32,8 @@ const sections: { title: string; body: string[] }[] = [
 export default function Privacy() {
   useEffect(() => { document.title = "Privacy · Unfuel"; }, []);
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="mx-auto flex max-w-3xl items-center px-5 py-5"><Link to="/" aria-label="Unfuel home"><Logo size={28} /></Link></header>
+    <div className="safe-x min-h-dvh bg-background">
+      <header className="mx-auto flex max-w-3xl items-center px-5 py-5"><Link to="/" aria-label="Unfuel home" className="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring after:absolute after:-inset-x-2 after:-inset-y-1.5"><Logo size={28} /></Link></header>
       <main className="mx-auto max-w-3xl px-5 pb-16">
         <h1 className="text-3xl font-semibold tracking-tight">Privacy</h1>
         <p className="mt-3 text-muted-foreground">What Unfuel keeps about you, who else handles it, and what you can do about it.</p>

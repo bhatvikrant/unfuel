@@ -56,6 +56,11 @@ export function applyTheme(theme: Theme, look: Look = current): void {
   // kept on the device so the next launch paints in the right theme before any data has loaded
   try { localStorage.setItem(KEY, theme); } catch { /* private mode */ }
   const dark = theme === "dark" || (theme === "system" && scheme.matches);
+  if (root.classList.contains("dark") !== dark) {
+    // light to dark snaps: the few elements with a colour transition would fade while the rest jump (index.css)
+    root.classList.add("no-transitions");
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("no-transitions")));
+  }
   root.classList.toggle("dark", dark);
 
   const hue = TINTS[look.tint ?? ""]?.hue;

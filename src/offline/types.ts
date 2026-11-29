@@ -36,7 +36,7 @@ export type SyncStatus = {
 };
 
 export class OfflineError extends Error {
-  constructor(message = "You're offline. This needs a connection; try again once you're back online.") {
+  constructor(message = "You’re offline. This needs a connection; try again once you’re back online.") {
     super(message);
     this.name = "OfflineError";
   }

@@ -111,11 +111,17 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
       setBusy(false);
     }
   }
+  // a ref, not state: a second tap lands before the first one's render, and would add the station twice
+  const adding = useRef(false);
   async function pickCustom() {
+    if (adding.current) return;
+    adding.current = true;
     try {
       done(await addCustom({ name: text.trim() }));
     } catch (e) {
       toast.error(errorText(e));
+    } finally {
+      adding.current = false;
     }
   }
 
@@ -135,11 +141,11 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
   return (
     <>
       <div className="flex min-w-0 items-center gap-1">
-        <Button type="button" variant="outline" className="h-9 min-w-0 flex-1 justify-start px-3 font-normal" onClick={() => setOpen(true)}>
+        <Button type="button" variant="outline" className="h-9 min-w-0 flex-1 justify-start px-3 font-normal pointer-coarse:after:-right-[3px]" onClick={() => setOpen(true)}>
           <MapPin className="size-4 shrink-0 text-muted-foreground" />
           <span className={current ? "truncate" : "truncate text-muted-foreground"}>{current ? stationName(current) : "Choose the fuel station"}</span>
         </Button>
-        {current ? <Button type="button" variant="ghost" size="icon-lg" aria-label="Clear the station" onClick={() => onChange(null)}><X /></Button> : null}
+        {current ? <Button type="button" variant="ghost" size="icon-lg" className="pointer-coarse:after:-left-[3px]" aria-label="Clear the station" onClick={() => onChange(null)}><X /></Button> : null}
       </div>
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerContent className="md:mx-auto md:max-w-xl md:rounded-t-xl">
@@ -148,9 +154,9 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
             <DrawerDescription className="sr-only">Pick one of your stations, one nearby, or search by name.</DrawerDescription>
           </DrawerHeader>
           {/* cmdk filters by what is typed; the Google rows are already the answer to it, so they always show */}
-          <Command shouldFilter={false} className="rounded-none bg-transparent">
+          <Command shouldFilter={false} label="Fuel station" className="rounded-none bg-transparent">
             <CommandInput value={text} onValueChange={setText} placeholder="Search by name" />
-            <CommandList className="safe-bottom max-h-[60vh]">
+            <CommandList className="safe-bottom max-h-[60dvh]">
               <CommandEmpty>{google ? "No station by that name" : "Nothing to show"}</CommandEmpty>
               {mine.filter(({ s }) => !text.trim() || stationName(s).toLowerCase().includes(text.trim().toLowerCase())).length ? (
                 <CommandGroup heading="Your stations">
