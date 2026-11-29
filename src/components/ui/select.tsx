@@ -278,8 +278,9 @@ function SelectList({
             value={search}
             onValueChange={setSearch}
             placeholder="Search…"
+            aria-label="Search"
             // 16px stops iOS Safari zooming the page in when the box is tapped.
-            className="h-9 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+            className="h-9 w-full bg-transparent text-base outline-none placeholder:text-muted-foreground pointer-fine:text-sm"
           />
         </div>
       ) : null}

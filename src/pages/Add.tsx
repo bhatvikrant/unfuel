@@ -203,11 +203,11 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
               <div>
                 <h2 className="font-medium">Photos of the bill and the odometer</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Any order, up to {PHOTO_MAX_COUNT}. No bill? Photograph the pump's display. {ai ? "They are read for you." : "This device reads what it can, and you check it."}
+                  Any order, up to {PHOTO_MAX_COUNT}. No bill? Photograph the pump’s display. {ai ? "They are read for you." : "This device reads what it can, and you check it."}
                 </p>
               </div>
               <PhotoButtons count={photos.length} onFiles={(f) => void onFiles(f)} busy={adding || saving} />
-              {adding ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Preparing the photo…</p> : null}
+              {adding ? <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Preparing the photo…</p> : null}
               {strip}
               {where}
               {photos.length ? (
@@ -224,13 +224,14 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
         {step === "reading" ? (
           <Card className="flex flex-col items-center gap-3 py-10 text-center">
             <Loader2 className="size-6 animate-spin text-muted-foreground" />
-            <p className="font-medium">Reading on this device…</p>
+            <p role="status" className="font-medium">Reading on this device…</p>
             <p className="max-w-xs text-sm text-muted-foreground">The first time takes a little longer while the reader downloads.</p>
           </Card>
         ) : null}
 
         {step === "form" ? (
-          <Card className="space-y-4">
+          <Card>
+            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!saving && !adding) void saveTyped(); }}>
             {photos.length ? strip : null}
             {read ? (
               <p className="text-sm text-muted-foreground">
@@ -239,7 +240,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
               </p>
             ) : null}
             {warnings.length ? (
-              <ul className="space-y-1.5 text-sm text-amber-700 dark:text-amber-400">
+              <ul className="space-y-1.5 text-sm text-warn">
                 {warnings.map((w) => <li key={w} className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{ISSUES[w]}</li>)}
               </ul>
             ) : null}
@@ -247,7 +248,8 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
               prevPrice={last ? pricePerUnit(last.amountMinor!, last.quantityMilli!, last.currency, fuel.fuel) : undefined} />
             {!photos.length ? <PhotoButtons quiet count={0} onFiles={(f) => void onFiles(f)} busy={adding || saving} /> : null}
             {where}
-            <Button size="lg" className="h-12 w-full text-base" disabled={saving || adding} onClick={() => void saveTyped()}>{saving ? "Saving…" : "Save fill-up"}</Button>
+            <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={saving || adding}>{saving ? "Saving…" : "Save fill-up"}</Button>
+            </form>
           </Card>
         ) : null}
       </Page>

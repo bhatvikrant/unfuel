@@ -7,7 +7,7 @@ export function InfoHint({ text, label = "What is this?" }: { text: ReactNode; l
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={label} className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+        <button type="button" aria-label={label} className="relative inline-flex size-5 shrink-0 after:absolute after:-inset-3 items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
           <Info className="size-3.5" />
         </button>
       </PopoverTrigger>

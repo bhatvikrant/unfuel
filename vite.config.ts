@@ -1,7 +1,7 @@
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 /**
@@ -17,6 +17,22 @@ function appVersion(at = new Date()): string {
   return `${p.year}.${p.month}.${p.day}-${p.hour}:${p.minute}`;
 }
 
+/**
+ * The text font is asked for with the page, not after the stylesheet has been read: on a first visit the
+ * words are otherwise drawn in the system font and redrawn in Geist. Only the Latin file; the others
+ * load if a page needs them. Later visits get it from the service worker.
+ */
+const preloadFont: Plugin = {
+  name: "preload-font",
+  transformIndexHtml: {
+    order: "post",
+    handler(_html, ctx) {
+      const file = Object.keys(ctx.bundle ?? {}).find((f) => /geist-latin-wght-normal-.*\.woff2$/.test(f));
+      return file ? [{ tag: "link", attrs: { rel: "preload", href: `/${file}`, as: "font", type: "font/woff2", crossorigin: "" }, injectTo: "head" }] : [];
+    },
+  },
+};
+
 const icon192 = { src: "/icon-192.png", sizes: "192x192", type: "image/png" };
 
 export default defineConfig({
@@ -24,6 +40,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    preloadFont,
     // Installable app: the manifest makes phones offer "Add to Home Screen",
     // the service worker precaches the shell so it opens with no network.
     // Data comes from the offline cache in src/offline; the Convex socket is
@@ -38,8 +55,8 @@ export default defineConfig({
         name: "Unfuel",
         short_name: "Unfuel",
         description: "Know what your vehicle really costs to run: mileage and cost per km from two photos.",
-        theme_color: "#ffffff",
-        background_color: "#ffffff",
+        theme_color: "#fbfaf9",
+        background_color: "#fbfaf9",
         display: "standalone",
         display_override: ["standalone", "minimal-ui"],
         start_url: "/",

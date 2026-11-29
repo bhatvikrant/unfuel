@@ -22,6 +22,13 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="description" content="Unfuel: photograph the fuel bill and the odometer, and see your real mileage and what each kilometre costs. Free, no ads." />
     <title>Unfuel</title>
+    <!-- What a pasted link shows. The image is the app icon until there is a wide one (1200×630). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Unfuel" />
+    <meta property="og:title" content="Unfuel: know what your vehicle really costs to run" />
+    <meta property="og:description" content="Photograph the fuel bill and the odometer, and see your real mileage and what each kilometre costs. Free, no ads." />
+    <meta property="og:image" content="https://unfuel.vikrantbhat.com/icon-512.png" />
+    <meta name="twitter:card" content="summary" />
     <!-- Boot screen: the same pulsing logo as FullPageLoader, drawn from this file alone so a slow
          connection shows the app (in the right theme) while the bundle downloads, instead of a blank
          page. React replaces it on its first render. -->
@@ -39,7 +46,7 @@
   </head>
   <body>
     <div id="root">
-      <div class="boot" aria-busy="true" aria-label="Loading Unfuel">
+      <div class="boot" role="status" aria-busy="true" aria-label="Loading Unfuel">
         <span class="boot-mark">
           <svg width="28" height="28" viewBox="0 0 512 512" aria-hidden="true"><rect width="512" height="512" rx="112" /><path d="M256 104 162.4 246.5A112 112 0 1 0 349.6 246.5z" /></svg>
           Unfuel

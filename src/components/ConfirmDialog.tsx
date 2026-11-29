@@ -35,7 +35,9 @@ export function useConfirm(): Confirm {
 }
 
 export function ConfirmProvider({ children }: { children: ReactNode }) {
+  // what was asked stays while the dialog fades out, so its title and button do not change on the way
   const [opts, setOpts] = useState<ConfirmOptions | null>(null);
+  const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const held = !!opts?.typed && loose(text) !== loose(opts.typed);
   const resolver = useRef<((ok: boolean | "alternative") => void) | null>(null);
@@ -43,20 +45,21 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const settle = (ok: boolean | "alternative") => {
     resolver.current?.(ok);
     resolver.current = null;
-    setOpts(null);
+    setOpen(false);
   };
 
   const confirm = useCallback((o: ConfirmOptions) => {
     resolver.current?.(false);
     setText("");
     setOpts(o);
+    setOpen(true);
     return new Promise<boolean | "alternative">((resolve) => { resolver.current = resolve; });
   }, []) as Confirm;
 
   return (
     <Ctx.Provider value={confirm}>
       {children}
-      <AlertDialog open={!!opts} onOpenChange={(o) => !o && settle(false)}>
+      <AlertDialog open={open} onOpenChange={(o) => !o && settle(false)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{opts?.title}</AlertDialogTitle>

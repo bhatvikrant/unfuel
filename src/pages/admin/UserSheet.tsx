@@ -56,8 +56,8 @@ function Body({ user, data, today, days }: { user: Overview["users"][number]; da
       </SheetHeader>
       <div className="space-y-5 px-4 pb-8">
         {gap && user.lastSyncAt ? (
-          <div className="flex gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2.5 text-sm">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden />
+          <div className="flex gap-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2.5 text-sm">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
             <div>
               <div className="font-medium">{gap === "none" ? "No usage reported" : "Usage stopped reporting"} · last fill-up saved {formatDistanceToNowStrict(user.lastSyncAt, { addSuffix: true })}</div>
               <div className="text-muted-foreground">Their app still saves fill-ups but {gap === "none" ? "has never sent" : "no longer sends"} usage counts, most likely an installed copy stuck on an older version. Opens and time here are not real.</div>

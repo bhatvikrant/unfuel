@@ -39,6 +39,9 @@ function useCompute() {
     const upkeep = (allUpkeep ?? []).filter((u) => vehicle && u.vehicleId === vehicle._id).sort((a, b) => b.date.localeCompare(a.date) || b._creationTime - a._creationTime);
     return {
       loading: me === undefined || settings === undefined || vehicles === undefined || allFills === undefined,
+      /** The stations and the upkeep log load after the rest: until they have, their screens show no "nothing yet". */
+      stationsReady: stations !== undefined,
+      upkeepReady: allUpkeep !== undefined,
       me: me ?? null,
       settings,
       vehicles: vehicles ?? [],
