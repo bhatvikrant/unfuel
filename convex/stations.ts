@@ -124,8 +124,10 @@ export const attach = internalMutation({
     by: v.union(v.literal("auto"), v.literal("user")),
     stationId: v.optional(v.id("stations")),
     place: v.optional(place),
+    /** The fill-up's location is not the place's (the place was found by the bill's text, elsewhere): it is not kept as the station's position. */
+    away: v.optional(v.boolean()),
   },
-  handler: async (ctx, { userId, fillUpId, by, stationId, place: p }): Promise<Id<"stations"> | null> => {
+  handler: async (ctx, { userId, fillUpId, by, stationId, place: p, away }): Promise<Id<"stations"> | null> => {
     const fill = fillUpId ? await ctx.db.get(fillUpId) : null;
     if (fillUpId && (!fill || fill.userId !== userId || fill.deletedAt)) return null;
     if (fill && by === "auto" && (fill.stationId || fill.stationSetBy === "user")) return null;
@@ -135,7 +137,7 @@ export const attach = internalMutation({
       const s = await ctx.db.get(id);
       if (!s || s.userId !== userId) return null;
     } else if (p) {
-      id = await stationForPlace(ctx, userId, p, { lat: fill?.lat, lng: fill?.lng }, bill);
+      id = await stationForPlace(ctx, userId, p, away ? {} : { lat: fill?.lat, lng: fill?.lng }, bill);
     } else if (bill.name || bill.brand) {
       id = await ctx.db.insert("stations", { userId, lat: fill?.lat, lng: fill?.lng, billName: bill.name, billBrand: bill.brand, billAddress: bill.address });
     }

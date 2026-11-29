@@ -439,6 +439,48 @@ test("a bill waiting for a look gets its station too, by the bill's address wher
   vi.useRealTimers();
 });
 
+test("a location that is not the station's: the bill's name and address find the station, and the location is not kept as its position", async () => {
+  vi.useFakeTimers();
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const noida = { id: "ChIJ-53yke7lDDkRSDq2bj4qH7U", displayName: { text: "Hindustan Petroleum Corporation Limited" }, shortFormattedAddress: "Plot No J/14B Dadri Road, Dsc Sector-40-41 Rd, Sector 41, Noida", location: { latitude: 28.5665, longitude: 77.3585 } };
+  const home = { id: "ChIJhomehomehomehome", displayName: { text: "HP Petrol Pump" }, shortFormattedAddress: "80 Feet Rd, Koramangala, Bengaluru", location: { latitude: 12.9352, longitude: 77.625 } };
+  let near = [home];
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string) => { asked.push(url.split(":").pop()!); return Response.json({ places: url.endsWith("searchNearby") ? near : [noida] }); });
+  const bill = { name: "LT. VIJYANT MOTORS", brand: "HP", address: "SEC. 41 NOIDA" };
+
+  // an old bill added from home, where the one station nearby is of the same oil company
+  const old = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2025-05-18", lat: 12.935, lng: 77.625, billStation: bill });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(asked).toEqual(["searchNearby", "searchText"]);
+  const [station] = await a.as.query(api.stations.list, {});
+  expect((await a.as.query(api.fillUps.get, { id: old }))?.stationId).toBe(station._id);
+  expect(station).toMatchObject({ placeId: noida.id, billName: "LT. VIJYANT MOTORS" });
+  expect(station.lat).toBeUndefined();
+
+  // the same bill photographed at the pump: the result nearby is at the bill's address, so the text is not asked, and the rider's fix is the station's position
+  near = [noida];
+  asked.length = 0;
+  const there = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2025-06-02", lat: 28.5664, lng: 77.3584, billStation: bill });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(asked).toEqual(["searchNearby"]);
+  expect((await a.as.query(api.fillUps.get, { id: there }))?.stationId).toBe(station._id);
+  expect(await a.as.query(api.stations.list, {})).toMatchObject([{ _id: station._id, lat: 28.5664, lng: 77.3584 }]);
+
+  // nothing nearby the bill confirms and nothing clear by its text either: the result nearby stands, as before
+  near = [home];
+  vi.stubGlobal("fetch", async (url: string) => Response.json({ places: url.endsWith("searchNearby") ? near : [] }));
+  const unsure = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2025-07-01", lat: 12.935, lng: 77.625, billStation: { name: "Sai Fuels", brand: "HP" } });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const got = (await a.as.query(api.stations.list, {})).find((s) => s.placeId === home.id);
+  expect(got).toMatchObject({ lat: 12.935, lng: 77.625 });
+  expect((await a.as.query(api.fillUps.get, { id: unsure }))?.stationId).toBe(got!._id);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
   const { t, user } = setup();
   const a = await user("a@x"), b = await user("b@x");
