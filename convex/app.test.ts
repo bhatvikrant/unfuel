@@ -625,6 +625,56 @@ test("a location from another day than the bill's is not where the station is: n
   vi.useRealTimers();
 });
 
+test("a bill added later the same day from somewhere else: its location is not the station's, and the rider's station of that name is found by the bill", async () => {
+  vi.useFakeTimers();
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const asked: string[] = [];
+  // Google has nothing clear, nearby or by the bill's text
+  vi.stubGlobal("fetch", async (url: string) => { asked.push(url.split(":").pop()!); return Response.json({ places: [] }); });
+  const home = { lat: 12.935, lng: 77.625 }, pump = { lat: 28.5664, lng: 77.3584 };
+  const add = async (args: Record<string, unknown>) => {
+    asked.length = 0;
+    const id = await a.as.mutation(api.fillUps.createManual, { ...typed, ...args } as never);
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const stationId = (await a.as.query(api.fillUps.get, { id }))?.stationId;
+    return (await a.as.query(api.stations.list, {})).find((s) => s._id === stationId);
+  };
+
+  // the pump by the rider's home, picked by hand: no bill has named it
+  const first = await a.as.mutation(api.fillUps.createManual, { ...typed, ...home, locatedOn: `${typed.date}T10:00`, time: "10:00" });
+  const mine = (await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: first, by: "user", place: { placeId: "ChIJhomehomehomehome", name: "HP Petrol Pump" } }))!;
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  // fuel bought at 12:42 somewhere else, the bill added from home that evening: not the pump by home
+  const bill = { name: "LT. VIJYANT MOTORS", brand: "HP", address: "SEC. 41 NOIDA" };
+  const its = (await add({ date: "2026-11-20", time: "12:42", ...home, locatedOn: "2026-11-20T19:30", billStation: bill }))!;
+  expect(asked).toEqual(["searchText"]);
+  expect(its).toMatchObject({ billName: "LT. VIJYANT MOTORS" });
+  expect(its._id).not.toBe(mine);
+  expect(its.lat).toBeUndefined();
+  expect((await a.as.query(api.stations.list, {})).find((s) => s._id === mine)?.billName).toBeUndefined();
+
+  // the next bill of that station, added the same way: the same station, with no call
+  expect((await add({ date: "2026-11-24", time: "13:05", ...home, locatedOn: "2026-11-24T21:10", billStation: { ...bill, name: "Lt Vijyant Motors" } }))?._id).toBe(its._id);
+  expect(asked).toEqual([]);
+
+  // added at the pump minutes after: the location counts, Google is asked around it, and the station takes it as its position
+  expect(await add({ date: "2026-11-26", time: "09:10", ...pump, locatedOn: "2026-11-26T09:18", billStation: bill })).toMatchObject({ _id: its._id, ...pump });
+  expect(asked).toEqual(["searchNearby", "searchText"]);
+  // there again: the rider's own station nearby, with no call
+  expect((await add({ date: "2026-11-28", time: "18:00", ...pump, locatedOn: "2026-11-28T18:04", billStation: bill }))?._id).toBe(its._id);
+  expect(asked).toEqual([]);
+
+  // a bill with only the oil company on it, added that evening from home: nothing to go by, so no station
+  expect(await add({ date: "2026-11-29", time: "12:00", ...home, locatedOn: "2026-11-29T20:00", billStation: { brand: "HP" } })).toBeUndefined();
+  expect(asked).toEqual([]);
+  expect(await a.as.query(api.stations.list, {})).toHaveLength(2);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
   const { t, user } = setup();
   const a = await user("a@x"), b = await user("b@x");

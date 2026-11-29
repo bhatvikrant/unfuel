@@ -94,7 +94,7 @@ export default defineSchema({
     lng: v.optional(v.number()),
     accuracyM: v.optional(v.number()),
     locationSource: v.optional(locationSource),
-    /** The day the location is from (YYYY-MM-DD): today for the device's fix, the photo's own day for a photo's. More than a day from `date`, it is not where the station is. */
+    /** When the location was fixed, on the rider's clock ("YYYY-MM-DDTHH:mm", or the day alone): now for the device's fix, the photo's own time for a photo's. Not about when the fuel was bought, it is not where the station is (lib/stations.ts, locatedThen). */
     locatedOn: v.optional(v.string()),
     photoIds: v.array(v.id("_storage")),
     /** What a read (AI or device) made of the photos: kept so a wrong read can be looked at. */
