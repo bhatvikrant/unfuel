@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { costPerKm, dip, facts, headline, kmPerUnit, lowTank, months, nextFill, priceChange, running, stationFigures, stretches, total, type Fill } from "@convex/lib/mileage";
+import { brandFigures, costPerKm, dip, facts, headline, kmPerUnit, lowTank, milestone, months, nextFill, priceChange, reserve, running, stationFigures, stretchDays, stretches, total, years, type Fill } from "@convex/lib/mileage";
+import { stationBrand } from "@convex/lib/stations";
 
 let n = 0;
 /** A fill-up: km on the clock, litres, rupees. */
@@ -172,4 +173,42 @@ test("a station is compared only from three fill-ups, by the stretches that bega
   expect(a.versus).toBeCloseTo(44 / 40.8 - 1, 6);
   expect(b.pricePerUnit).toBeCloseTo(10_333.33, 1);
   expect(kmPerUnit(b.rate!)).toBeCloseTo(36, 6);
+});
+
+test("by oil company: stations of one company gather into one figure, a station with none known is left out", () => {
+  const stations: Record<string, Parameters<typeof stationBrand>[0]> = {
+    A: { billBrand: "IOCL", billName: "Rajiv Fill and Drive" }, B: { googleName: "IndianOil" }, C: { billName: "Bishamber Sahai and Sons" },
+  };
+  const at = (id: string) => ({ stationId: id, ...full });
+  const fills = [fill("2026-01-01", 0, 10, 1000, at("A")), fill("2026-01-05", 400, 10, 1000, at("B")), fill("2026-01-09", 800, 10, 1000, at("A")), fill("2026-01-13", 1100, 10, 1000, at("C")), fill("2026-01-17", 1500, 10, 1000)];
+  const figs = brandFigures(fills, stretches(fills), (id) => stationBrand(stations[id]));
+  // the stretches that began at A, B and A ran 400, 400 and 300 km; overall 1500 km on 40 L
+  expect(figs).toEqual([expect.objectContaining({ brand: "Indian Oil", visits: 3 })]);
+  expect(kmPerUnit(figs[0].rate!)).toBeCloseTo(1100 / 30, 6);
+  expect(figs[0].versus).toBeCloseTo(1100 / 30 / 37.5 - 1, 6);
+});
+
+test("years: distance and cost as ridden, mileage of the tanks finished that year", () => {
+  // the first tank ran 22 to 31 December and was finished on 1 January
+  const fills = [fill("2025-12-22", 1000, 10, 1000, full), fill("2026-01-01", 1400, 10, 1000, full), fill("2026-01-11", 1800, 10, 1100, full)];
+  const s = stretches(fills);
+  expect(s.map(stretchDays)).toEqual([10, 10]);
+  expect(years(fills, s)).toEqual([
+    { year: "2025", distanceM: 400_000, costMinor: 100_000, rate: null },
+    { year: "2026", distanceM: 400_000, costMinor: 110_000, rate: expect.objectContaining({ distanceM: 800_000, fuelMilli: 20_000 }) },
+  ]);
+});
+
+test("the next 5,000 km on the odometer, at the pace of the recent stretches", () => {
+  const fills = [fill("2026-01-01", 4000, 10, 1000, full), fill("2026-01-11", 4400, 10, 1000, full), fill("2026-01-21", 4800, 10, 1000, full)];
+  // 40 km a day, 200 km to go
+  expect(milestone(fills, stretches(fills))).toEqual({ odometerM: 5_000_000, date: "2026-01-26" });
+  expect(milestone(fills.slice(0, 1), [])).toBeNull();
+});
+
+test("what is left in the tank at a refuel: its size less the usual full fill-up, from three of them", () => {
+  const fills = [fill("2026-01-01", 1000, 9, 900, full), fill("2026-01-11", 1400, 10, 1000, full), fill("2026-01-16", 1500, 3, 300), fill("2026-01-21", 1800, 11, 1100, full)];
+  expect(reserve(fills, 15_000)).toBe(5000);
+  expect(reserve(fills, 8000)).toBeNull();
+  expect(reserve(fills.slice(0, 3), 15_000)).toBeNull();
 });
