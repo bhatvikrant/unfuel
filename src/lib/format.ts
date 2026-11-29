@@ -14,6 +14,12 @@ export function moneyShort(minor: number, currency: string): string {
   return new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency, maximumFractionDigits: 0 }).format(Math.round(minor) / 10 ** d);
 }
 
+/** Money to the whole unit, for averages and estimates: "₹574". */
+export function moneyWhole(minor: number, currency: string): string {
+  const one = 10 ** currencyDecimals(currency);
+  return moneyShort(Math.round(minor / one) * one, currency);
+}
+
 export const km = (m: number) => `${number(Math.round(m / 1000), 0, "en-IN")} km`;
 export const UNIT = { petrol: "L", diesel: "L", cng: "kg" } as const;
 export const FUEL_NAMES = { petrol: "Petrol", diesel: "Diesel", cng: "CNG" } as const;
