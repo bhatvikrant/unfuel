@@ -134,7 +134,7 @@ export const choose = action({
 /**
  * Find the station of a saved fill-up without asking (scheduled by convex/fillUps.ts, so it also
  * covers fill-ups that were captured offline). One of the rider's own stations nearby wins with no
- * call to Google, unless the bill names another; otherwise Google's results are taken only when it is clear which one it was.
+ * call to Google, unless the bill names another or no bill has named that station yet; otherwise Google's results are taken only when it is clear which one it was.
  * The location is where the photos were taken or added, which is not always the station (an old
  * bill added from home): a nearby result the bill does not confirm is checked against the bill's
  * own name and address, and what those find counts for more.
@@ -149,7 +149,8 @@ export const detect = internalAction({
       ctx.runMutation(internal.stations.attach, { userId: job.userId, fillUpId, by: "auto", ...to });
     // one the bill plainly does not name is passed over: the location may not be the station's
     const mine = at && nearestOwn(job.stations.filter((s) => !billDenies(s, job.bill)), at);
-    if (mine) { await attach({ stationId: mine.id }); return null; }
+    // a bill that names its station cannot be held against one no bill has named yet (picked by hand, say): Google is asked first, once
+    if (mine && (!job.bill.name || mine.billName)) { await attach({ stationId: mine.id }); return null; }
 
     let picked: Candidate | null = null, away = false;
     if (at) {
@@ -164,6 +165,8 @@ export const detect = internalAction({
     } else if (job.bill.name) {
       picked = await byBillText(ctx, job.userId, job.bill);
     }
+    // the rider's own station nearby stands, unless Google has one that the bill itself confirms
+    if (mine && !(picked && billConfirms(picked, job.bill))) { await attach({ stationId: mine.id }); return null; }
     // Google had nothing clear: the bill's own name still makes a station, so the fill-up is not left nameless
     await attach(picked ? { place: { placeId: picked.placeId, name: picked.name, address: picked.address }, away } : {});
     return null;
