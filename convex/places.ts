@@ -10,7 +10,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, env, internalAction, internalMutation, type ActionCtx } from "./_generated/server";
 import { enforceLimit, withinLimit } from "./lib/rateLimit";
-import { GOOGLE_NAME_TTL_MS, SAME_STATION_M, billConfirms, haversineM, nearestOwn, pickByText, pickStation, type BillStation, type Candidate, type LatLng } from "./lib/stations";
+import { GOOGLE_NAME_TTL_MS, SAME_STATION_M, billConfirms, billDenies, haversineM, nearestOwn, pickByText, pickStation, type BillStation, type Candidate, type LatLng } from "./lib/stations";
 
 const BASE = "https://places.googleapis.com/v1";
 const FIELDS = "id,displayName,shortFormattedAddress,location";
@@ -134,7 +134,7 @@ export const choose = action({
 /**
  * Find the station of a saved fill-up without asking (scheduled by convex/fillUps.ts, so it also
  * covers fill-ups that were captured offline). One of the rider's own stations nearby wins with no
- * call to Google; otherwise Google's results are taken only when it is clear which one it was.
+ * call to Google, unless the bill names another; otherwise Google's results are taken only when it is clear which one it was.
  * The location is where the photos were taken or added, which is not always the station (an old
  * bill added from home): a nearby result the bill does not confirm is checked against the bill's
  * own name and address, and what those find counts for more.
@@ -147,7 +147,8 @@ export const detect = internalAction({
     const at = checkPoint(job.lat, job.lng);
     const attach = (to: { stationId?: Id<"stations">; place?: { placeId: string; name: string; address?: string }; away?: boolean }) =>
       ctx.runMutation(internal.stations.attach, { userId: job.userId, fillUpId, by: "auto", ...to });
-    const mine = at && nearestOwn(job.stations, at);
+    // one the bill plainly does not name is passed over: the location may not be the station's
+    const mine = at && nearestOwn(job.stations.filter((s) => !billDenies(s, job.bill)), at);
     if (mine) { await attach({ stationId: mine.id }); return null; }
 
     let picked: Candidate | null = null, away = false;

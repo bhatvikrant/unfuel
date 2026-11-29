@@ -481,6 +481,49 @@ test("a location that is not the station's: the bill's name and address find the
   vi.useRealTimers();
 });
 
+test("the rider's own station nearby is taken with no call to Google, unless the bill plainly names another", async () => {
+  vi.useFakeTimers();
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const place = (id: string, name: string, address: string) => ({ id, displayName: { text: name }, shortFormattedAddress: address });
+  const home = place("ChIJhomehomehomehome", "Indian Oil Petrol Pump", "80 Feet Rd, Koramangala, Bengaluru");
+  const noida = place("ChIJ-53yke7lDDkRSDq2bj4qH7U", "Hindustan Petroleum Corporation Limited", "Plot No J/14B Dadri Road, Dsc Sector-40-41 Rd, Sector 41, Noida");
+  const balaji = place("ChIJbalajibalajibalaji", "Indian Oil - Balaji Service Station", "Hosur Rd, Bengaluru");
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    asked.push(url.split(":").pop()!);
+    return Response.json({ places: url.endsWith("searchNearby") ? [home] : String(init.body).includes("Balaji") ? [balaji] : [noida] });
+  });
+  const here = { lat: 12.935, lng: 77.625 };
+  const add = async (date: string, billStation?: { name?: string; brand?: string; address?: string }) => {
+    const id = await a.as.mutation(api.fillUps.createManual, { ...typed, date, ...here, billStation });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const stationId = (await a.as.query(api.fillUps.get, { id }))?.stationId;
+    return (await a.as.query(api.stations.list, {})).find((s) => s._id === stationId)!;
+  };
+
+  // the pump by the rider's home, from a bill of its own
+  const mine = await add("2026-11-01", { name: "Sri Sai Fuel Station", brand: "Indian Oil" });
+  expect(mine).toMatchObject({ placeId: home.id, billName: "Sri Sai Fuel Station", ...here });
+
+  // there again: no call to Google, with its name read a little differently, and with no bill at all
+  asked.length = 0;
+  expect((await add("2026-11-05", { name: "SRI SAI FUELS", brand: "Indian Oil" }))._id).toBe(mine._id);
+  expect((await add("2026-11-07"))._id).toBe(mine._id);
+  expect(asked).toEqual([]);
+
+  // an old bill of another oil company added from home: not the pump by home
+  const hp = await add("2025-05-18", { name: "LT. VIJYANT MOTORS", brand: "HP", address: "SEC. 41 NOIDA" });
+  expect(hp).toMatchObject({ placeId: noida.id });
+  expect(hp.lat).toBeUndefined();
+
+  // the same oil company, another dealer's name: not the pump by home either
+  expect(await add("2025-06-01", { name: "Balaji Service Station", brand: "Indian Oil" })).toMatchObject({ placeId: balaji.id });
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
   const { t, user } = setup();
   const a = await user("a@x"), b = await user("b@x");
