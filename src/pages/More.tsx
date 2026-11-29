@@ -119,12 +119,14 @@ export default function MorePage() {
               <SelectContent><SelectItem value="km/l">km per litre</SelectItem><SelectItem value="l/100km">L per 100 km</SelectItem></SelectContent>
             </Select>
           </Row>
-          <Row label="Currency">
+          {/* not a Row: here the label keeps its width and the box takes what the name needs, up to the room that is left */}
+          <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
+            <div className="shrink-0 text-sm font-medium">Currency</div>
             <Select value={s?.currency ?? "INR"} onValueChange={(v) => run(() => update({ currency: v }))}>
-              <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue /></SelectTrigger>
               <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code} · {c.name}</SelectItem>)}</SelectContent>
             </Select>
-          </Row>
+          </div>
           <Row label="I usually fill the tank" sub="New fill-ups start with Full tank on.">
             <Switch checked={s?.fullTankDefault ?? false} onCheckedChange={(v) => run(() => update({ fullTankDefault: v }))} aria-label="I usually fill the tank" />
           </Row>
