@@ -26,13 +26,17 @@ const STILL_THERE_MS = 30 * 60_000;
  * Whether a fill-up's location was fixed when the fuel was bought, so that it says where the
  * station is. `locatedOn` is when it was fixed, "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm" on the rider's
  * clock. With both times known: within half an hour of the fill-up's. With only the days: the same
- * day, give or take one. A bill photographed or added later is somewhere else.
+ * day, give or take one. A fill-up with no time is a bill that prints none, dated another day than
+ * its photo: the day after it counts only in its first hours (a bill photographed past midnight).
+ * A bill photographed or added later is somewhere else.
  */
 export function locatedThen(f: { date: string; time?: string; locatedOn?: string }): boolean {
   if (!f.locatedOn) return true;
   const [day, clock] = f.locatedOn.split("T");
   if (clock && f.time) return Math.abs(Date.parse(`${f.date}T${f.time}Z`) - Date.parse(`${day}T${clock}Z`)) <= STILL_THERE_MS;
-  return Math.abs(Date.parse(f.date) - Date.parse(day)) <= 86_400_000;
+  const daysAfter = Math.round((Date.parse(day) - Date.parse(f.date)) / 86_400_000);
+  if (daysAfter === 1 && clock) return clock < "03:00";
+  return Math.abs(daysAfter) <= 1;
 }
 
 /** The nearest of the rider's own stations within reach, by their own GPS fixes. */
