@@ -93,7 +93,7 @@ export const forDetect = internalQuery({
     const stations = (await ctx.db.query("stations").withIndex("by_userId", (q) => q.eq("userId", f.userId)).take(MAX_STATIONS)).filter((s) => !s.deletedAt);
     return {
       userId: f.userId, lat: f.lat, lng: f.lng, accuracyM: f.accuracyM, bill: f.billStation ?? {},
-      stations: stations.map((s) => ({ id: s._id, lat: s.lat, lng: s.lng })),
+      stations: stations.map((s) => ({ id: s._id, lat: s.lat, lng: s.lng, billName: s.billName, billBrand: s.billBrand, googleName: s.googleName })),
     };
   },
 });

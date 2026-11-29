@@ -117,6 +117,18 @@ export function pickByText(candidates: Candidate[], bill: BillStation): Candidat
   return hits.length === 1 ? hits[0] : null;
 }
 
+/**
+ * Whether a bill plainly names another station than one of the rider's own: another oil company,
+ * or a dealer's name that shares no word with the one an earlier bill gave the station. Google's
+ * name is not held against it: it is often not the dealer's.
+ */
+export function billDenies(s: { billName?: string; billBrand?: string; googleName?: string }, bill: BillStation): boolean {
+  const theirs = brandOf(`${s.billBrand ?? ""} ${s.billName ?? ""}`) ?? brandOf(s.googleName ?? ""), ours = brandOf(`${bill.brand ?? ""} ${bill.name ?? ""}`);
+  if (theirs && ours && theirs !== ours) return true;
+  const was = new Set(nameWords(s.billName ?? "")), now = nameWords(bill.name ?? "");
+  return was.size > 0 && now.length > 0 && !now.some((w) => was.has(w));
+}
+
 export type StationNames = { customName?: string; googleName?: string; billName?: string; billBrand?: string; googleAddress?: string; billAddress?: string };
 
 /**

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { billConfirms, brandOf, haversineM, lastPlace, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
+import { billConfirms, billDenies, brandOf, haversineM, lastPlace, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
 
 test("a search looks around the fill-up, else the rider, else where they last filled up", () => {
   const fill = { lat: 1, lng: 1 }, device = { lat: 2, lng: 2 }, last = { lat: 3, lng: 3 };
@@ -72,6 +72,20 @@ test("the bill confirms a result by a word of its name or by its address, not by
   expect(billConfirms(c("a", "HP Petrol Pump - Vijyant Motors"), bill)).toBe(true);
   expect(billConfirms({ ...c("a", "Hindustan Petroleum Corporation Limited"), address: "Dadri Road, Sector 41, Noida" }, bill)).toBe(true);
   expect(billConfirms({ ...c("a", "HP Petrol Pump"), address: "80 Feet Rd, Koramangala, Bengaluru" }, bill)).toBe(false);
+});
+
+test("a bill denies one of the rider's stations by another oil company, or another dealer's name than an earlier bill gave it", () => {
+  const mine = { billName: "Sri Sai Fuel Station", billBrand: "Indian Oil", googleName: "Indian Oil Petrol Pump" };
+  expect(billDenies(mine, { brand: "HP", name: "LT. VIJYANT MOTORS" })).toBe(true);
+  expect(billDenies(mine, { brand: "Indian Oil", name: "Balaji Service Station" })).toBe(true);
+  // the same name read a little differently, or a bill that says less
+  expect(billDenies(mine, { brand: "Indian Oil", name: "SRI SAI FUELS" })).toBe(false);
+  expect(billDenies(mine, { brand: "Indian Oil" })).toBe(false);
+  expect(billDenies(mine, {})).toBe(false);
+  // a station picked by hand has only Google's name: its oil company counts, its words do not
+  expect(billDenies({ googleName: "Shell Whitefield" }, { brand: "HP", name: "Sai Fuels" })).toBe(true);
+  expect(billDenies({ googleName: "Shell Whitefield" }, { brand: "Shell", name: "Sri Venkateshwara Enterprises" })).toBe(false);
+  expect(billDenies({}, { brand: "HP", name: "Sai Fuels" })).toBe(false);
 });
 
 test("several results: the one the bill names, by brand and by name", () => {
