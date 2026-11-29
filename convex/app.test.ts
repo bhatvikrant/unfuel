@@ -524,6 +524,60 @@ test("the rider's own station nearby is taken with no call to Google, unless the
   vi.useRealTimers();
 });
 
+test("a station of the rider's that no bill has named yet: a bill is checked with Google once, then the station carries its name", async () => {
+  vi.useFakeTimers();
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const home = { id: "ChIJhomehomehomehome", displayName: { text: "HP Petrol Pump" }, shortFormattedAddress: "80 Feet Rd, Koramangala, Bengaluru" };
+  const noida = { id: "ChIJ-53yke7lDDkRSDq2bj4qH7U", displayName: { text: "Hindustan Petroleum Corporation Limited" }, shortFormattedAddress: "Plot No J/14B Dadri Road, Dsc Sector-40-41 Rd, Sector 41, Noida" };
+  let near = [home];
+  const asked: string[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    asked.push(url.split(":").pop()!);
+    return Response.json({ places: url.endsWith("searchNearby") ? near : String(init.body).includes("VIJYANT") ? [noida] : [] });
+  });
+  const here = { lat: 12.935, lng: 77.625 };
+  const add = async (date: string, at: { lat: number; lng: number }, billStation?: { name?: string; brand?: string; address?: string }) => {
+    const id = await a.as.mutation(api.fillUps.createManual, { ...typed, date, ...at, billStation });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const stationId = (await a.as.query(api.fillUps.get, { id }))?.stationId;
+    return (await a.as.query(api.stations.list, {})).find((s) => s._id === stationId)!;
+  };
+
+  // the pump by the rider's home, picked by hand for a fill-up with no bill
+  const first = await a.as.mutation(api.fillUps.createManual, { ...typed, ...here });
+  const mine = (await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: first, by: "user", place: { placeId: home.id, name: "HP Petrol Pump" } }))!;
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  asked.length = 0;
+
+  // an old bill of the same oil company added from home: Google has the station the bill names, so it is not the pump by home
+  const hp = await add("2025-05-18", here, { name: "LT. VIJYANT MOTORS", brand: "HP", address: "SEC. 41 NOIDA" });
+  expect(hp).toMatchObject({ placeId: noida.id });
+  expect(hp._id).not.toBe(mine);
+  expect(asked).toEqual(["searchNearby", "searchText"]);
+
+  // a bill of the pump by home: Google has nothing the bill confirms, so the rider's own station stands, and takes the bill's name
+  asked.length = 0;
+  expect(await add("2026-11-05", here, { name: "Sai Fuels", brand: "HP" })).toMatchObject({ _id: mine, billName: "Sai Fuels", billBrand: "HP" });
+  expect(asked).toEqual(["searchNearby", "searchText"]);
+  // from then on, no call
+  asked.length = 0;
+  expect((await add("2026-11-09", here, { name: "SAI FUELS", brand: "HP" }))._id).toBe(mine);
+  expect(asked).toEqual([]);
+
+  // a station Google does not have, typed by the rider: a bill there does not make a second station
+  const far = { lat: 13.2, lng: 77.9 };
+  near = [];
+  const typedFill = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-12", ...far });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  const uncle = await a.as.mutation(api.stations.chooseCustom, { fillUpId: typedFill, name: "Uncle's pump" });
+  expect(await add("2026-11-15", far, { name: "Sri Sai Fuel Station", brand: "Indian Oil" })).toMatchObject({ _id: uncle, customName: "Uncle's pump", billName: "Sri Sai Fuel Station" });
+  expect(await a.as.query(api.stations.list, {})).toHaveLength(3);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
   const { t, user } = setup();
   const a = await user("a@x"), b = await user("b@x");

@@ -136,6 +136,8 @@ export const attach = internalMutation({
     if (id) {
       const s = await ctx.db.get(id);
       if (!s || s.userId !== userId) return null;
+      // a station no bill has named yet takes this bill's name: the next bill is checked against it, with no call to Google
+      if (!s.billName && bill.name) await ctx.db.patch("stations", id, { billName: bill.name, billBrand: s.billBrand ?? bill.brand, billAddress: s.billAddress ?? bill.address });
     } else if (p) {
       id = await stationForPlace(ctx, userId, p, away ? {} : { lat: fill?.lat, lng: fill?.lng }, bill);
     } else if (bill.name || bill.brand) {
