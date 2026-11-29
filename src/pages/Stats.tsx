@@ -10,6 +10,7 @@ import { api } from "@convex/_generated/api";
 import { currencySymbol } from "@convex/lib/currencies";
 import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, milestone, MONTH_DAYS, priceChange, reserve, running, stretchDays, total, years, type Stretch } from "@convex/lib/mileage";
 import { currencyDecimals, minorToDecimalString, parseMoney } from "@convex/lib/money";
+import { Field } from "@/components/fill/FillForm";
 import { Card, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
@@ -104,7 +105,9 @@ function BudgetDialog({ onClose }: { onClose: () => void }) {
           <DialogDescription>What you mean to spend on fuel for {f.vehicle?.name ?? "this vehicle"} in a month. The chart marks it, and counts the months that went over. Leave it empty for no budget.</DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          <Input value={text} inputMode="decimal" autoComplete="off" className="tabular" placeholder="600" onChange={(e) => setText(e.target.value)} aria-label={`Monthly fuel budget in ${currencySymbol(f.currency)}`} />
+          <Field label={`Budget per month (${currencySymbol(f.currency)})`}>
+            <Input value={text} inputMode="decimal" autoComplete="off" className="tabular" placeholder="600" onChange={(e) => setText(e.target.value)} aria-label={`Monthly fuel budget in ${currencySymbol(f.currency)}`} />
+          </Field>
           <DialogFooter><Button type="submit">Save</Button></DialogFooter>
         </form>
       </DialogContent>
