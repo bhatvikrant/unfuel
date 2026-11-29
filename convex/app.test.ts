@@ -675,6 +675,43 @@ test("a bill added later the same day from somewhere else: its location is not t
   vi.useRealTimers();
 });
 
+test("a bill that prints no time, read the day after it was paid: its photo's location is not the station's", async () => {
+  vi.useFakeTimers();
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  const { t, user, photo } = setup();
+  const a = await user("a@x", { aiEnabled: true });
+  const asked: string[] = [];
+  // one station by the rider's home, of the bill's oil company
+  vi.stubGlobal("fetch", async (url: string) => {
+    asked.push(url.split(":").pop()!);
+    return Response.json({ places: url.endsWith("searchNearby") ? [{ id: "ChIJhomehomehomehome", displayName: { text: "HP Petrol Pump" }, shortFormattedAddress: "80 Feet Rd, Koramangala, Bengaluru" }] : [] });
+  });
+  const home = { lat: 12.935, lng: 77.625 };
+  const answer = {
+    photos: ["bill"], amount: 880.39, quantity: 9.28, quantityUnit: "l", unitPrice: 94.87, currency: null, date: "2026-11-28", time: null,
+    product: "PETROL", fuel: "petrol", stationName: "LT. VIJYANT MOTORS", stationBrand: "HP", stationAddress: null, vehicleNumber: null, odometer: null, odometerUnit: null,
+  };
+  const read = async (locatedOn: string) => {
+    asked.length = 0;
+    const id = await a.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-29", time: locatedOn.slice(11), photoIds: [await photo(a.as)], ...home, locatedOn });
+    await t.mutation(internal.fillUps.applyAnswer, { fillUpId: id, model: "claude-haiku-5-5", today: "2026-11-29", answer: JSON.stringify(answer) });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    const f = (await a.as.query(api.fillUps.get, { id }))!;
+    return { f, station: (await a.as.query(api.stations.list, {})).find((s) => s._id === f.stationId) };
+  };
+
+  // photographed at home the next evening: the bill's day, no time, and the pump by home is not looked at
+  const later = await read("2026-11-29T19:30");
+  expect(later.f).toMatchObject({ date: "2026-11-28" });
+  expect(later.f.time).toBeUndefined();
+  expect(asked).toEqual(["searchText"]);
+  expect(later.station).toMatchObject({ billName: "LT. VIJYANT MOTORS" });
+  expect(later.station?.placeId).toBeUndefined();
+  expect(later.station?.lat).toBeUndefined();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
   const { t, user } = setup();
   const a = await user("a@x"), b = await user("b@x");

@@ -49,6 +49,12 @@ test("a location counts for the station only when it was fixed when the fuel was
   expect(locatedThen({ date: "2026-11-28", time: "12:42", locatedOn: "2026-11-29" })).toBe(true);
   expect(locatedThen({ date: "2026-11-27", locatedOn: "2026-11-29" })).toBe(false);
   expect(locatedThen({ date: "2025-05-18", locatedOn: "2026-11-29" })).toBe(false);
+  // a bill that prints no time, dated the day before it was photographed: only just past midnight
+  expect(locatedThen({ date: "2026-11-28", locatedOn: "2026-11-29T00:40" })).toBe(true);
+  expect(locatedThen({ date: "2026-11-28", locatedOn: "2026-11-29T09:15" })).toBe(false);
+  expect(locatedThen({ date: "2026-11-28", locatedOn: "2026-11-29T19:30" })).toBe(false);
+  // dated the day after, on a phone whose clock is behind: still counts
+  expect(locatedThen({ date: "2026-11-30", locatedOn: "2026-11-29T23:50" })).toBe(true);
   // fill-ups from before the time was kept
   expect(locatedThen({ date: "2025-05-18", time: "12:42" })).toBe(true);
 });
