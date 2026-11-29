@@ -57,6 +57,10 @@ export function day(iso: string): string {
 export const dayLong = (iso: string) => asDate(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 /** "January 2026" from "2026-01". */
 export const monthName = (month: string) => asDate(`${month}-01`).toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+/** "Dec 2025" from a day or a month. */
+export const monthYear = (iso: string) => asDate(iso).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
+/** "30 Mar", whatever the year. */
+export const dayMonth = (iso: string) => asDate(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 export const monthShort = (month: string) => asDate(`${month}-01`).toLocaleDateString("en-GB", { month: "short" });
 
 export function bytes(n: number): string {

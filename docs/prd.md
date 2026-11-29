@@ -130,6 +130,7 @@ Charts (Stats screen, per vehicle, for 3 months, 12 months or all time):
 
 - Mileage per fill-up with the rolling average as a line; estimates drawn lighter than exact figures
 - Cost per km over time
+- Mileage against the days each tank lasted, one dot per tank, from five tanks
 - Price per litre over time, drawn as steps, with what the latest change adds to a usual fill-up
 - Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share
 - Distance per month: each tank's distance spread over the days it lasted
@@ -139,7 +140,9 @@ Facts:
 - Total spent, litres and distance
 - Best and worst tank
 - Average distance and days between fill-ups, average fill amount
-- Estimated range on a full tank (when tank size is set)
+- Each calendar year side by side, once there are two: distance, fuel cost, and the mileage of the tanks finished that year
+- Estimated range on a full tank, and what is left in the tank at a usual refuel (when tank size is set; a line asks for it when it is not)
+- When the odometer reaches its next 5,000 km, at the pace of the last five stretches
 - About how much CO₂ the fuel produced
 
 Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year. Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps).
@@ -150,7 +153,7 @@ Insights, shown as cards on Home when they apply:
 - **Mileage recovered** after a dip.
 - **One low tank.** When the newest exact tank is 10% or more below the up-to-five before it, and no dip is showing: a rider who fills up rarely would wait months for three low stretches.
 - **Fuel got dearer or cheaper** since the last fill-up, and what that adds per month at the rider's usual distance.
-- **Station comparison** (section 10).
+- **Station comparison** (section 10), by station and by oil company: one station rarely gathers three fill-ups, a company does sooner.
 
 A note on a fill-up ("serviced", "highway trip") shows on the chart, so the rider can see what a change lines up with.
 

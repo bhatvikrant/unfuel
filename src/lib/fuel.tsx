@@ -5,7 +5,8 @@
  */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
-import { dip, facts, headline, lowTank, months, nextFill, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
+import { brandFigures, dip, facts, headline, lowTank, months, nextFill, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
+import { stationBrand } from "@convex/lib/stations";
 import { useQuery } from "./convex";
 import type { LocalFill, Settings, Station, Vehicle } from "@/offline/overlay";
 
@@ -31,6 +32,7 @@ function useCompute() {
     const fills = [...mine].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || b._creationTime - a._creationTime);
     const done = fills.filter((f) => f.status === "done").map(toMileage);
     const list = stretches(done);
+    const stationById = new Map((stations ?? []).map((s) => [s._id as string, s]));
     return {
       loading: me === undefined || settings === undefined || vehicles === undefined || allFills === undefined,
       me: me ?? null,
@@ -38,7 +40,7 @@ function useCompute() {
       vehicles: vehicles ?? [],
       vehicle,
       stations: stations ?? [],
-      stationById: new Map((stations ?? []).map((s) => [s._id as string, s])),
+      stationById,
       allFills: allFills ?? [],
       /** The current vehicle's fill-ups, newest first, whatever their state. */
       fills,
@@ -57,6 +59,7 @@ function useCompute() {
       months: months(done, list),
       facts: facts(done, list),
       stationFigures: stationFigures(done, list),
+      brandFigures: brandFigures(done, list, (id) => { const s = stationById.get(id); return s && stationBrand(s); }),
       currency: settings?.currency ?? "INR",
       unit: settings?.efficiencyUnit ?? "km/l",
       fuel: vehicle?.fuelType ?? "petrol",

@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
 import { MONTH_DAYS, running } from "@convex/lib/mileage";
-import { day, mileage, moneyWhole, monthShort, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
+import { day, mileage, moneyWhole, monthYear, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
 
@@ -102,7 +102,7 @@ export default function HomePage() {
           <section className="grid grid-cols-3 divide-x rounded-xl bg-card shadow-card" aria-label="Your figures">
             <Stat label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? `last ${Math.min(5, f.stretches.length)} ${f.stretches.length === 1 ? "stretch" : "stretches"}` : "after one more fill-up"} />
             <Stat label="Cost per km" value={f.headline ? perKm(f.headline, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
-            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? `since ${monthShort(run.since.slice(0, 7))} ${run.since.slice(0, 4)}` : "after one more fill-up"} />
+            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? `since ${monthYear(run.since)}` : "after one more fill-up"} />
           </section>
           {!f.stretches.length ? <p className="px-1 text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
 
