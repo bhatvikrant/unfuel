@@ -5,13 +5,13 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Scatter, XAxis, YAxis } from "recharts";
-import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, MONTH_DAYS, priceChange, running, total, type Stretch } from "@convex/lib/mileage";
+import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, milestone, MONTH_DAYS, priceChange, reserve, running, stretchDays, total, years, type Stretch } from "@convex/lib/mileage";
 import { currencyDecimals } from "@convex/lib/money";
 import { Card, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { day, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyWhole, monthName, monthShort, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
+import { day, dayMonth, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 
 const PERIODS = [{ key: "3m", label: "3 months", months: 3 }, { key: "12m", label: "12 months", months: 12 }, { key: "all", label: "All", months: 0 }] as const;
@@ -24,6 +24,9 @@ function since(months: number): string {
   d.setMonth(d.getMonth() - months);
   return todayISO(d);
 }
+
+/** Tanks before their days and mileage are worth setting against each other. */
+const TANK_LIFE_MIN = 5;
 
 // one colour for every chart here: each draws a single series, and its title says which
 const config: ChartConfig = { value: { label: "Value", color: "var(--brand)" } };
@@ -86,12 +89,17 @@ export default function StatsPage() {
   const points = list.map((s) => {
     const i = f.stretches.indexOf(s);
     const window = f.stretches.slice(Math.max(0, i - 4), i + 1);
-    return { label: day(s.date), exact: s.exact ? mileageValue(s, f.unit) : null, estimate: s.exact ? null : mileageValue(s, f.unit), average: mileageValue(total(window)!, f.unit), cost: costPerKm(s) / one, s };
+    return { label: day(s.date), exact: s.exact ? mileageValue(s, f.unit) : null, estimate: s.exact ? null : mileageValue(s, f.unit), average: mileageValue(total(window)!, f.unit), cost: costPerKm(s) / one, days: stretchDays(s), s };
   });
   const prices = [...fills].sort((a, b) => a.date.localeCompare(b.date)).filter((x) => x.quantityMilli > 0).map((x) => ({ label: day(x.date), value: x.amountMinor / (x.quantityMilli / 1000) / one }));
   const monthly = months.map((m) => ({ label: monthShort(m.month), name: monthName(m.month), cost: m.costMinor / one, distance: m.distanceM / 1000 }));
   const run = running(fills);
   const moved = priceChange(fills);
+  // the whole record, whatever the period: a year or a milestone is not a thing of the last three months
+  const byYear = years(f.done, f.stretches);
+  const first = f.done[f.done.length - 1]?.date, last = f.done[0]?.date;
+  const reach = milestone(f.done, f.stretches);
+  const left = f.vehicle?.tankMilli ? reserve(f.done, f.vehicle.tankMilli) : null;
   const overall = total(list);
   const spend = fills.reduce((n, x) => n + x.amountMinor, 0);
   const litres = fills.reduce((n, x) => n + x.quantityMilli, 0);
@@ -135,6 +143,19 @@ export default function StatsPage() {
           <Card className="text-sm text-muted-foreground">Mileage and cost per km appear once two fill-ups in this period have an odometer reading.</Card>
         )}
 
+        {points.length >= TANK_LIFE_MIN ? (
+          <Chart title="Mileage by how long a tank lasted" hint="One dot per tank, by the days it took to use. Short trips and long gaps between rides tend to cost mileage.">
+            <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
+              <CartesianGrid vertical={false} />
+              <XAxis dataKey="days" type="number" {...axis} tickMargin={8} domain={["auto", "auto"]} tickFormatter={(n: number) => `${n} d`} />
+              <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
+              <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={`${payload[0].payload.days} ${payload[0].payload.days === 1 ? "day" : "days"}, to ${payload[0].payload.label}`} value={`${payload[0].payload.s.exact ? "" : "≈ "}${mileage(payload[0].payload.s, f.unit, f.fuel)}`} /> : null)} />
+              <Scatter dataKey="exact" fill="var(--brand)" {...draw} />
+              <Scatter dataKey="estimate" fill="var(--background)" stroke="var(--brand)" strokeWidth={1.5} {...draw} />
+            </ComposedChart>
+          </Chart>
+        ) : null}
+
         {prices.length > 1 ? (
           <Chart
             title={`Price per ${UNIT[f.fuel]}`}
@@ -177,6 +198,23 @@ export default function StatsPage() {
           </>
         ) : null}
 
+        {byYear.length > 1 ? (
+          <Card className="py-2">
+            <h2 className="pt-2 text-sm font-medium">By year</h2>
+            <p className="pb-1 text-xs text-muted-foreground">Distance ridden, what its fuel cost, and the mileage of the tanks finished that year.</p>
+            <div className="divide-y">
+              {byYear.map((y, i) => (
+                <Fact
+                  key={y.year}
+                  label={`${y.year}${i === 0 && first ? `, from ${dayMonth(first)}` : i === byYear.length - 1 && last ? `, to ${dayMonth(last)}` : ""}`}
+                  value={`${km(y.distanceM)} · ${moneyWhole(y.costMinor, f.currency)}`}
+                  sub={y.rate ? mileage(y.rate, f.unit, f.fuel) : undefined}
+                />
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
         <Card className="divide-y py-2">
           <Fact label="Spent" value={moneyShort(spend, f.currency)} sub={`${fills.length} ${fills.length === 1 ? "fill-up" : "fill-ups"}`} />
           <Fact label="Fuel" value={quantity(litres, f.fuel)} />
@@ -186,8 +224,15 @@ export default function StatsPage() {
           {f.facts.avgDistanceM ? <Fact label="Between fill-ups" value={km(f.facts.avgDistanceM)} sub={f.facts.avgDays ? `every ${Math.round(f.facts.avgDays)} days` : undefined} /> : null}
           {f.facts.avgFillMinor ? <Fact label="Usual fill-up" value={moneyShort(f.facts.avgFillMinor, f.currency)} /> : null}
           {f.vehicle?.tankMilli && f.headline ? <Fact label="Range on a full tank" value={`about ${km(kmPerUnit(f.headline) * f.vehicle.tankMilli)}`} /> : null}
+          {left !== null ? <Fact label="Left when you refuel" value={`about ${(left / 1000).toFixed(1)} ${UNIT[f.fuel]}`} sub={f.headline ? km(kmPerUnit(f.headline) * left) : undefined} /> : null}
+          {reach && reach.date >= todayISO() ? <Fact label={`Reaches ${km(reach.odometerM)}`} value={`around ${monthYear(reach.date)}`} /> : null}
           <Fact label="CO₂ from this fuel" value={`about ${Math.round((litres / 1000) * CO2_KG_PER_UNIT[f.fuel])} kg`} />
         </Card>
+        {f.vehicle && !f.vehicle.tankMilli ? (
+          <p className="px-1 text-xs text-muted-foreground">
+            <Link to={`/vehicles/${f.vehicle._id}`} className="font-medium text-foreground underline underline-offset-2">Add the tank's size</Link> to see your range, and how much is left when you refuel.
+          </p>
+        ) : null}
       </Page>
     </>
   );

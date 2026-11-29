@@ -60,6 +60,9 @@ export const BRANDS: { name: string; forms: RegExp }[] = [
   { name: "Jio-bp", forms: /\b(jio\s*-?\s*bp|reliance)\b/i },
 ];
 export const brandOf = (text: string): string | undefined => BRANDS.find((b) => b.forms.test(text))?.name;
+/** A station's oil company: from its bill first, then from Google's name for it. */
+export const stationBrand = (s: { billName?: string; billBrand?: string; googleName?: string }): string | undefined =>
+  brandOf(`${s.billBrand ?? ""} ${s.billName ?? ""}`) ?? brandOf(s.googleName ?? "");
 
 const GENERIC = new Set(["fuel", "fuels", "filling", "station", "service", "petrol", "pump", "petroleum", "auto", "the", "and", "of", "co", "pvt", "ltd", "limited", "corporation"]);
 /** The words that tell one station from another: lower case, no brand, no "fuel station". */

@@ -255,7 +255,55 @@ export function facts(input: Fill[], list: Stretch[]): Facts {
 /** kg of CO₂ from burning a litre (a kg, for CNG): rounded published factors, good for "about". */
 export const CO2_KG_PER_UNIT = { petrol: 2.31, diesel: 2.68, cng: 2.75 } as const;
 
+/** How many days a stretch ran. */
+export const stretchDays = (s: Stretch) => dayNumber(s.date) - dayNumber(s.fromDate);
+
+export type Year = { year: string; distanceM: number; costMinor: number; rate: Rate | null };
+/**
+ * Each calendar year, oldest first: distance and fuel cost as `months` spreads them, and the
+ * mileage of the stretches that ended in it. The first and last year are part years.
+ */
+export function years(fills: Fill[], list: Stretch[]): Year[] {
+  const by = new Map<string, Year>();
+  for (const m of months(fills, list)) {
+    const year = m.month.slice(0, 4);
+    const y = by.get(year) ?? by.set(year, { year, distanceM: 0, costMinor: 0, rate: null }).get(year)!;
+    y.distanceM += m.distanceM; y.costMinor += m.costMinor;
+  }
+  return [...by.values()].map((y) => ({ ...y, rate: total(list.filter((s) => s.date.startsWith(y.year))) }));
+}
+
+/** The odometer figures worth a mention: every 5,000 km. */
+const MILESTONE_M = 5_000_000;
+/**
+ * The next round figure on the odometer, and the day it comes up at the pace of the last five
+ * stretches (their distance over the days they ran, so a gap between stretches does not slow it).
+ */
+export function milestone(fills: Fill[], list: Stretch[]): { odometerM: number; date: string } | null {
+  const last = list[list.length - 1];
+  const now = fills.find((f) => f.id === last?.id)?.odometerM;
+  const recent = list.slice(-HEADLINE_STRETCHES);
+  const days = recent.reduce((n, s) => n + stretchDays(s), 0);
+  if (now === undefined || days <= 0) return null;
+  const odometerM = (Math.floor(now / MILESTONE_M) + 1) * MILESTONE_M;
+  const perDay = total(recent)!.distanceM / days;
+  return { odometerM, date: dateOf(dayNumber(last.date) + Math.ceil((odometerM - now) / perDay)) };
+}
+
+const RESERVE_MIN_FILLS = 3;
+/**
+ * What is still in the tank when the rider refuels: the tank's size less the average full-tank
+ * fill-up. Null before three full tanks, or when they average more than the tank (a wrong size).
+ */
+export function reserve(fills: Fill[], tankMilli: number): number | null {
+  const full = fills.filter((f) => f.fullTank && f.quantityMilli > 0);
+  if (full.length < RESERVE_MIN_FILLS) return null;
+  const left = tankMilli - full.reduce((n, f) => n + f.quantityMilli, 0) / full.length;
+  return left >= 0 ? left : null;
+}
+
 export type StationFigure = { stationId: string; visits: number; pricePerUnit: number | null; rate: Rate | null; versus: number | null };
+export type BrandFigure = Omit<StationFigure, "stationId"> & { brand: string };
 /** Shown from this many fill-ups at a station: fewer says nothing. */
 export const STATION_MIN_FILLS = 3;
 
@@ -263,16 +311,24 @@ export const STATION_MIN_FILLS = 3;
  * Per station: visits, average price, and the mileage of the stretches that began there against
  * the vehicle's overall figure (0.04 is 4% better). A hint only: a tank mixes fuel from several stations.
  */
-export function stationFigures(fills: Fill[], list: Stretch[]): StationFigure[] {
+export const stationFigures = (fills: Fill[], list: Stretch[]): StationFigure[] =>
+  figuresBy(fills, list, (id) => id).map(({ key, ...x }) => ({ stationId: key, ...x }));
+
+/** The same by oil company, which gathers enough fill-ups sooner. `brandOf` names a station's, or nothing when it is not known. */
+export const brandFigures = (fills: Fill[], list: Stretch[], brandOf: (stationId: string) => string | undefined): BrandFigure[] =>
+  figuresBy(fills, list, brandOf).map(({ key, ...x }) => ({ brand: key, ...x }));
+
+function figuresBy(fills: Fill[], list: Stretch[], keyOf: (stationId: string) => string | undefined) {
   const overall = total(list);
-  const ids = [...new Set(fills.map((f) => f.stationId).filter((x): x is string => !!x))];
-  return ids.map((stationId) => {
-    const here = fills.filter((f) => f.stationId === stationId);
+  const key = (stationId?: string) => (stationId ? keyOf(stationId) : undefined);
+  const keys = [...new Set(fills.map((f) => key(f.stationId)).filter((x): x is string => !!x))];
+  return keys.map((k) => {
+    const here = fills.filter((f) => key(f.stationId) === k);
     const fuel = here.reduce((s, f) => s + f.quantityMilli, 0);
-    const rate = total(list.filter((s) => s.stationId === stationId));
+    const rate = total(list.filter((s) => key(s.stationId) === k));
     const enough = here.length >= STATION_MIN_FILLS;
     return {
-      stationId,
+      key: k,
       visits: here.length,
       pricePerUnit: fuel > 0 ? here.reduce((s, f) => s + f.amountMinor, 0) / (fuel / 1000) : null,
       rate: enough ? rate : null,
