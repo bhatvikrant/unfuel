@@ -331,11 +331,11 @@ Scheduled by every mutation that saves a fill-up with a location or a bill name 
 
 1. **Own station**: the rider's nearest station by haversine distance between this fill-up's coordinates and the station's stored coordinates. Within 150 m, use it. No Google call. Both sets of coordinates are the rider's own GPS fixes, not Google's.
 2. **Nearby Search**, when the fill-up has coordinates. Choose with `pickStation` (`convex/lib/stations.ts`, pure, tested):
-   - one result: that one;
+   - one result: that one, unless it is plainly another oil company's than the bill's;
    - several, and the bill gave a brand or name: the best match by shared words, brand counted first; a tie goes to the nearer;
    - several, no bill name: the nearest, but only if it is within 60 m and the next is at least twice as far;
    - otherwise no choice.
-3. **Text Search**, when there are no coordinates but the bill gave a name: chosen only if exactly one result shares the brand and at least one other word. Failing that, if exactly one result shares the brand or a word and sits at the bill's address (every number of it and at least two of its words, "Sec.41 Noida" in "Sector 41, Noida"): Google lists many stations under the oil company's name alone ("Hindustan Petroleum Corporation Limited"). Such a station is shown by the bill's name, with Google's address.
+3. **Text Search**, when the bill gave a name and there are no coordinates, or the Nearby choice is not confirmed by the bill itself (`billConfirms`: a shared word of the name, or the bill's address). The coordinates are where the photos were taken or added, which is not always the station (an old bill added from home), so a clear Text Search result replaces the Nearby choice; with none, the Nearby choice stands. A station found this way that is not among the Nearby results does not take the fill-up's coordinates as its position (`attach`'s `away`). A result is chosen only if exactly one result shares the brand and at least one other word. Failing that, if exactly one result shares the brand or a word and sits at the bill's address (every number of it and at least two of its words, "Sec.41 Noida" in "Sector 41, Noida"): Google lists many stations under the oil company's name alone ("Hindustan Petroleum Corporation Limited"). Such a station is shown by the bill's name, with Google's address.
 4. A choice becomes the fill-up's station: an existing station of the rider with that `placeId`, or a new one. No choice leaves `stationId` empty; the drop-down offers the candidates.
 
 Detection never overwrites a station the rider picked: `fillUps.stationSetBy` is `"auto"` or `"user"`, and only empty or `"auto"` is touched.

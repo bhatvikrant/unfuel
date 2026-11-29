@@ -73,15 +73,26 @@ function matchScore(c: Candidate, bill: BillStation): number {
   return (brand && brandOf(c.name) === brandOf(brand) ? 1 : 0) + theirs.filter((w) => words.has(w)).length * 2;
 }
 
+/** Whether a result is plainly another oil company's than the bill's. */
+function otherBrand(c: Candidate, bill: BillStation): boolean {
+  const theirs = brandOf(c.name), ours = brandOf(`${bill.brand ?? ""} ${bill.name ?? ""}`);
+  return !!theirs && !!ours && theirs !== ours;
+}
+
+/** Whether the bill itself says a result is its station, by a word of the name or by the address. Without that a result is only the likeliest one nearby. */
+export function billConfirms(c: Candidate, bill: BillStation): boolean {
+  return matchScore(c, bill) >= 2 || sameLocality(c, bill);
+}
+
 /**
  * The station a fill-up was at, from Google's results nearest first, or null when it is not clear.
- * One result is it. Several with a bill name: the best match, the nearer on a tie, and no match at
+ * One result is it, unless it is another oil company's than the bill's. Several with a bill name: the best match, the nearer on a tie, and no match at
  * all is no answer. Several with no bill name: the nearest, only when it is very near and the next
  * is at least twice as far. A wrong station chosen quietly is worse than an empty field.
  */
 export function pickStation(candidates: Candidate[], bill: BillStation = {}): Candidate | null {
   if (!candidates.length) return null;
-  if (candidates.length === 1) return candidates[0];
+  if (candidates.length === 1) return otherBrand(candidates[0], bill) ? null : candidates[0];
   if (bill.name || bill.brand) {
     const scored = candidates.map((c) => ({ c, score: matchScore(c, bill) })).filter((x) => x.score > 0);
     if (!scored.length) return null;
