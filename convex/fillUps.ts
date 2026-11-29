@@ -74,14 +74,17 @@ async function checkOdometer(ctx: Ctx, userId: Id<"users">, vehicleId: Id<"vehic
   if (nextOdometerM !== undefined && odometerM >= nextOdometerM) throw new ConvexError(`The odometer is at ${Math.round(nextOdometerM / 1000)} km at the fill-up after this one`);
 }
 
-/** Once a fill-up is complete: find its station, and send it to UnMoney when the rider asked for every one. */
+/**
+ * Once a fill-up is read: find its station, also for one waiting for a look, so the rider checks
+ * the station with the rest. Once complete: send it to UnMoney when the rider asked for every one.
+ */
 async function afterDone(ctx: MutationCtx, id: Id<"fillUps">) {
   const f = await ctx.db.get(id);
-  if (!f || f.status !== "done" || f.deletedAt) return;
+  if (!f || f.status === "reading" || f.deletedAt) return;
   if (!f.stationId && f.stationSetBy !== "user" && (f.lat !== undefined || f.billStation?.name)) {
     await ctx.scheduler.runAfter(0, internal.places.detect, { fillUpId: id });
   }
-  if (!f.unmoneySentAt && (await settingsOf(ctx, f.userId))?.unmoney?.auto) {
+  if (f.status === "done" && !f.unmoneySentAt && (await settingsOf(ctx, f.userId))?.unmoney?.auto) {
     await ctx.scheduler.runAfter(0, internal.unmoney.send, { fillUpId: id, attempt: 0 });
   }
 }

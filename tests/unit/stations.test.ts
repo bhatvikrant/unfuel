@@ -84,9 +84,27 @@ test("a text search result needs the brand and a word of the name", () => {
   expect(pickByText(found, { brand: "Indian Oil" })).toBeNull();
 });
 
+test("a text search result under the oil company's name alone is taken by the bill's address", () => {
+  // what Google answers for the HP bill of Lt. Vijyant Motors, Sec. 41 Noida
+  const hp: Candidate = { placeId: "a", name: "Hindustan Petroleum Corporation Limited", address: "Plot No J/14B Dadri Road, Dsc Sector-40-41 Rd, Sector 41, Noida" };
+  const bill = { brand: "HP", name: "LT. VIJYANT MOTORS", address: "SEC. 41 NOIDA" };
+  expect(pickByText([hp], bill)?.placeId).toBe("a");
+  // the same company in another sector, or with no address on the bill: no guess
+  expect(pickByText([{ ...hp, address: "Sector 62, Noida" }], bill)).toBeNull();
+  expect(pickByText([hp], { brand: "HP", name: "LT. VIJYANT MOTORS" })).toBeNull();
+  // two of them at that address: no guess; one that carries the dealer's name wins over the address
+  expect(pickByText([hp, { ...hp, placeId: "b" }], bill)).toBeNull();
+  expect(pickByText([hp, c("c", "HP Petrol Pump - Vijyant Motors")], bill)?.placeId).toBe("c");
+  // "Limited" is no dealer's name
+  expect(pickByText([hp], { brand: "HP", name: "Sai Fuels Limited" })).toBeNull();
+});
+
 test("the name shown: the rider's, then Google's, then the bill's", () => {
   expect(stationName({ customName: "Home pump", googleName: "HP Petrol Pump", billName: "Sri Sai" })).toBe("Home pump");
-  expect(stationName({ googleName: "HP Petrol Pump", billName: "Sri Sai" })).toBe("HP Petrol Pump");
+  expect(stationName({ googleName: "Shell Whitefield", billName: "Sri Sai" })).toBe("Shell Whitefield");
+  // Google has only the oil company's name: the bill says which station
+  expect(stationName({ googleName: "Hindustan Petroleum Corporation Limited", billName: "LT. VIJYANT MOTORS", billBrand: "HP" })).toBe("HP · LT. VIJYANT MOTORS");
+  expect(stationName({ googleName: "Hindustan Petroleum Corporation Limited" })).toBe("Hindustan Petroleum Corporation Limited");
   expect(stationName({ billName: "Sri Sai Fuel Station", billBrand: "Indian Oil" })).toBe("Indian Oil · Sri Sai Fuel Station");
   expect(stationName({ billBrand: "Shell" })).toBe("Shell station");
   expect(stationName({})).toBe("Fuel station");

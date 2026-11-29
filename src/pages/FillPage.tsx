@@ -1,6 +1,6 @@
 /** One fill-up: its photos, every field to edit, what its stretch came to, and what can be done with it. */
 import { CloudOff, Loader2, Send, Sparkles, Trash2, TriangleAlert } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -42,6 +42,14 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   const retry = useMutation(api.fillUps.retryRead);
   const send = useMutation(api.fillUps.sendToUnmoney);
   const form = useFillForm(formOf(fill));
+  // the station is found a moment after the read: a Station field the rider has not touched follows it
+  const found = useRef(fill.stationId ?? null);
+  const { setForm } = form;
+  useEffect(() => {
+    const was = found.current, now = fill.stationId ?? null;
+    found.current = now;
+    if (now !== was) setForm((s) => (s.stationId === was ? { ...s, stationId: now } : s));
+  }, [fill.stationId, setForm]);
   const [filled, setFilled] = useState<string[]>([]);
   const [busy, setBusy] = useState<"save" | "read" | null>(null);
 
