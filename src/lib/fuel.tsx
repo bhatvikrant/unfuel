@@ -5,8 +5,9 @@
  */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
-import { brandFigures, dip, facts, headline, lowTank, months, nextFill, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
+import { brandFigures, dip, facts, headline, lowTank, months, nextFill, reaches, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
 import { stationBrand } from "@convex/lib/stations";
+import { dues } from "@convex/lib/upkeep";
 import { useQuery } from "./convex";
 import type { LocalFill, Settings, Station, Vehicle } from "@/offline/overlay";
 
@@ -23,6 +24,7 @@ function useCompute() {
   const vehicles = useQuery(api.vehicles.list);
   const allFills = useQuery(api.fillUps.list) as LocalFill[] | undefined;
   const stations = useQuery(api.stations.list);
+  const allUpkeep = useQuery(api.upkeep.list);
 
   return useMemo(() => {
     const live = (vehicles ?? []).filter((v) => !v.deletedAt);
@@ -33,6 +35,8 @@ function useCompute() {
     const done = fills.filter((f) => f.status === "done").map(toMileage);
     const list = stretches(done);
     const stationById = new Map((stations ?? []).map((s) => [s._id as string, s]));
+    // newest first, as the fill-ups are
+    const upkeep = (allUpkeep ?? []).filter((u) => vehicle && u.vehicleId === vehicle._id).sort((a, b) => b.date.localeCompare(a.date) || b._creationTime - a._creationTime);
     return {
       loading: me === undefined || settings === undefined || vehicles === undefined || allFills === undefined,
       me: me ?? null,
@@ -54,6 +58,9 @@ function useCompute() {
       overall: total(list),
       dip: dip(list),
       low: lowTank(list),
+      /** The current vehicle's costs other than fuel, newest first, and what they bring due, soonest first. */
+      upkeep,
+      dues: dues(upkeep, (odometerM) => reaches(done, list, odometerM)),
       /** The day the next fill-up is likely, "YYYY-MM-DD". */
       next: nextFill(done),
       months: months(done, list),
@@ -64,7 +71,7 @@ function useCompute() {
       unit: settings?.efficiencyUnit ?? "km/l",
       fuel: vehicle?.fuelType ?? "petrol",
     };
-  }, [me, settings, vehicles, allFills, stations]);
+  }, [me, settings, vehicles, allFills, stations, allUpkeep]);
 }
 
 export type Fuel = ReturnType<typeof useCompute>;

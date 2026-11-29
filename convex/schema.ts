@@ -9,6 +9,8 @@ export const vehicleBody = v.union(
   v.literal("hatchback"), v.literal("sedan"), v.literal("suv"),
 );
 export const fuelType = v.union(v.literal("petrol"), v.literal("diesel"), v.literal("cng"));
+/** What a cost other than fuel is for. "emission" is the pollution check (PUC in India). */
+export const upkeepKind = v.union(v.literal("service"), v.literal("insurance"), v.literal("emission"), v.literal("tyres"), v.literal("repair"), v.literal("other"));
 export const fillStatus = v.union(v.literal("reading"), v.literal("review"), v.literal("done"));
 /** photo: read by AI. device: read on the rider's device. manual: typed. */
 export const fillSource = v.union(v.literal("photo"), v.literal("device"), v.literal("manual"));
@@ -65,6 +67,8 @@ export default defineSchema({
     plate: v.optional(v.string()),
     engineCc: v.optional(v.number()),
     year: v.optional(v.number()),
+    /** What the rider means to spend on this vehicle's fuel in a month: minor units of the account's currency. */
+    budgetMinor: v.optional(v.number()),
     order: v.number(),
     deletedAt: v.optional(v.number()),
   }).index("by_userId", ["userId"]),
@@ -136,6 +140,30 @@ export default defineSchema({
   })
     .index("by_userId", ["userId"])
     .index("by_userId_and_placeId", ["userId", "placeId"]),
+
+  /**
+   * A cost other than fuel, and what it brings due: a service, insurance, the pollution check. One row
+   * is one thing done or paid on a day (convex/upkeep.ts). It may say when its kind is next due;
+   * the newest row of a kind is the one whose reminder stands (convex/lib/upkeep.ts).
+   */
+  upkeep: defineTable({
+    userId: v.id("users"),
+    vehicleId: v.id("vehicles"),
+    kind: upkeepKind,
+    /** The rider's own words for it: "Second free service", "Rear tyre". */
+    title: v.optional(v.string()),
+    /** Local calendar day "YYYY-MM-DD" it was done or paid. */
+    date: v.string(),
+    /** Minor units of `currency`. None on a row kept only for its reminder. */
+    amountMinor: v.optional(v.number()),
+    currency: v.string(),
+    /** Metres on the clock when it was done. */
+    odometerM: v.optional(v.number()),
+    /** When this kind is next due: a day, a reading in metres, or both (whichever comes first). */
+    nextDate: v.optional(v.string()),
+    nextOdometerM: v.optional(v.number()),
+    note: v.optional(v.string()),
+  }).index("by_userId", ["userId"]),
 
   /** Who may read a stored photo. A file with no row here is swept after a day (files.sweepUnclaimed). */
   fileOwners: defineTable({

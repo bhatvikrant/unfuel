@@ -116,9 +116,10 @@ After the first fill-up there is no mileage yet. The home screen says so plainly
 | S06 | Stats | Charts and facts (section 9), period picker |
 | S07 | Stations | List with visits, average price, mileage compared with the rider's average; station page with its fill-ups and Open in Maps |
 | S08 | Vehicles | List, add, rename, archive; pick which one is current |
-| S09 | More | Vehicles, Stations, units, theme, install the app, export CSV, sync status, privacy, sign out, delete account |
+| S09 | More | Vehicles, Stations, Upkeep, units, theme, install the app, export CSV, sync status, privacy, sign out, delete account |
 | S10 | Privacy | What is stored, who processes it (Convex, Vercel, Anthropic, Google) |
 | S11 | Superadmin | Owner only: usage, AI cost and quality, AI access per account (section 20) |
+| S12 | Upkeep | Costs other than fuel for the current vehicle (service, insurance, pollution check, tyres, repair, other), each with an optional cost, odometer reading and next-due date or reading; what is coming up, soonest first. Saving needs a connection |
 
 Navigation: a bottom tab bar on phones (Home, History, Stats, More) with the Add button in the middle; a left sidebar from 768 px. From 1024 px, History and Stations show the chosen item in a panel beside the list. On a phone, forms open as a sheet from the bottom; on desktop, as a dialog.
 
@@ -132,12 +133,13 @@ Charts (Stats screen, per vehicle, for 3 months, 12 months or all time):
 - Cost per km over time
 - Mileage against the days each tank lasted, one dot per tank, from five tanks
 - Price per litre over time, drawn as steps, with what the latest change adds to a usual fill-up
-- Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share
+- Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share. With a monthly fuel budget set for the vehicle (from this chart), a dashed line marks it and the months over it are counted
 - Distance per month: each tank's distance spread over the days it lasted
 
 Facts:
 
 - Total spent, litres and distance
+- Costs other than fuel in the period (Upkeep), and the cost per km all in
 - Best and worst tank
 - Average distance and days between fill-ups, average fill amount
 - Each calendar year side by side, once there are two: distance, fuel cost, and the mileage of the tanks finished that year
@@ -145,7 +147,7 @@ Facts:
 - When the odometer reaches its next 5,000 km, at the pace of the last five stretches
 - About how much CO₂ the fuel produced
 
-Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year. Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps).
+Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year (beside the budget, when one is set). Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps).
 
 Insights, shown as cards on Home when they apply:
 
@@ -153,6 +155,7 @@ Insights, shown as cards on Home when they apply:
 - **Mileage recovered** after a dip.
 - **One low tank.** When the newest exact tank is 10% or more below the up-to-five before it, and no dip is showing: a rider who fills up rarely would wait months for three low stretches.
 - **Fuel got dearer or cheaper** since the last fill-up, and what that adds per month at the rider's usual distance.
+- **Something is due.** The soonest upkeep reminder, from 30 days before its day, and after it until a later entry of the same kind is logged. A reminder by odometer reading is turned into a day at the pace of the last five stretches; with both a day and a reading, the earlier counts.
 - **Station comparison** (section 10), by station and by oil company: one station rarely gathers three fill-ups, a company does sooner.
 
 A note on a fill-up ("serviced", "highway trip") shows on the chart, so the rider can see what a change lines up with.

@@ -1,6 +1,6 @@
 /** Everything that is not a fill-up: vehicles, stations, how figures are shown, UnMoney, installing, exporting, the account. */
 import { useAuthActions } from "@convex-dev/auth/react";
-import { ChevronRight, Download, LogOut, MapPin, Palette, ShieldCheck, Smartphone, Trash2, Truck } from "lucide-react";
+import { ChevronRight, Download, LogOut, MapPin, Palette, ShieldCheck, Smartphone, Trash2, Truck, Wrench } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
@@ -14,7 +14,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useConvex, useMutation, useOfflineStatus, useRequireOnline } from "@/lib/convex";
-import { errorText } from "@/lib/format";
+import { dueText, errorText } from "@/lib/format";
+import { entryName } from "@convex/lib/upkeep";
 import { useFuel } from "@/lib/fuel";
 import { useInstall } from "@/lib/install";
 import { useLeave } from "@/lib/leave";
@@ -103,6 +104,7 @@ export default function MorePage() {
         <Group title="Your log">
           <Nav to="/vehicles" icon={Truck} label="Vehicles" sub={f.vehicle ? `Current: ${f.vehicle.name}` : undefined} />
           <Nav to="/stations" icon={MapPin} label="Stations" sub={`${f.stations.length} ${f.stations.length === 1 ? "station" : "stations"}`} />
+          <Nav to="/upkeep" icon={Wrench} label="Upkeep" sub={f.dues[0] ? `${entryName(f.dues[0].entry)} ${dueText(f.dues[0])}` : "Service, insurance and other costs"} />
           {f.me?.superadmin ? <Nav to="/admin" icon={ShieldCheck} label="Superadmin" sub="Usage, AI cost and access" /> : null}
         </Group>
 

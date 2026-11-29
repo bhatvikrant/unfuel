@@ -1,0 +1,182 @@
+/**
+ * Costs other than fuel for the current vehicle, and what they bring due: a service, insurance, the
+ * pollution check. An entry may say when its kind is next due; the newest of a kind is the one that
+ * counts (convex/lib/upkeep.ts). Saving needs a connection (convex/upkeep.ts).
+ */
+import { CalendarClock, Plus } from "lucide-react";
+import { useState } from "react";
+import { toast } from "sonner";
+import { api } from "@convex/_generated/api";
+import { currencySymbol } from "@convex/lib/currencies";
+import { minorToDecimalString, normalizeDecimal, parseMoney } from "@convex/lib/money";
+import { entryName, KIND_NAMES, KINDS, type Kind } from "@convex/lib/upkeep";
+import { useConfirm } from "@/components/ConfirmDialog";
+import { Field } from "@/components/fill/FillForm";
+import { Card, Chip, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { useMutation } from "@/lib/convex";
+import { day, dueText, errorText, km, moneyShort, todayISO } from "@/lib/format";
+import { useFuel, type Fuel } from "@/lib/fuel";
+import { cn } from "@/lib/utils";
+
+type Entry = Fuel["upkeep"][number];
+type Draft = { id?: Entry["_id"]; kind: Kind; title: string; date: string; amount: string; odometer: string; nextDate: string; nextKm: string; note: string };
+
+const EXAMPLES: Record<Kind, string> = { service: "Second free service", insurance: "Third-party, one year", emission: "PUC certificate", tyres: "Rear tyre", repair: "Clutch cable", other: "Road tax" };
+const inKm = (m: number | undefined) => (m === undefined ? "" : String(m / 1000));
+const blank = (): Draft => ({ kind: "service", title: "", date: todayISO(), amount: "", odometer: "", nextDate: "", nextKm: "", note: "" });
+const draftOf = (u: Entry): Draft => ({
+  id: u._id, kind: u.kind, title: u.title ?? "", date: u.date, amount: u.amountMinor ? minorToDecimalString(u.amountMinor, u.currency) : "",
+  odometer: inKm(u.odometerM), nextDate: u.nextDate ?? "", nextKm: inKm(u.nextOdometerM), note: u.note ?? "",
+});
+/** Kilometres as typed, in metres: nothing for an empty box, NaN for one that is not a distance. */
+function metres(text: string): number | undefined {
+  if (!text.trim()) return undefined;
+  const n = Number(normalizeDecimal(text).replace(/[,\s]/g, ""));
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : NaN;
+}
+
+export default function UpkeepPage() {
+  const f = useFuel();
+  const create = useMutation(api.upkeep.create);
+  const update = useMutation(api.upkeep.update);
+  const remove = useMutation(api.upkeep.remove);
+  const confirm = useConfirm();
+  const [d, setD] = useState<Draft | null>(null);
+  const [busy, setBusy] = useState(false);
+  const set = (patch: Partial<Draft>) => setD((x) => x && { ...x, ...patch });
+  const today = todayISO();
+  const spent = f.upkeep.reduce((n, u) => n + (u.amountMinor ?? 0), 0);
+  const decimal = { inputMode: "decimal" as const, autoComplete: "off", className: "tabular" };
+
+  async function save() {
+    if (!d || !f.vehicle || busy) return;
+    const amountMinor = d.amount.trim() ? parseMoney(d.amount, f.currency) : undefined;
+    const odometerM = metres(d.odometer), nextOdometerM = metres(d.nextKm);
+    if (amountMinor === null) return void toast.error("That amount does not look right");
+    if (Number.isNaN(odometerM) || Number.isNaN(nextOdometerM)) return void toast.error("That odometer reading does not look right");
+    const fields = {
+      kind: d.kind, title: d.title.trim() || undefined, date: d.date, amountMinor: amountMinor || undefined, odometerM,
+      nextDate: d.nextDate || undefined, nextOdometerM, note: d.note.trim() || undefined,
+    };
+    setBusy(true);
+    try {
+      if (d.id) await update({ id: d.id, ...fields });
+      else await create({ vehicleId: f.vehicle._id, ...fields });
+      setD(null);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function del() {
+    if (!d?.id || !(await confirm({ title: "Delete this entry?", description: "Its cost leaves your figures, and its reminder goes with it.", action: "Delete" }))) return;
+    try {
+      await remove({ id: d.id });
+      setD(null);
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  }
+
+  return (
+    <>
+      <PageHeader title="Upkeep" back="/more" right={<Button variant="ghost" size="icon" aria-label="Add entry" onClick={() => setD(blank())}><Plus className="size-5" /></Button>} />
+      <Page className="space-y-4">
+        {!f.loading && !f.upkeep.length ? (
+          <Empty title="Nothing logged yet" action={<Button onClick={() => setD(blank())}>Add entry</Button>}>
+            Log a service, insurance, or any cost other than fuel. Say when it is next due, by date or by odometer, and it shows on Home as the day comes near.
+          </Empty>
+        ) : null}
+
+        {f.dues.length ? (
+          <Card className="p-0">
+            <h2 className="px-4 pt-3 text-sm font-medium">Coming up</h2>
+            <div className="divide-y">
+              {f.dues.map((x) => (
+                <button key={x.entry._id} type="button" onClick={() => setD(draftOf(x.entry))} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left hover:bg-muted/60">
+                  <Chip icon={CalendarClock} tone={x.date < today ? "bad" : undefined} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{entryName(x.entry)}</span>
+                    <span className={cn("block truncate text-xs", x.date < today ? "text-destructive" : "text-muted-foreground")}>{dueText(x, today)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </Card>
+        ) : null}
+
+        {f.upkeep.length ? (
+          <>
+            <Card className="p-0">
+              <div className="flex items-baseline justify-between gap-3 px-4 pt-3">
+                <h2 className="text-sm font-medium">Log</h2>
+                {spent ? <span className="text-xs tabular text-muted-foreground">{moneyShort(spent, f.currency)}</span> : null}
+              </div>
+              <div className="divide-y">
+                {f.upkeep.map((u) => (
+                  <button key={u._id} type="button" onClick={() => setD(draftOf(u))} className="flex w-full min-w-0 items-baseline justify-between gap-3 px-4 py-3 text-left hover:bg-muted/60">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{entryName(u)}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{u.title ? `${KIND_NAMES[u.kind]} · ` : ""}{day(u.date)}{u.odometerM !== undefined ? ` · ${km(u.odometerM)}` : ""}</span>
+                    </span>
+                    <span className="shrink-0 text-sm font-medium tabular">{u.amountMinor ? moneyShort(u.amountMinor, u.currency) : ""}</span>
+                  </button>
+                ))}
+              </div>
+            </Card>
+            <p className="px-1 text-xs text-muted-foreground">For {f.vehicle?.name ?? "the current vehicle"}. A reminder stands until a later entry of the same kind is logged.</p>
+          </>
+        ) : null}
+      </Page>
+
+      <Dialog open={!!d} onOpenChange={(open) => { if (!open) setD(null); }}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{d?.id ? "Edit entry" : "Add entry"}</DialogTitle>
+            <DialogDescription>Something done or paid for {f.vehicle?.name ?? "this vehicle"}, other than fuel.</DialogDescription>
+          </DialogHeader>
+          {d ? (
+            <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="What">
+                  <Select value={d.kind} onValueChange={(v) => set({ kind: v as Kind })}>
+                    <SelectTrigger className="w-full" aria-label="What"><SelectValue /></SelectTrigger>
+                    <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{KIND_NAMES[k]}</SelectItem>)}</SelectContent>
+                  </Select>
+                </Field>
+                <Field label="Date"><Input type="date" required value={d.date} onChange={(e) => set({ date: e.target.value })} aria-label="Date" /></Field>
+              </div>
+              <Field label="Name" hint="optional"><Input value={d.title} maxLength={60} autoComplete="off" placeholder={EXAMPLES[d.kind]} onChange={(e) => set({ title: e.target.value })} aria-label="Name" /></Field>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label={`Cost (${currencySymbol(f.currency)})`} hint="optional"><Input {...decimal} value={d.amount} placeholder="1800" onChange={(e) => set({ amount: e.target.value })} aria-label="Cost" /></Field>
+                <Field label="Odometer (km)" hint="optional"><Input {...decimal} value={d.odometer} placeholder="5360" onChange={(e) => set({ odometer: e.target.value })} aria-label="Odometer in km" /></Field>
+              </div>
+              <div className="space-y-3 rounded-lg border p-3">
+                <div>
+                  <div className="text-sm font-medium">Next due</div>
+                  <div className="text-xs text-muted-foreground">A date, a reading, or both: whichever comes first. Leave empty for no reminder.</div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field label="On"><Input type="date" value={d.nextDate} onChange={(e) => set({ nextDate: e.target.value })} aria-label="Next due on" /></Field>
+                  <Field label="At (km)"><Input {...decimal} value={d.nextKm} placeholder="10360" onChange={(e) => set({ nextKm: e.target.value })} aria-label="Next due at km" /></Field>
+                </div>
+              </div>
+              <Field label="Note" hint="optional"><Textarea value={d.note} rows={2} maxLength={500} onChange={(e) => set({ note: e.target.value })} aria-label="Note" /></Field>
+              <DialogFooter>
+                {d.id ? <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" onClick={() => void del()}>Delete</Button> : null}
+                <Button type="submit" disabled={busy}>{d.id ? "Save changes" : "Save entry"}</Button>
+              </DialogFooter>
+            </form>
+          ) : null}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

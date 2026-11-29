@@ -98,7 +98,7 @@ export const badReads = query({
 
 /** The tables counted per user, each with an index that starts with userId. Usage tables are the dashboard's own and left out of "storage". */
 const COUNTED = {
-  settings: "by_userId", vehicles: "by_userId", fillUps: "by_userId", stations: "by_userId", fileOwners: "by_userId",
+  settings: "by_userId", vehicles: "by_userId", fillUps: "by_userId", stations: "by_userId", upkeep: "by_userId", fileOwners: "by_userId",
   idempotencyKeys: "by_user_key", aiReads: "by_userId_and_day", placesCalls: "by_userId_and_day",
 } as const satisfies Partial<Record<TableNames, string>>;
 type Counted = keyof typeof COUNTED;
