@@ -84,7 +84,7 @@ createRoot(document.getElementById("root")!).render(
             <ConfirmProvider>
               <RouterProvider router={router} />
               {/* On phones, sit above the tab bar and the home indicator. */}
-              <Toaster position="bottom-center" closeButton mobileOffset={{ bottom: "calc(var(--tabbar-h) + 1rem)" }} />
+              <Toaster position="bottom-center" closeButton mobileOffset={{ bottom: "calc(var(--tabbar-h) + 2rem)" }} />
             </ConfirmProvider>
           </TooltipProvider>
         </OfflineProvider>
