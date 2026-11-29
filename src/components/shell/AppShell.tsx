@@ -85,27 +85,31 @@ function Shell() {
           {fuel.me?.superadmin ? <NavLink to="/admin" className={link(under(pathname, ["/admin"]))}><ShieldCheck className="size-4" />Superadmin</NavLink> : null}
         </nav>
         {/* which vehicle the screens are showing: a picker when there is a choice, else the way to the vehicle's page */}
+        <div className="mt-auto flex flex-col gap-0.5">
+        <SyncStrip />
         {several ? (
           <VehicleMenu side="top" align="start">
-            <button type="button" className={cn(link(false), "mt-auto w-full min-w-0 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50")}>
+            <button type="button" className={cn(link(false), "w-full min-w-0 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50")}>
               <span className="flex size-4 shrink-0 items-center justify-center"><PaintDot color={fuel.vehicle?.color} /></span>
               <span className="min-w-0 flex-1 truncate">{fuel.vehicle?.name}</span>
               <ChevronsUpDown className="size-3.5 shrink-0 opacity-60" />
             </button>
           </VehicleMenu>
         ) : (
-          <NavLink to="/vehicles" className={cn(link(false), "mt-auto min-w-0")}>
+          <NavLink to="/vehicles" className={cn(link(false), "min-w-0")}>
             <span className="flex size-4 shrink-0 items-center justify-center"><PaintDot color={fuel.vehicle?.color} /></span>
             <span className="min-w-0 truncate">{fuel.vehicle?.name}</span>
           </NavLink>
         )}
+        </div>
       </aside>
       {/* room below the last row for the tab bar on a phone */}
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-[calc(var(--tabbar-h)+1.5rem)] outline-none md:pb-6">
-        <SyncStrip />
         <Outlet />
       </main>
       <nav aria-label="Tabs" className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 backdrop-blur-md md:hidden">
+        {/* on the bar, which is fixed: the page under it does not move when this comes and goes */}
+        <SyncStrip />
         <div className="grid h-14 grid-cols-5">
           {tabs.slice(0, 2).map((t) => <Tab key={t.to} {...t} active={isActive(pathname, t.to)} badge={t.to === "/" ? fuel.pending.length : 0} />)}
           <NavLink to="/add" aria-label="Add fill-up" className="group flex items-center justify-center">

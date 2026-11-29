@@ -25,6 +25,8 @@ test("no screen scrolls sideways, from a small phone to a desktop, with long nam
   await page.getByPlaceholder("Search by name").fill("Sri Venkateswara Lakshmi Narasimha Highway Fuel And Service Station Number Forty Two");
   await page.getByText("Use “").click();
   await page.getByRole("button", { name: "Save changes" }).click();
+  // the app goes back to History once the edit is kept: a reload before that drops it, and no station ever shows
+  await expect(page).toHaveURL("/history");
   await page.goto("/history");
   const fill = await page.getByRole("link", { name: /3 Feb/ }).getAttribute("href");
   await page.goto("/stations");
