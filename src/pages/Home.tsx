@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
-import { day, mileage, moneyShort, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
+import { MONTH_DAYS, running } from "@convex/lib/mileage";
+import { day, mileage, moneyWhole, monthShort, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
 
@@ -56,8 +57,10 @@ export default function HomePage() {
   const f = useFuel();
   if (f.loading) return <Page className="space-y-3"><Skeleton className="h-24 w-full" /><Skeleton className="h-40 w-full" /></Page>;
 
-  const month = todayISO().slice(0, 7);
-  const thisMonth = f.months.find((m) => m.month === month);
+  // what fuel costs a month over the past year (a month's own fill-ups say little for a rider who fills up rarely)
+  const today = todayISO(), yearAgo = `${+today.slice(0, 4) - 1}${today.slice(4)}`;
+  const run = running(f.done.filter((x) => x.date >= yearAgo)) ?? running(f.done);
+  const next = f.next && f.next >= today ? f.next : null;
   const latest = f.fills.filter((x) => x.status === "done")[0];
   const priceMove = f.facts.price && f.facts.prevPrice ? f.facts.price / f.facts.prevPrice - 1 : 0;
   const add = <Button size="lg" className="h-11 gap-2 px-5 text-[15px]" asChild><Link to="/add"><Camera className="size-4.5" /> Add fill-up</Link></Button>;
@@ -76,7 +79,7 @@ export default function HomePage() {
             </VehicleMenu>
           </h1>
         ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "Unfuel"}</h1>}
-        <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}` : "No fill-ups yet"}</p>
+        <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}${next ? ` · next around ${day(next)}` : ""}` : "No fill-ups yet"}</p>
       </div>
 
       <Failed />
@@ -99,7 +102,7 @@ export default function HomePage() {
           <section className="grid grid-cols-3 divide-x rounded-xl bg-card shadow-card" aria-label="Your figures">
             <Stat label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? `last ${Math.min(5, f.stretches.length)} ${f.stretches.length === 1 ? "stretch" : "stretches"}` : "after one more fill-up"} />
             <Stat label="Cost per km" value={f.headline ? perKm(f.headline, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
-            <Stat label="This month" value={moneyShort(thisMonth?.spendMinor ?? 0, f.currency)} sub={`${thisMonth?.fills ?? 0} ${thisMonth?.fills === 1 ? "fill-up" : "fill-ups"}`} />
+            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? `since ${monthShort(run.since.slice(0, 7))} ${run.since.slice(0, 4)}` : "after one more fill-up"} />
           </section>
           {!f.stretches.length ? <p className="px-1 text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
 
@@ -110,6 +113,16 @@ export default function HomePage() {
                 <div className="font-medium">{f.dip.state === "dip" ? `Mileage is down ${percent(f.dip.drop)} since ${day(f.dip.since)}` : "Mileage is back to normal"}</div>
                 <p className="mt-0.5 text-muted-foreground">
                   {f.dip.state === "dip" ? "The usual causes are low tyre pressure, a clogged air filter, a service that is due, or a change of route." : `It dipped and has recovered since ${day(f.dip.since)}.`}
+                </p>
+              </div>
+            </Card>
+          ) : f.low ? (
+            <Card className="flex gap-3">
+              <Chip icon={TrendingDown} tone="warn" />
+              <div className="min-w-0 text-sm">
+                <div className="font-medium">Your last tank was {percent(f.low.drop)} below your usual</div>
+                <p className="mt-0.5 text-muted-foreground">
+                  {mileage(f.low.latest, f.unit, f.fuel)} against {mileage(f.low.base, f.unit, f.fuel)} over the tanks before. One low tank is often short trips or traffic. If the next is low too, check the tyre pressure.
                 </p>
               </div>
             </Card>

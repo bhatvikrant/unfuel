@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { costPerKm, dip, facts, headline, kmPerUnit, months, stationFigures, stretches, total, type Fill } from "@convex/lib/mileage";
+import { costPerKm, dip, facts, headline, kmPerUnit, lowTank, months, nextFill, priceChange, running, stationFigures, stretches, total, type Fill } from "@convex/lib/mileage";
 
 let n = 0;
 /** A fill-up: km on the clock, litres, rupees. */
@@ -107,12 +107,44 @@ test("mileage back within 5% after a dip is reported as recovered", () => {
   expect(dip(s)).toBeNull();
 });
 
-test("months sum spend by fill date and distance by where a stretch ended", () => {
-  const fills = [fill("2026-01-28", 1000, 5, 500), fill("2026-02-03", 1200, 5, 520), fill("2026-02-20", 1500, 5, 540)];
+test("months: spend by fill date; distance and cost spread over the days they cover, no month missing", () => {
+  // 4 days across January and February, then 60 days into April with no fill-up in March
+  const fills = [fill("2026-01-30", 1000, 5, 500), fill("2026-02-03", 1200, 5, 520), fill("2026-04-04", 1500, 5, 600)];
   expect(months(fills, stretches(fills))).toEqual([
-    { month: "2026-01", spendMinor: 50_000, fuelMilli: 5000, distanceM: 0, fills: 1 },
-    { month: "2026-02", spendMinor: 106_000, fuelMilli: 10_000, distanceM: 500_000, fills: 2 },
+    { month: "2026-01", spendMinor: 50_000, fuelMilli: 5000, distanceM: 100_000, costMinor: 26_000, fills: 1 },
+    { month: "2026-02", spendMinor: 52_000, fuelMilli: 5000, distanceM: 230_000, costMinor: 52_000, fills: 1 },
+    { month: "2026-03", spendMinor: 0, fuelMilli: 0, distanceM: 155_000, costMinor: 31_000, fills: 0 },
+    { month: "2026-04", spendMinor: 60_000, fuelMilli: 5000, distanceM: 15_000, costMinor: 3000, fills: 1 },
   ]);
+});
+
+test("running cost: what was paid after the first fill-up, per day since it", () => {
+  const fills = [fill("2026-01-01", 1000, 5, 500), fill("2026-01-11", 1300, 5, 525), fill("2026-01-21", 1500, 5, 550)];
+  expect(running(fills)).toEqual({ perDayMinor: 5375, since: "2026-01-01" });
+  expect(running(fills.slice(0, 1))).toBeNull();
+});
+
+test("the next fill-up is forecast from the last three gaps, from the third fill-up on", () => {
+  const dates = ["2026-01-01", "2026-03-01", "2026-03-11", "2026-03-21", "2026-03-31"];
+  expect(nextFill(dates.map((d) => fill(d, undefined, 5, 500)))).toBe("2026-04-10");
+  expect(nextFill(dates.slice(0, 2).map((d) => fill(d, undefined, 5, 500)))).toBeNull();
+});
+
+test("one exact tank 10% below the tanks before it is flagged; an estimate or too little history is not", () => {
+  const tanks = (kms: number[], more: Partial<Fill> = full) => {
+    let odo = 1000;
+    return stretches([fill("2026-01-01", odo, 10, 1000, more), ...kms.map((k, i) => fill(`2026-02-${String(i + 1).padStart(2, "0")}`, (odo += k), 10, 1000, more))]);
+  };
+  expect(lowTank(tanks([400, 400, 400, 340]))).toMatchObject({ drop: expect.closeTo(0.15, 6) });
+  expect(lowTank(tanks([400, 400, 400, 380]))).toBeNull();
+  expect(lowTank(tanks([400, 400, 340]))).toBeNull();
+  expect(lowTank(tanks([400, 400, 400, 340], {}))).toBeNull();
+});
+
+test("the latest price change: since the first fill-up at the new price", () => {
+  const fills = [fill("2026-01-01", 1000, 5, 500), fill("2026-02-01", 1200, 5, 500), fill("2026-03-01", 1400, 5, 535), fill("2026-04-01", 1600, 5, 535.5)];
+  expect(priceChange(fills)).toMatchObject({ since: "2026-03-01", move: expect.closeTo(0.071, 6), perUnitMinor: expect.closeTo(710, 6) });
+  expect(priceChange(fills.slice(0, 2))).toBeNull();
 });
 
 test("facts: totals, best and worst tank, averages, price change", () => {
