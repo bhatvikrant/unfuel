@@ -14,8 +14,8 @@ import { locatedThen } from "./lib/stations";
 const MAX_STATIONS = 500;
 
 const cut = (s: string | undefined, max: number) => s?.replace(/\s+/g, " ").trim().slice(0, max) || undefined;
-/** A fill-up's location as a station's position: only one fixed on the fill-up's own day says where the station is. */
-const fixOf = (f: Doc<"fillUps"> | null): { lat?: number; lng?: number } => (f && locatedThen(f.date, f.locatedOn) ? { lat: f.lat, lng: f.lng } : {});
+/** A fill-up's location as a station's position: only one fixed when the fuel was bought says where the station is. */
+const fixOf = (f: Doc<"fillUps"> | null): { lat?: number; lng?: number } => (f && locatedThen(f) ? { lat: f.lat, lng: f.lng } : {});
 
 export const list = query({
   args: {},
@@ -93,10 +93,13 @@ export const forDetect = internalQuery({
   handler: async (ctx, { fillUpId }) => {
     const f = await ctx.db.get(fillUpId);
     if (!f || f.deletedAt || f.stationId || f.stationSetBy === "user") return null;
+    const at = fixOf(f);
+    // nowhere to look around and no name to look for: the fill-up is left without a station
+    if (at.lat === undefined && !f.billStation?.name) return null;
     const stations = (await ctx.db.query("stations").withIndex("by_userId", (q) => q.eq("userId", f.userId)).take(MAX_STATIONS)).filter((s) => !s.deletedAt);
     return {
-      userId: f.userId, ...fixOf(f), accuracyM: f.accuracyM, bill: f.billStation ?? {},
-      stations: stations.map((s) => ({ id: s._id, lat: s.lat, lng: s.lng, billName: s.billName, billBrand: s.billBrand, googleName: s.googleName })),
+      userId: f.userId, ...at, accuracyM: f.accuracyM, bill: f.billStation ?? {},
+      stations: stations.map((s) => ({ id: s._id, lat: s.lat, lng: s.lng, billName: s.billName, billBrand: s.billBrand, billAddress: s.billAddress, googleName: s.googleName })),
     };
   },
 });
@@ -139,8 +142,9 @@ export const attach = internalMutation({
     if (id) {
       const s = await ctx.db.get(id);
       if (!s || s.userId !== userId) return null;
-      // a station no bill has named yet takes this bill's name: the next bill is checked against it, with no call to Google
-      if (!s.billName && bill.name) await ctx.db.patch("stations", id, { billName: bill.name, billBrand: s.billBrand ?? bill.brand, billAddress: s.billAddress ?? bill.address });
+      // a station with no position yet takes the fill-up's, and one no bill has named yet takes this bill's name: the next bill is checked against it, with no call to Google
+      const fix = fixOf(fill);
+      await ctx.db.patch("stations", id, { lat: s.lat ?? fix.lat, lng: s.lng ?? fix.lng, ...(!s.billName && bill.name ? { billName: bill.name, billBrand: s.billBrand ?? bill.brand, billAddress: s.billAddress ?? bill.address } : {}) });
     } else if (p) {
       id = await stationForPlace(ctx, userId, p, away ? {} : fixOf(fill), bill);
     } else if (bill.name || bill.brand) {
