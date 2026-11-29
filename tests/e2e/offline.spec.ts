@@ -8,8 +8,12 @@ test("a fill-up and its photo made with no connection wait on the device and arr
   await page.goto("/add");
   await page.getByRole("button", { name: "Type it instead" }).waitFor();
 
+  const typeIt = page.getByRole("button", { name: "Type it instead" });
+  const top = (await typeIt.boundingBox())!.y;
   await context.setOffline(true);
   await expect(page.getByRole("status")).toContainText("Offline");
+  // the notice sits on the tab bar, out of the page's flow: nothing moved to make room for it
+  expect((await typeIt.boundingBox())!.y).toBe(top);
   await page.getByTestId("gallery-input").setInputFiles({ name: "bill.png", mimeType: "image/png", buffer: (await import("./helpers")).PNG });
   await page.getByRole("button", { name: "Type it instead" }).click();
   await page.locator('input[type="date"]').fill("2026-01-10");
