@@ -19,6 +19,12 @@ export function haversineM(a: LatLng, b: LatLng): number {
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/**
+ * Whether a fill-up's location is from the day of the fill-up, give or take one. One fixed on
+ * another day is where an old bill was photographed or added, not where its station is.
+ */
+export const locatedThen = (date: string, locatedOn?: string): boolean => !locatedOn || Math.abs(Date.parse(date) - Date.parse(locatedOn)) <= 86_400_000;
+
 /** The nearest of the rider's own stations within reach, by their own GPS fixes. */
 export function nearestOwn<T extends { lat?: number; lng?: number }>(stations: T[], at: LatLng, within = SAME_STATION_M): T | null {
   let best: T | null = null, bestM = within;

@@ -4,15 +4,18 @@
  * and what the bill itself said as the rider's own record. Stations are private to the account.
  */
 import { ConvexError, v } from "convex/values";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { own, requireUserId } from "./lib/access";
 import { idempotent } from "./lib/idempotency";
+import { locatedThen } from "./lib/stations";
 
 /** Far more than a rider refuels at. */
 const MAX_STATIONS = 500;
 
 const cut = (s: string | undefined, max: number) => s?.replace(/\s+/g, " ").trim().slice(0, max) || undefined;
+/** A fill-up's location as a station's position: only one fixed on the fill-up's own day says where the station is. */
+const fixOf = (f: Doc<"fillUps"> | null): { lat?: number; lng?: number } => (f && locatedThen(f.date, f.locatedOn) ? { lat: f.lat, lng: f.lng } : {});
 
 export const list = query({
   args: {},
@@ -76,7 +79,7 @@ export const chooseCustom = mutation({
       const customName = cut(name, 80);
       if (!customName) throw new ConvexError("Type the station's name");
       const fill = fillUpId ? await own(ctx, userId, fillUpId) : null;
-      const id = await ctx.db.insert("stations", { userId, customName, lat: fill?.lat, lng: fill?.lng });
+      const id = await ctx.db.insert("stations", { userId, customName, ...fixOf(fill) });
       if (fill) await ctx.db.patch("fillUps", fill._id, { stationId: id, stationSetBy: "user" });
       return id;
     });
@@ -92,7 +95,7 @@ export const forDetect = internalQuery({
     if (!f || f.deletedAt || f.stationId || f.stationSetBy === "user") return null;
     const stations = (await ctx.db.query("stations").withIndex("by_userId", (q) => q.eq("userId", f.userId)).take(MAX_STATIONS)).filter((s) => !s.deletedAt);
     return {
-      userId: f.userId, lat: f.lat, lng: f.lng, accuracyM: f.accuracyM, bill: f.billStation ?? {},
+      userId: f.userId, ...fixOf(f), accuracyM: f.accuracyM, bill: f.billStation ?? {},
       stations: stations.map((s) => ({ id: s._id, lat: s.lat, lng: s.lng, billName: s.billName, billBrand: s.billBrand, googleName: s.googleName })),
     };
   },
@@ -139,9 +142,9 @@ export const attach = internalMutation({
       // a station no bill has named yet takes this bill's name: the next bill is checked against it, with no call to Google
       if (!s.billName && bill.name) await ctx.db.patch("stations", id, { billName: bill.name, billBrand: s.billBrand ?? bill.brand, billAddress: s.billAddress ?? bill.address });
     } else if (p) {
-      id = await stationForPlace(ctx, userId, p, away ? {} : { lat: fill?.lat, lng: fill?.lng }, bill);
+      id = await stationForPlace(ctx, userId, p, away ? {} : fixOf(fill), bill);
     } else if (bill.name || bill.brand) {
-      id = await ctx.db.insert("stations", { userId, lat: fill?.lat, lng: fill?.lng, billName: bill.name, billBrand: bill.brand, billAddress: bill.address });
+      id = await ctx.db.insert("stations", { userId, ...fixOf(fill), billName: bill.name, billBrand: bill.brand, billAddress: bill.address });
     }
     if (id && fill) await ctx.db.patch("fillUps", fill._id, { stationId: id, stationSetBy: by });
     return id;

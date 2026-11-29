@@ -91,7 +91,7 @@ fillUps          userId, vehicleId, status ("reading" | "review" | "done"),
                  date, time?, odometerM?, quantityMilli?, amountMinor?, currency,
                  fullTank, missedBefore, note?,
                  stationId?, stationSetBy? ("auto" | "user"),
-                 lat?, lng?, accuracyM?, locationSource? ("device" | "photo" | "manual"),
+                 lat?, lng?, accuracyM?, locationSource? ("device" | "photo" | "manual"), locatedOn? (the day the location is from),
                  photoIds: Id<"_storage">[]  (at most 4),
                  read?: { model, kinds[], printed: {amount?, quantity?, unitPrice?, date?, odometer?, station?}, issues[] },
                  readAttempts, unmoneySentAt?, unmoneyError?, deletedAt?
@@ -327,7 +327,7 @@ Free monthly allowance, then price per 1,000 (Google's pricing pages; which colu
 
 ### 9.3 Detection (`places.detect`, internal action)
 
-Scheduled by every mutation that saves a fill-up with a location or a bill name and no station (`applyRead`, `createManual`, `update`), also for one left waiting for a look, so the review form already shows the station. Because it runs on the server after the write, it also covers fill-ups queued offline. In order:
+Scheduled by every mutation that saves a fill-up with a location or a bill name and no station (`applyRead`, `createManual`, `update`), also for one left waiting for a look, so the review form already shows the station. Because it runs on the server after the write, it also covers fill-ups queued offline. A location fixed more than a day from the fill-up's date (`locatedOn`: today for the device's fix, the photo's own day for a photo's) is where an old bill was photographed or added, not where its station is: detection does not look around it (only step 3 runs), and no station takes it as its position. In order:
 
 1. **Own station**: the rider's nearest station by haversine distance between this fill-up's coordinates and the station's stored coordinates. Within 150 m, use it. No Google call. A station the bill plainly does not name is passed over first (`billDenies`: another oil company, or a dealer's name that shares no word with the one an earlier bill gave the station), because the coordinates are not always the station's. A bill that names its station cannot be held against a station no bill has named yet (one picked by hand): for that one, steps 2 and 3 run first, and the own station is used unless Google has a result the bill itself confirms. The station then takes the bill's name (`attach`), so the next bill there needs no call. Both sets of coordinates are the rider's own GPS fixes, not Google's.
 2. **Nearby Search**, when the fill-up has coordinates. Choose with `pickStation` (`convex/lib/stations.ts`, pure, tested):

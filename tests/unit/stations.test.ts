@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { billConfirms, billDenies, brandOf, haversineM, lastPlace, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
+import { billConfirms, billDenies, brandOf, haversineM, lastPlace, locatedThen, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
 
 test("a search looks around the fill-up, else the rider, else where they last filled up", () => {
   const fill = { lat: 1, lng: 1 }, device = { lat: 2, lng: 2 }, last = { lat: 3, lng: 3 };
@@ -35,6 +35,17 @@ test("where the rider last filled up: the latest fill-up whose station has a pla
 });
 
 const c = (placeId: string, name: string, distanceM?: number): Candidate => ({ placeId, name, distanceM });
+
+test("a location counts for the station only when it is from the fill-up's day, give or take one", () => {
+  expect(locatedThen("2026-11-29", "2026-11-29")).toBe(true);
+  // a bill photographed past midnight, or a phone in another time zone
+  expect(locatedThen("2026-11-28", "2026-11-29")).toBe(true);
+  expect(locatedThen("2026-11-30", "2026-11-29")).toBe(true);
+  expect(locatedThen("2026-11-27", "2026-11-29")).toBe(false);
+  expect(locatedThen("2025-05-18", "2026-11-29")).toBe(false);
+  // fill-ups from before the day was kept
+  expect(locatedThen("2025-05-18", undefined)).toBe(true);
+});
 
 test("distance between two points", () => {
   // one thousandth of a degree of latitude is about 111 m

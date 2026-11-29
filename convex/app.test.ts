@@ -578,6 +578,53 @@ test("a station of the rider's that no bill has named yet: a bill is checked wit
   vi.useRealTimers();
 });
 
+test("a location from another day than the bill's is not where the station is: no station is looked for around it, and none takes it as its position", async () => {
+  vi.useFakeTimers();
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const asked: string[] = [];
+  // Google has nothing clear for the bill
+  vi.stubGlobal("fetch", async (url: string) => { asked.push(url.split(":").pop()!); return Response.json({ places: [] }); });
+  const here = { lat: 12.935, lng: 77.625 };
+
+  // the pump by the rider's home, picked by hand: no bill has named it
+  const first = await a.as.mutation(api.fillUps.createManual, { ...typed, ...here, locatedOn: typed.date });
+  const mine = (await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: first, by: "user", place: { placeId: "ChIJhomehomehomehome", name: "HP Petrol Pump" } }))!;
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect((await a.as.query(api.stations.list, {}))[0]).toMatchObject({ _id: mine, ...here });
+  asked.length = 0;
+
+  // an old bill of the same oil company, added from home today
+  const old = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2025-05-18", ...here, locatedOn: "2026-11-29", billStation: { name: "LT. VIJYANT MOTORS", brand: "HP", address: "SEC. 41 NOIDA" } });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(asked).toEqual(["searchText"]);
+  const stations = await a.as.query(api.stations.list, {});
+  // the bill's own name makes its station, with no position
+  const its = stations.find((s) => s.billName === "LT. VIJYANT MOTORS")!;
+  expect((await a.as.query(api.fillUps.get, { id: old }))?.stationId).toBe(its._id);
+  expect(its._id).not.toBe(mine);
+  expect(its.lat).toBeUndefined();
+  // the pump by home is left as it was, with no bill's name
+  expect(stations.find((s) => s._id === mine)?.billName).toBeUndefined();
+
+  // the same, read by AI: the fill-up starts on the photo's day and gets the bill's date from the read
+  const ai = await user("ai@x", { aiEnabled: true });
+  const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(10)], { type: "image/webp" })));
+  await t.run((ctx) => ctx.db.patch(storageId as unknown as Id<"fillUps">, { contentType: "image/webp" } as never));
+  await ai.as.mutation(api.files.claim, { storageId });
+  const read = await ai.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-29", photoIds: [storageId], ...here, locatedOn: "2026-11-29" });
+  await t.mutation(internal.fillUps.applyRead, { fillUpId: read, kinds: { bill: 1 }, printed: {}, issues: [], fields: { amountMinor: 88_039, quantityMilli: 9280, date: "2025-05-18", stationName: "LT. VIJYANT MOTORS", stationBrand: "HP" } });
+  asked.length = 0;
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(asked).toEqual(["searchText"]);
+  const [made] = await ai.as.query(api.stations.list, {});
+  expect(made).toMatchObject({ billName: "LT. VIJYANT MOTORS" });
+  expect(made.lat).toBeUndefined();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
   const { t, user } = setup();
   const a = await user("a@x"), b = await user("b@x");
