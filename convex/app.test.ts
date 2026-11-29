@@ -409,6 +409,36 @@ test("a station the rider chose is never replaced by detection; one Google place
   expect(await t.mutation(internal.stations.attach, { userId: a.id, fillUpId: one, by: "auto", place })).toBeNull();
 });
 
+test("a bill waiting for a look gets its station too, by the bill's address where Google has only the oil company's name", async () => {
+  vi.useFakeTimers();
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  const { t, user, photo } = setup();
+  const a = await user("a@x", { aiEnabled: true });
+  const asked: string[] = [];
+  // what Google answers for this bill
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    asked.push(`${url} ${String(init.body)}`);
+    return Response.json({ places: [{ id: "ChIJ-53yke7lDDkRSDq2bj4qH7U", displayName: { text: "Hindustan Petroleum Corporation Limited" }, shortFormattedAddress: "Plot No J/14B Dadri Road, Dsc Sector-40-41 Rd, Sector 41, Noida" }] });
+  });
+  const id = await a.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-29", photoIds: [await photo(a.as)] });
+  const answer = {
+    photos: ["bill", "odometer"], amount: 880.39, quantity: 9.28, quantityUnit: "l", unitPrice: 94.87, currency: null, date: "2025-05-18", time: "12:42",
+    product: "PETROL", fuel: "petrol", stationName: "LT. VIJYANT MOTORS", stationBrand: "HP", stationAddress: "SEC.41 NOIDA", vehicleNumber: null, odometer: 3804.4, odometerUnit: "km",
+  };
+  // an old bill added today: its date is the rider's to confirm
+  expect(await t.mutation(internal.fillUps.applyAnswer, { fillUpId: id, model: "claude-haiku-5-5", today: "2026-11-29", answer: JSON.stringify(answer) })).toMatchObject({ status: "review", issues: ["date"] });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  expect(asked).toHaveLength(1);
+  expect(asked[0]).toContain("places:searchText");
+  expect(asked[0]).toContain("HP LT. VIJYANT MOTORS SEC. 41 NOIDA");
+  const f = await a.as.query(api.fillUps.get, { id });
+  expect(f).toMatchObject({ status: "review", stationSetBy: "auto" });
+  expect(await a.as.query(api.stations.list, {})).toMatchObject([{ _id: f!.stationId, placeId: "ChIJ-53yke7lDDkRSDq2bj4qH7U", googleName: "Hindustan Petroleum Corporation Limited", billName: "LT. VIJYANT MOTORS", billBrand: "HP" }]);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("deleting a station keeps its fill-ups, without a station, and detection does not put one back", async () => {
   const { t, user } = setup();
   const a = await user("a@x"), b = await user("b@x");
