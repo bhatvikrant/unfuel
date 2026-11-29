@@ -10,7 +10,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, env, internalAction, internalMutation, type ActionCtx } from "./_generated/server";
 import { enforceLimit, withinLimit } from "./lib/rateLimit";
-import { GOOGLE_NAME_TTL_MS, SAME_STATION_M, billConfirms, billDenies, haversineM, nearestOwn, pickByText, pickStation, type BillStation, type Candidate, type LatLng } from "./lib/stations";
+import { GOOGLE_NAME_TTL_MS, SAME_STATION_M, billConfirms, billDenies, haversineM, nearestOwn, ownByBill, pickByText, pickStation, type BillStation, type Candidate, type LatLng } from "./lib/stations";
 
 const BASE = "https://places.googleapis.com/v1";
 const FIELDS = "id,displayName,shortFormattedAddress,location";
@@ -135,8 +135,9 @@ export const choose = action({
  * Find the station of a saved fill-up without asking (scheduled by convex/fillUps.ts, so it also
  * covers fill-ups that were captured offline). One of the rider's own stations nearby wins with no
  * call to Google, unless the bill names another or no bill has named that station yet; otherwise Google's results are taken only when it is clear which one it was.
- * A location fixed on another day than the fill-up's is not looked at at all (stations.forDetect).
- * One from that day is where the photos were taken or added, which is still not always the station: a nearby result the bill does not confirm is checked against the bill's
+ * A location fixed at another time than the fuel was bought is not looked at at all
+ * (stations.forDetect): the rider's own stations are then matched by the bill's name. One fixed
+ * then is where the photos were taken or added, which is still not always the station: a nearby result the bill does not confirm is checked against the bill's
  * own name and address, and what those find counts for more.
  */
 export const detect = internalAction({
@@ -152,6 +153,8 @@ export const detect = internalAction({
     // a bill that names its station cannot be held against one no bill has named yet (picked by hand, say): Google is asked first, once
     if (mine && (!job.bill.name || mine.billName)) { await attach({ stationId: mine.id }); return null; }
 
+    // a station of the rider's that an earlier bill named as this one does: used when Google has nothing clear, or there is nowhere to look around
+    const named = ownByBill(job.stations, job.bill);
     let picked: Candidate | null = null, away = false;
     if (at) {
       const radius = Math.min(500, Math.max(SAME_STATION_M, job.accuracyM ?? 0));
@@ -162,11 +165,12 @@ export const detect = internalAction({
         // not among the places nearby: the fill-up's location is not this station's, and is not kept as its position
         if (named) { away = !near.some((c) => c.placeId === named.placeId); picked = named; }
       }
-    } else if (job.bill.name) {
+    } else if (!named && job.bill.name) {
       picked = await byBillText(ctx, job.userId, job.bill);
     }
     // the rider's own station nearby stands, unless Google has one that the bill itself confirms
     if (mine && !(picked && billConfirms(picked, job.bill))) { await attach({ stationId: mine.id }); return null; }
+    if (!picked && named) { await attach({ stationId: named.id }); return null; }
     // Google had nothing clear: the bill's own name still makes a station, so the fill-up is not left nameless
     await attach(picked ? { place: { placeId: picked.placeId, name: picked.name, address: picked.address }, away } : {});
     return null;
