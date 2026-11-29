@@ -13,11 +13,12 @@ function Label({
   const ref = React.useRef<HTMLLabelElement>(null)
   // A label written just before its control (<Label>Date</Label><Input />) names it for screen readers
   // and focuses it on click, without every form wiring htmlFor and id by hand. An explicit htmlFor wins.
+  // A label in a row of its own with a hint beside it (fill/FillForm.tsx, Field) names the control under that row.
   React.useEffect(() => {
     const el = ref.current
     if (!el || htmlFor) return
-    const next = el.nextElementSibling
-    const control = next?.matches(CONTROL) ? next : next?.querySelector(CONTROL)
+    const find = (n?: Element | null) => (n?.matches(CONTROL) ? n : n?.querySelector(CONTROL))
+    const control = find(el.nextElementSibling) ?? find(el.parentElement?.nextElementSibling)
     if (!control) return
     control.id ||= id
     el.htmlFor = control.id

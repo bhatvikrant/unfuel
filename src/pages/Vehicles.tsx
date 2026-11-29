@@ -56,7 +56,7 @@ export default function VehiclesPage() {
               const current = v._id === f.vehicle?._id;
               return (
                 <div key={v._id} className="flex min-w-0 items-center gap-2 px-4 py-3">
-                  <button type="button" className="flex min-w-0 flex-1 items-center gap-3 text-left" onClick={() => run(() => setCurrent({ currentVehicleId: v._id }))} aria-pressed={current}>
+                  <button type="button" className="relative flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-x-0 after:-inset-y-1" onClick={() => run(() => setCurrent({ currentVehicleId: v._id }))} aria-pressed={current}>
                     <span className={current ? "flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" : "size-5 shrink-0 rounded-full border"}>{current ? <Check className="size-3.5" /> : null}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{v.name}</span>
@@ -86,8 +86,8 @@ export default function VehiclesPage() {
                 <div key={v._id} className="flex min-w-0 items-center justify-between gap-2 px-4 py-3">
                   <span className="min-w-0 truncate text-sm text-muted-foreground">{v.name} · {count(v._id)} fill-ups</span>
                   <span className="flex shrink-0 gap-1">
-                    <Button variant="outline" size="sm" onClick={() => run(() => setArchived({ id: v._id, archived: false }))}>Bring back</Button>
-                    <Button variant="ghost" size="icon-sm" aria-label={`Delete ${v.name}`} onClick={() => void destroy(v)}><Trash2 className="size-4" /></Button>
+                    <Button variant="outline" size="sm" className="pointer-coarse:after:-right-[3px]" onClick={() => run(() => setArchived({ id: v._id, archived: false }))}>Bring back</Button>
+                    <Button variant="ghost" size="icon-sm" className="pointer-coarse:after:-left-[3px]" aria-label={`Delete ${v.name}`} onClick={() => void destroy(v)}><Trash2 className="size-4" /></Button>
                   </span>
                 </div>
               ))}

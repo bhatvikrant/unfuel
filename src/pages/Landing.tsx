@@ -109,7 +109,7 @@ export default function Landing() {
     <Button size="lg" className="h-11 gap-2 pr-4 pl-5 text-[15px]" onClick={go} disabled={busy}>{busy ? "Opening Google…" : label} <ArrowRight className="size-4" /></Button>
   );
   return (
-    <div className="min-h-dvh overflow-x-clip bg-background">
+    <div className="safe-x min-h-dvh overflow-x-clip bg-background">
       <header className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-5">
         <Logo />
         <Button variant="ghost" onClick={go} disabled={busy}>Sign in</Button>
@@ -151,7 +151,7 @@ export default function Landing() {
       <footer className="mx-auto max-w-5xl px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t py-8 text-xs text-muted-foreground">
           <span>Unfuel is free. Your data is yours: export it or delete it any time.</span>
-          <Link to="/privacy" className="underline-offset-4 hover:underline">Privacy</Link>
+          <Link to="/privacy" className="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring underline-offset-4 hover:underline after:absolute after:-inset-x-2 after:-inset-y-3.5">Privacy</Link>
         </div>
       </footer>
     </div>

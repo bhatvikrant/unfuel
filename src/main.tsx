@@ -10,6 +10,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FullPageLoader } from "@/components/shell/Gate";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { isStandalone } from "@/lib/device";
 import { applyTheme, storedTheme } from "@/lib/theme";
 import { OfflineProvider } from "@/offline/context";
 import { OfflineStore } from "@/offline/store";
@@ -70,6 +71,8 @@ window.addEventListener("focus", onFront);
 window.addEventListener("online", checkForUpdate);
 
 applyTheme(storedTheme());
+// the installed app's own rules (index.css, .standalone)
+if (isStandalone()) document.documentElement.classList.add("standalone");
 
 // iOS Safari only applies :active (the pressed look on rows and buttons) once a touchstart
 // listener exists somewhere on the page.
@@ -83,8 +86,8 @@ createRoot(document.getElementById("root")!).render(
           <TooltipProvider delayDuration={300}>
             <ConfirmProvider>
               <RouterProvider router={router} />
-              {/* On phones, sit above the tab bar and the home indicator. */}
-              <Toaster position="bottom-center" closeButton mobileOffset={{ bottom: "calc(var(--tabbar-h) + 2rem)" }} />
+              {/* Wherever the tab bar shows, sit above it and the home indicator (index.css, --toast-bottom). */}
+              <Toaster position="bottom-center" closeButton offset={{ bottom: "var(--toast-bottom)" }} mobileOffset={{ bottom: "var(--toast-bottom)" }} />
             </ConfirmProvider>
           </TooltipProvider>
         </OfflineProvider>

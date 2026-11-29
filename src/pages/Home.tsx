@@ -47,8 +47,8 @@ function Failed() {
               <span className="block text-xs text-muted-foreground">{f.reason}</span>
             </span>
             <span className="flex shrink-0 gap-1">
-              <Button size="sm" variant="outline" asChild><Link to={`/add?fix=${f.op.id}`}>Fix it</Link></Button>
-              <Button size="sm" variant="ghost" onClick={async () => { if (await confirm({ title: "Throw this fill-up away?", description: "Its photos are deleted from this device too.", action: "Throw away" })) void store.unpark(f.op.id, true); }}>Discard</Button>
+              <Button size="sm" variant="outline" className="pointer-coarse:after:-right-[3px]" asChild><Link to={`/add?fix=${f.op.id}`}>Fix it</Link></Button>
+              <Button size="sm" variant="ghost" className="pointer-coarse:after:-left-[3px]" onClick={async () => { if (await confirm({ title: "Throw this fill-up away?", description: "Its photos are deleted from this device too.", action: "Throw away" })) void store.unpark(f.op.id, true); }}>Discard</Button>
             </span>
           </li>
         ))}
@@ -79,7 +79,7 @@ export default function HomePage() {
         {f.vehicles.filter((v) => !v.deletedAt).length > 1 ? (
           <h1 className="flex min-w-0">
             <VehicleMenu align="start">
-              <button type="button" className="-mx-1.5 flex min-w-0 items-center gap-1 rounded-lg px-1.5 text-left text-2xl font-semibold tracking-tight outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted">
+              <button type="button" className="relative -mx-1.5 flex min-w-0 items-center gap-1 rounded-lg px-1.5 text-left text-2xl after:absolute after:inset-x-0 after:-inset-y-1.5 font-semibold tracking-tight outline-none transition-colors duration-150 hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 aria-expanded:bg-muted">
                 <span className="truncate">{f.vehicle?.name}</span>
                 <ChevronDown className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
               </button>
@@ -114,7 +114,7 @@ export default function HomePage() {
           {!f.stretches.length ? <p className="px-1 text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
 
           {due ? (
-            <Link to="/upkeep" className="block rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+            <Link to="/upkeep" className="block rounded-xl outline-none *:transition-colors *:duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:*:bg-muted">
               <Card className="flex items-center gap-3 text-sm">
                 <Chip icon={CalendarClock} tone={due.date < today ? "bad" : "warn"} />
                 <p className="min-w-0 flex-1"><span className="font-medium">{entryName(due.entry)}</span><span className="text-muted-foreground"> {dueText(due, today)}</span></p>
@@ -156,7 +156,7 @@ export default function HomePage() {
           <Card className="p-0">
             <div className="flex items-center justify-between px-4 pt-3">
               <h2 className="text-sm font-medium">Latest fill-ups</h2>
-              <Link to="/history" className="inline-flex items-center text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">All <ChevronRight className="size-3.5" /></Link>
+              <Link to="/history" className="relative inline-flex items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring after:absolute after:-inset-x-3 after:-top-6.5 after:-bottom-0.5 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:text-foreground">All <ChevronRight className="size-3.5" /></Link>
             </div>
             <div className="divide-y">{f.fills.filter((x) => x.status === "done").slice(0, 5).map((x) => <FillRow key={x._id} fill={x} />)}</div>
           </Card>

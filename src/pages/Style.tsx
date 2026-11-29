@@ -26,7 +26,7 @@ function Pick({ label, chosen, children }: { label: string; chosen: string; chil
 }
 function Dot({ name, color, on, onPick }: { name: string; color: string; on: boolean; onPick: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={onPick} className="group flex size-8 items-center justify-center outline-none">
+    <button type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={onPick} className="group relative flex size-8 items-center justify-center outline-none after:absolute after:inset-x-0 after:-inset-y-1.5">
       <span style={{ background: color }} className={cn("size-6 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] group-focus-visible:outline-ring", mark, on && "outline-foreground")} />
     </button>
   );

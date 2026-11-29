@@ -257,11 +257,11 @@ export const ISSUES: Record<string, string> = {
   odometer: "The odometer reading does not fit",
   tank: "More fuel than the tank holds",
   fuel: "The bill is for a fuel this vehicle does not take",
-  date: "The bill's date is over a year old",
+  date: "The bill’s date is over a year old",
   duplicate: "This looks like a fill-up you already have",
   unreadable: "The photos could not be read",
   aiOff: "AI reading is not on for this account",
-  capReached: "This month's AI reads are used up",
+  capReached: "This month’s AI reads are used up",
   error: "AI could not be reached",
   refused: "AI declined to read the photos",
 };

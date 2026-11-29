@@ -128,7 +128,7 @@ export default function AdminPage() {
       const seconds = (data?.users.length ?? 0) + 30;
       clearTimeout(recounted.current);
       recounted.current = setTimeout(reload, seconds * 1000);
-      toast.success(`Counting everyone's data again. The numbers update in about ${Math.ceil(seconds / 60)} min.`);
+      toast.success(`Counting everyone’s data again. The numbers update in about ${Math.ceil(seconds / 60)} min.`);
     } catch (e) {
       toast.error(errorText(e));
     }
@@ -256,11 +256,11 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
     <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4 lg:grid-cols-5">
       <Tile label="Users" value={fmtNum(m.view.users.length)} sub={`${m.signups} new in ${periodLabel}`} delta={change(m.signups, m.signupsPrev)} info="Accounts that exist now. The change is in sign-ups against the period before." />
       <Tile label="Active users" value={fmtNum(m.tc.activeUsers)} sub={`${fmtNum(m.avgDau)} a day on average`} delta={change(m.tc.activeUsers, m.tp.activeUsers)} />
-      <Tile label="Stickiness" value={m.tc.activeUsers ? fmtPct(m.avgDau / m.tc.activeUsers) : "–"} sub="Daily ÷ period users" delta={change(m.avgDau, m.avgDauPrev)} info="How many of the period's users come back on a typical day. A fuel log is opened at each fill-up, so a low figure is normal here." />
+      <Tile label="Stickiness" value={m.tc.activeUsers ? fmtPct(m.avgDau / m.tc.activeUsers) : "–"} sub="Daily ÷ period users" delta={change(m.avgDau, m.avgDauPrev)} info="How many of the period’s users come back on a typical day. A fuel log is opened at each fill-up, so a low figure is normal here." />
       <Tile label="Opens" value={fmtNum(m.tc.opens)} sub={m.tc.activeUsers ? `${fmtNum(m.tc.opens / m.tc.activeUsers)} per user` : undefined} delta={change(m.tc.opens, m.tp.opens)} info="A session starts when the app is opened, or comes back after 30 minutes away." />
       <Tile label="Avg session" value={m.tc.opens ? fmtDuration(m.tc.activeMs / m.tc.opens) : "–"} sub={`${fmtDuration(m.tc.activeMs)} in total`} delta={change(m.tc.opens ? m.tc.activeMs / m.tc.opens : 0, m.tp.opens ? m.tp.activeMs / m.tp.opens : 0)} info="Time the app was on screen, not just open in a background tab." />
       <Tile label="Fill-ups added" value={fmtNum(m.entries)} sub={`${fmtNum(m.view.stats.reduce((n, s) => n + (s.tables.fillUps?.count ?? 0), 0))} stored in all`} delta={change(m.entries, m.entriesPrev)} />
-      <Tile label="Bandwidth" value={fmtBytes(m.bandwidth)} sub={`↓ ${fmtBytes(m.tc.bytesDown)} · ↑ ${fmtBytes(m.tc.bytesUp)}`} delta={change(m.bandwidth, m.bandwidthPrev)} info="Measured on each device: query results as JSON, uploads by size, photo downloads estimated from each user's average photo. An estimate, not Convex's bill." />
+      <Tile label="Bandwidth" value={fmtBytes(m.bandwidth)} sub={`↓ ${fmtBytes(m.tc.bytesDown)} · ↑ ${fmtBytes(m.tc.bytesUp)}`} delta={change(m.bandwidth, m.bandwidthPrev)} info="Measured on each device: query results as JSON, uploads by size, photo downloads estimated from each user’s average photo. An estimate, not Convex’s bill." />
       <Tile label="Storage" value={fmtBytes(m.docsBytes + m.fileBytes)} sub={`Docs ${fmtBytes(m.docsBytes)} · photos ${fmtBytes(m.fileBytes)}`} info="Exact sizes of every document and photo the users keep, counted weekly (or with the refresh button)." />
       {aiTiles}
     </div>
@@ -286,7 +286,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
         <Health label="Changes the server refused" value={`${fmtNum(m.offline.rejected)} of ${fmtNum(m.offline.sent + m.offline.rejected)}`} bad={m.offline.rejected > 0} />
         <Health label="Fill-ups waiting for a look" value={fmtNum(m.fills.review ?? 0)} bad={(m.fills.review ?? 0) > 0} />
         <Health label="Devices on an older build" value={fmtNum(m.behind)} bad={m.behind > 0} />
-        <Health label="Accounts near this month's AI cap" value={fmtNum(m.nearCap.length)} bad={m.nearCap.length > 0} />
+        <Health label="Accounts near this month’s AI cap" value={fmtNum(m.nearCap.length)} bad={m.nearCap.length > 0} />
         <Health label="Models with no price set" value={noPrice.length ? noPrice.map((x) => x.model).join(", ") : "None"} bad={noPrice.length > 0} />
         <Health label="Storage last counted" value={Number.isFinite(m.staleStats) ? `${formatDistanceToNowStrict(m.staleStats)} ago` : "Never: tap refresh"} bad={!Number.isFinite(m.staleStats) || data.now - m.staleStats > 8 * 86_400_000} />
       </ul>
@@ -308,7 +308,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
       <>
         <div className="grid grid-cols-2 gap-2 sm:gap-3 md:grid-cols-4">
           {aiTiles}
-          <Tile label="This month" value={fmtUsd(m.month.soFar)} sub={`Heading for ${fmtUsd(m.month.projected)}`} info="This calendar month's cost so far, and where it ends at the same pace." />
+          <Tile label="This month" value={fmtUsd(m.month.soFar)} sub={`Heading for ${fmtUsd(m.month.projected)}`} info="This calendar month’s cost so far, and where it ends at the same pace." />
           <Tile label="Saved, nothing typed" value={q.reads ? fmtPct(q.untouchedShare) : "–"} sub={`${fmtNum(q.outcomes.untouched)} of ${fmtNum(q.reads)} reads · target 80%`} info="Reads that passed every check and that the rider did not change afterwards. This is the number photo reading is judged by." />
         </div>
         <AiAccess users={m.view.users} reload={reload} onPick={onPick} />
@@ -350,8 +350,8 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
     ),
     engagement: (
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="When people open it" hint="Opens by weekday and hour, in each device's own time"><Heatmap grid={m.heat} /></Card>
-        <Card title="When fill-ups get logged" hint="Every stored fill-up, by the hour it was added (user's local time)">
+        <Card title="When people open it" hint="Opens by weekday and hour, in each device’s own time"><Heatmap grid={m.heat} /></Card>
+        <Card title="When fill-ups get logged" hint="Every stored fill-up, by the hour it was added (user’s local time)">
           <Columns data={Array.from({ length: 24 }, (_, h) => ({ label: String(h), value: m.createdByHour[`h${h}`] ?? 0 }))} label="Fill-ups" color={SLOT(2)} />
         </Card>
         <Card title="Session length" hint="How long the app stays on screen per open">
@@ -451,9 +451,9 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
           <SelectTrigger aria-label="Installed or browser" className="h-8 w-40"><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="all">App and browser</SelectItem><SelectItem value="installed">Installed app</SelectItem><SelectItem value="browser">Browser tab</SelectItem></SelectContent>
         </Select>
-        <label className="flex items-center gap-2 text-sm text-muted-foreground"><Switch checked={f.includeMe} onCheckedChange={(v) => setF({ includeMe: v })} aria-label="Include my own use" />Include me</label>
+        <label className="flex items-center gap-2 text-sm text-muted-foreground"><Switch className="after:-left-2" checked={f.includeMe} onCheckedChange={(v) => setF({ includeMe: v })} aria-label="Include my own use" />Include me</label>
       </div>
-      {data.truncated ? <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400"><TriangleAlert className="size-4 shrink-0" />There is more usage in this range than one read takes. Pick a shorter period for exact totals.</p> : null}
+      {data.truncated ? <p className="flex items-center gap-2 text-sm text-warn"><TriangleAlert className="size-4 shrink-0" />There is more usage in this range than one read takes. Pick a shorter period for exact totals.</p> : null}
       {/* seven sections on one row: it scrolls sideways inside itself on a phone, never the page */}
       <div role="tablist" aria-label="Sections" className="no-scrollbar -mx-3 flex gap-1 overflow-x-auto px-3 sm:mx-0 sm:px-0">
         {TABS.map((t) => (
@@ -523,7 +523,7 @@ function AiUsers({ rows, nearCap, onPick, period }: { rows: ReturnType<typeof ai
       <Card title={`AI cost by user (${rows.length})`} hint={`Last ${period}, dearest first. Tap a user for more.`}>
         <BarList items={rows.map(({ u, t }) => ({ key: u.id, label: nameOf(u), value: t.costUsd, hint: `${fmtNum(t.calls)} reads` }))} format={fmtUsd} onPick={onPick} limit={12} color={SLOT(3)} empty="No reads in the period" />
       </Card>
-      <Card title="Near this month's cap" hint={`${READ_MONTHLY_CAP} reads a month per account; past it, photos are read on the device`}>
+      <Card title="Near this month’s cap" hint={`${READ_MONTHLY_CAP} reads a month per account; past it, photos are read on the device`}>
         <BarList items={nearCap.map(({ u, n }) => ({ key: u.id, label: nameOf(u), value: n, hint: n >= READ_MONTHLY_CAP ? "at the cap" : undefined }))} of={READ_MONTHLY_CAP} onPick={onPick} color={SLOT(6)} empty="Nobody is near the cap" />
       </Card>
     </div>
@@ -536,7 +536,7 @@ function BadReads() {
   const [open, setOpen] = useState<string | null>(null);
   return (
     <Card title="Reads that went wrong" hint="Needed a look, unreadable, failed, or corrected by the rider. Newest first. Tap one for its photos and what was read."
-      info="This is the only part of the dashboard that shows a rider's own data: the photos and the reading of a read that went wrong. The privacy page says so.">
+      info="This is the only part of the dashboard that shows a rider’s own data: the photos and the reading of a read that went wrong. The privacy page says so.">
       {reads === undefined ? <Skeleton className="h-24" /> : !reads.length ? <p className="py-6 text-center text-sm text-muted-foreground">No read has gone wrong</p> : (
         <ul className="divide-y text-sm">
           {reads.map((r) => (
@@ -580,7 +580,7 @@ function Mini({ label, value }: { label: string; value: ReactNode }) {
 function Health({ label, value, bad }: { label: string; value: ReactNode; bad?: boolean }) {
   return (
     <li className="flex min-w-0 items-center gap-2 py-2">
-      {bad ? <TriangleAlert className="size-4 shrink-0 text-amber-600" aria-label="Needs a look" /> : <span className="size-4 shrink-0" />}
+      {bad ? <TriangleAlert className="size-4 shrink-0 text-warn" role="img" aria-label="Needs a look" /> : <span className="size-4 shrink-0" />}
       <span className="min-w-0 flex-1">{label}</span>
       <span className="shrink-0 text-right tabular-nums text-muted-foreground">{value}</span>
     </li>

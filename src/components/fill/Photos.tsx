@@ -19,7 +19,7 @@ export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRe
               <img src={url} alt="" className="size-full object-cover" />
             </button>
             {onRemove ? (
-              <button type="button" onClick={() => onRemove(i)} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full border bg-background shadow-card">
+              <button type="button" onClick={() => onRemove(i)} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 flex size-6 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 items-center justify-center rounded-full border bg-background shadow-card">
                 <X className="size-3.5" />
               </button>
             ) : null}

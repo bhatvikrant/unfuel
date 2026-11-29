@@ -77,7 +77,7 @@ export const chooseCustom = mutation({
     const userId = await requireUserId(ctx);
     return await idempotent(ctx, userId, clientKey, async () => {
       const customName = cut(name, 80);
-      if (!customName) throw new ConvexError("Type the station's name");
+      if (!customName) throw new ConvexError("Type the station’s name");
       const fill = fillUpId ? await own(ctx, userId, fillUpId) : null;
       const id = await ctx.db.insert("stations", { userId, customName, ...fixOf(fill) });
       if (fill) await ctx.db.patch("fillUps", fill._id, { stationId: id, stationSetBy: "user" });

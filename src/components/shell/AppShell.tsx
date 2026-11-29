@@ -62,13 +62,15 @@ function Shell() {
   if (welcome) return <VehicleFlow first vehicle={fuel.vehicle ?? undefined} onClose={() => setWelcome(false)} />;
 
   const several = fuel.vehicles.filter((v) => !v.deletedAt).length > 1;
+  // the add-a-vehicle flow (pages/VehicleFlow.tsx) covers the whole screen: what is under it takes no focus
+  const covered = pathname.startsWith("/vehicles/");
   // weight never changes with state (the label would shift): colour and the tint say which page is open
   const link = (active: boolean) => cn("flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-150", active ? "bg-muted text-foreground" : "text-muted-foreground hover:bg-muted/60 hover:text-foreground");
   return (
-    <div className="page-pattern flex min-h-dvh bg-background">
-      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-ring">Skip to content</a>
+    <div className="page-pattern safe-x flex min-h-dvh bg-background">
+      <a href="#main" inert={covered} className="sr-only outline-none focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:ring-2 focus:ring-ring">Skip to content</a>
       {/* its own paper, so a page pattern stops at the sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col self-start border-r bg-background px-3 py-4 md:flex">
+      <aside inert={covered} className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col self-start border-r bg-background px-3 py-4 md:flex">
         <div className="px-2.5 pb-5"><Logo /></div>
         <Button asChild className="mb-4 h-9 justify-start gap-2.5 px-2.5"><NavLink to="/add"><Plus className="size-4" /> Add fill-up</NavLink></Button>
         <nav aria-label="Main" className="flex flex-col gap-0.5">
@@ -108,7 +110,7 @@ function Shell() {
       <main id="main" tabIndex={-1} className="min-w-0 flex-1 pb-[calc(var(--tabbar-h)+1.5rem)] outline-none md:pb-6">
         <Outlet />
       </main>
-      <nav aria-label="Tabs" className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 backdrop-blur-md md:hidden">
+      <nav aria-label="Tabs" inert={covered} className="safe-bottom safe-x fixed inset-x-0 bottom-0 z-40 border-t bg-background/85 backdrop-blur-md md:hidden">
         {/* on the bar, which is fixed: the page under it does not move when this comes and goes */}
         <SyncStrip />
         <div className="grid h-14 grid-cols-5">

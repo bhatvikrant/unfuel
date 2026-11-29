@@ -59,13 +59,13 @@ export function StationsPage() {
             </div>
           </Card>
         ) : null}
-        {!list.length ? <Empty title="No stations yet">A finished fill-up with a location, or a bill that names the station, adds it here.</Empty> : (
+        {!list.length ? (f.stationsReady ? <Empty title="No stations yet">A finished fill-up with a location, or a bill that names the station, adds it here.</Empty> : null) : (
           <Card className="p-0">
             <div className="divide-y">
               {list.map((s) => {
                 const fig = figures.get(s._id);
                 return (
-                  <Link key={s._id} to={`/stations/${s._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 hover:bg-muted/60">
+                  <Link key={s._id} to={`/stations/${s._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
                     <span className="chip size-8 text-muted-foreground"><MapPin className="size-4" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{stationName(s)}</div>
@@ -99,7 +99,7 @@ export function StationPage() {
   const goBack = useGoBack();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
-  if (f.loading) return <PageHeader title="Station" back="/stations" />;
+  if (f.loading || (!station && !f.stationsReady)) return <PageHeader title="Station" back="/stations" />;
   if (!station) return <><PageHeader title="Station" back="/stations" /><Empty title="This station is not here" /></>;
 
   const fig = f.stationFigures.find((x) => x.stationId === id);
@@ -133,8 +133,8 @@ export function StationPage() {
   return (
     <>
       <PageHeader title="Station" back="/stations" right={<>
-        <Button variant="ghost" size="icon" aria-label="Rename station" onClick={() => { setName(station.customName ?? ""); setEditing(true); }}><Pencil className="size-4" /></Button>
-        <Button variant="ghost" size="icon" aria-label="Delete station" onClick={() => void del()}><Trash2 className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="pointer-coarse:after:-right-0.5" aria-label="Rename station" onClick={() => { setName(station.customName ?? ""); setEditing(true); }}><Pencil className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="pointer-coarse:after:-left-0.5" aria-label="Delete station" onClick={() => void del()}><Trash2 className="size-4" /></Button>
       </>} />
       <Page className="space-y-4">
         <Card className="space-y-2">
@@ -160,8 +160,10 @@ export function StationPage() {
             <DialogTitle>Rename station</DialogTitle>
             <DialogDescription>Your own name for it, on every fill-up here. Leave it empty to go back to the name from Google Maps or the bill.</DialogDescription>
           </DialogHeader>
-          <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={stationName({ ...station, customName: undefined })} aria-label="Station name" />
-          <DialogFooter><Button onClick={() => void save()}>Save</Button></DialogFooter>
+          <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={stationName({ ...station, customName: undefined })} aria-label="Station name" />
+            <DialogFooter><Button type="submit">Save</Button></DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </>
