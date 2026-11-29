@@ -29,6 +29,8 @@ export type Stretch = {
   /** The fill-up the stretch ends at: its figure is shown on that fill-up. */
   id: string;
   fromId: string;
+  /** The days the stretch ran between: the dates of its two fill-ups. */
+  fromDate: string;
   date: string;
   distanceM: number;
   fuelMilli: number;
@@ -75,7 +77,7 @@ export function stretches(input: Fill[]): Stretch[] {
   const emit = (a: number, b: number, exact: boolean) => {
     const { fuelMilli, costMinor } = exact ? sum(a + 1, b) : sum(a, b - 1);
     const distanceM = fills[b].odometerM! - fills[a].odometerM!;
-    if (fuelMilli > 0 && distanceM > 0) out.push({ id: fills[b].id, fromId: fills[a].id, date: fills[b].date, distanceM, fuelMilli, costMinor, exact, stationId: fills[a].stationId });
+    if (fuelMilli > 0 && distanceM > 0) out.push({ id: fills[b].id, fromId: fills[a].id, fromDate: fills[a].date, date: fills[b].date, distanceM, fuelMilli, costMinor, exact, stationId: fills[a].stationId });
   };
   let k = 0;
   while (k < anchors.length - 1) {
@@ -133,18 +135,87 @@ export function dip(list: Stretch[]): Dip | null {
   return null;
 }
 
-export type Month = { month: string; spendMinor: number; fuelMilli: number; distanceM: number; fills: number };
+const dayNumber = (date: string) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86_400_000;
+const dateOf = (dayNo: number) => new Date(dayNo * 86_400_000).toISOString().slice(0, 10);
 
-/** Spend and fuel by the month of the fill-up; distance by the month a stretch ended in. Oldest first, no gaps filled. */
-export function months(fills: Fill[], list: Stretch[]): Month[] {
+export type Month = { month: string; spendMinor: number; fuelMilli: number; distanceM: number; costMinor: number; fills: number };
+
+/**
+ * Per calendar month, oldest first, every month from the first fill-up to the last.
+ *  - spendMinor, fuelMilli, fills: by the date of the fill-up (what was paid that month).
+ *  - distanceM, costMinor: what was ridden and burnt that month. A stretch's distance, and a fill-up's
+ *    cost, are spread evenly over the days since the fill-up before, so a month with no fill-up has its
+ *    share. The first fill-up's cost is in no month: its fuel was burnt before the record began.
+ */
+export function months(input: Fill[], list: Stretch[]): Month[] {
+  const fills = sortFills(input);
   const by = new Map<string, Month>();
-  const at = (m: string) => by.get(m) ?? by.set(m, { month: m, spendMinor: 0, fuelMilli: 0, distanceM: 0, fills: 0 }).get(m)!;
-  for (const f of fills) { const m = at(f.date.slice(0, 7)); m.spendMinor += f.amountMinor; m.fuelMilli += f.quantityMilli; m.fills++; }
-  for (const s of list) at(s.date.slice(0, 7)).distanceM += s.distanceM;
-  return [...by.values()].sort((a, b) => a.month.localeCompare(b.month));
+  const at = (m: string) => by.get(m) ?? by.set(m, { month: m, spendMinor: 0, fuelMilli: 0, distanceM: 0, costMinor: 0, fills: 0 }).get(m)!;
+  const spread = (from: string, to: string, add: (m: Month, share: number) => void) => {
+    const first = dayNumber(from), days = Math.max(1, dayNumber(to) - first);
+    for (let i = 0; i < days; i++) add(at(dateOf(first + i).slice(0, 7)), 1 / days);
+  };
+  fills.forEach((f, i) => {
+    const m = at(f.date.slice(0, 7)); m.spendMinor += f.amountMinor; m.fuelMilli += f.quantityMilli; m.fills++;
+    if (i) spread(fills[i - 1].date, f.date, (x, share) => { x.costMinor += f.amountMinor * share; });
+  });
+  for (const s of list) spread(s.fromDate, s.date, (x, share) => { x.distanceM += s.distanceM * share; });
+  return [...by.values()].sort((a, b) => a.month.localeCompare(b.month))
+    .map((m) => ({ ...m, distanceM: Math.round(m.distanceM), costMinor: Math.round(m.costMinor) }));
 }
 
-const dayNumber = (date: string) => Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / 86_400_000;
+/** An average month, in days. */
+export const MONTH_DAYS = 365 / 12;
+
+/**
+ * What fuel costs per day between the first and last of these fill-ups. The first one's cost is
+ * left out: a fill-up pays for the road since the one before.
+ */
+export function running(input: Fill[]): { perDayMinor: number; since: string } | null {
+  const fills = sortFills(input);
+  const days = fills.length > 1 ? dayNumber(fills[fills.length - 1].date) - dayNumber(fills[0].date) : 0;
+  return days > 0 ? { perDayMinor: fills.slice(1).reduce((n, f) => n + f.amountMinor, 0) / days, since: fills[0].date } : null;
+}
+
+const NEXT_GAPS = 3;
+/** The day the next fill-up is likely: the last one plus the average of the last three gaps. Null before two gaps. */
+export function nextFill(input: Fill[]): string | null {
+  const fills = sortFills(input).slice(-(NEXT_GAPS + 1));
+  if (fills.length < 3) return null;
+  const first = dayNumber(fills[0].date), last = dayNumber(fills[fills.length - 1].date);
+  return dateOf(last + Math.round((last - first) / (fills.length - 1)));
+}
+
+const LOW_BASE_MIN = 3;
+export type LowTank = { drop: number; latest: Stretch; base: Rate };
+/**
+ * The newest tank, when it is exact and 10% or more below the up-to-five before it. One low tank
+ * shows months before `dip` can for a rider who fills up rarely. An estimate is too rough to judge alone.
+ */
+export function lowTank(list: Stretch[]): LowTank | null {
+  const latest = list[list.length - 1];
+  const before = list.slice(-1 - HEADLINE_STRETCHES, -1);
+  if (!latest?.exact || before.length < LOW_BASE_MIN) return null;
+  const base = total(before)!;
+  const drop = 1 - kmPerUnit(latest) / kmPerUnit(base);
+  return drop >= DIP_AT ? { drop, latest, base } : null;
+}
+
+const PRICE_MOVED = 0.005;
+/**
+ * The latest change of price: back from the newest fill-up to the first priced 0.5% or more away.
+ * `since` is the first fill-up at about today's price; perUnitMinor is the change per litre.
+ */
+export function priceChange(input: Fill[]): { since: string; move: number; perUnitMinor: number } | null {
+  const priced = sortFills(input).filter((f) => f.quantityMilli > 0 && f.amountMinor > 0)
+    .map((f) => ({ date: f.date, price: f.amountMinor / (f.quantityMilli / 1000) }));
+  const now = priced[priced.length - 1];
+  for (let i = priced.length - 2; i >= 0; i--) {
+    const move = now.price / priced[i].price - 1;
+    if (Math.abs(move) >= PRICE_MOVED) return { since: priced[i + 1].date, move, perUnitMinor: now.price - priced[i].price };
+  }
+  return null;
+}
 
 export type Facts = {
   spendMinor: number;

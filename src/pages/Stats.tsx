@@ -5,13 +5,13 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Scatter, XAxis, YAxis } from "recharts";
-import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, total, type Stretch } from "@convex/lib/mileage";
+import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, MONTH_DAYS, priceChange, running, total, type Stretch } from "@convex/lib/mileage";
 import { currencyDecimals } from "@convex/lib/money";
 import { Card, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { day, km, mileage, mileageUnit, mileageValue, money, moneyShort, monthShort, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
+import { day, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyWhole, monthName, monthShort, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 
 const PERIODS = [{ key: "3m", label: "3 months", months: 3 }, { key: "12m", label: "12 months", months: 12 }, { key: "all", label: "All", months: 0 }] as const;
@@ -89,15 +89,14 @@ export default function StatsPage() {
     return { label: day(s.date), exact: s.exact ? mileageValue(s, f.unit) : null, estimate: s.exact ? null : mileageValue(s, f.unit), average: mileageValue(total(window)!, f.unit), cost: costPerKm(s) / one, s };
   });
   const prices = [...fills].sort((a, b) => a.date.localeCompare(b.date)).filter((x) => x.quantityMilli > 0).map((x) => ({ label: day(x.date), value: x.amountMinor / (x.quantityMilli / 1000) / one }));
-  const monthly = months.map((m) => ({ label: monthShort(m.month), spend: m.spendMinor / one, distance: m.distanceM / 1000 }));
+  const monthly = months.map((m) => ({ label: monthShort(m.month), name: monthName(m.month), cost: m.costMinor / one, distance: m.distanceM / 1000 }));
+  const run = running(fills);
+  const moved = priceChange(fills);
   const overall = total(list);
   const spend = fills.reduce((n, x) => n + x.amountMinor, 0);
   const litres = fills.reduce((n, x) => n + x.quantityMilli, 0);
   const best = [...list].sort((a, b) => kmPerUnit(b) - kmPerUnit(a))[0] as Stretch | undefined;
   const worst = [...list].sort((a, b) => kmPerUnit(a) - kmPerUnit(b))[0] as Stretch | undefined;
-  const thisMonth = f.months.find((m) => m.month === todayISO().slice(0, 7));
-  const lastMonth = f.months.find((m) => m.month === since(1).slice(0, 7));
-  const change = thisMonth && lastMonth?.spendMinor ? thisMonth.spendMinor / lastMonth.spendMinor - 1 : null;
 
   return (
     <>
@@ -137,36 +136,40 @@ export default function StatsPage() {
         )}
 
         {prices.length > 1 ? (
-          <Chart title={`Price per ${UNIT[f.fuel]}`} value={money(prices[prices.length - 1].value * one, f.currency)}>
+          <Chart
+            title={`Price per ${UNIT[f.fuel]}`}
+            hint={moved ? `${percent(moved.move)} ${moved.move > 0 ? "dearer" : "cheaper"} since ${day(moved.since)}: about ${moneyWhole(Math.abs(moved.perUnitMinor) * (litres / fills.length / 1000), f.currency)} ${moved.move > 0 ? "more" : "less"} for your usual ${quantity(litres / fills.length, f.fuel)}.` : undefined}
+            value={money(prices[prices.length - 1].value * one, f.currency)}
+          >
             <ComposedChart data={prices} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
               <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
               <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={money(payload[0].payload.value * one, f.currency)} /> : null)} />
               {fade("fade-price", "var(--brand)")}
-              <Area dataKey="value" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-price)" dot={false} {...draw} />
+              <Area dataKey="value" type="stepAfter" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-price)" dot={false} {...draw} />
             </ComposedChart>
           </Chart>
         ) : null}
 
-        {monthly.length ? (
+        {monthly.some((m) => m.cost) ? (
           <>
-            <Chart title="Spend per month" value={moneyShort(spend, f.currency)}>
+            <Chart title="Fuel cost per month" hint="Each fill-up spread over the days since the one before, so a month with no fill-up still counts." value={run ? `${moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency)}/month` : undefined}>
               <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
                 <YAxis {...axis} width={44} tickFormatter={tick} />
-                <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={moneyShort(payload[0].payload.spend * one, f.currency)} /> : null)} />
-                <Bar dataKey="spend" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
+                <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.name} value={moneyWhole(payload[0].payload.cost * one, f.currency)} /> : null)} />
+                <Bar dataKey="cost" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
               </BarChart>
             </Chart>
             {monthly.some((m) => m.distance) ? (
-              <Chart title="Distance per month" value={overall ? km(overall.distanceM) : undefined}>
+              <Chart title="Distance per month" hint="Each tank's distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined}>
                 <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
                   <YAxis {...axis} width={44} tickFormatter={tick} />
-                  <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={km(payload[0].payload.distance * 1000)} /> : null)} />
+                  <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.name} value={km(payload[0].payload.distance * 1000)} /> : null)} />
                   <Bar dataKey="distance" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
                 </BarChart>
               </Chart>
@@ -182,7 +185,6 @@ export default function StatsPage() {
           {worst && list.length > 1 ? <Fact label="Worst tank" value={mileage(worst, f.unit, f.fuel)} sub={day(worst.date)} /> : null}
           {f.facts.avgDistanceM ? <Fact label="Between fill-ups" value={km(f.facts.avgDistanceM)} sub={f.facts.avgDays ? `every ${Math.round(f.facts.avgDays)} days` : undefined} /> : null}
           {f.facts.avgFillMinor ? <Fact label="Usual fill-up" value={moneyShort(f.facts.avgFillMinor, f.currency)} /> : null}
-          {change !== null ? <Fact label="This month against last" value={`${percent(change)} ${change >= 0 ? "more" : "less"}`} /> : null}
           {f.vehicle?.tankMilli && f.headline ? <Fact label="Range on a full tank" value={`about ${km(kmPerUnit(f.headline) * f.vehicle.tankMilli)}`} /> : null}
           <Fact label="CO₂ from this fuel" value={`about ${Math.round((litres / 1000) * CO2_KG_PER_UNIT[f.fuel])} kg`} />
         </Card>
