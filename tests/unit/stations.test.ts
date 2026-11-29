@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { billConfirms, billDenies, brandOf, haversineM, lastPlace, locatedThen, nearestOwn, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
+import { billConfirms, billDenies, brandOf, haversineM, lastPlace, locatedThen, nearestOwn, ownByBill, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
 
 test("a search looks around the fill-up, else the rider, else where they last filled up", () => {
   const fill = { lat: 1, lng: 1 }, device = { lat: 2, lng: 2 }, last = { lat: 3, lng: 3 };
@@ -36,15 +36,43 @@ test("where the rider last filled up: the latest fill-up whose station has a pla
 
 const c = (placeId: string, name: string, distanceM?: number): Candidate => ({ placeId, name, distanceM });
 
-test("a location counts for the station only when it is from the fill-up's day, give or take one", () => {
-  expect(locatedThen("2026-11-29", "2026-11-29")).toBe(true);
-  // a bill photographed past midnight, or a phone in another time zone
-  expect(locatedThen("2026-11-28", "2026-11-29")).toBe(true);
-  expect(locatedThen("2026-11-30", "2026-11-29")).toBe(true);
-  expect(locatedThen("2026-11-27", "2026-11-29")).toBe(false);
-  expect(locatedThen("2025-05-18", "2026-11-29")).toBe(false);
-  // fill-ups from before the day was kept
-  expect(locatedThen("2025-05-18", undefined)).toBe(true);
+test("a location counts for the station only when it was fixed when the fuel was bought", () => {
+  // both times known: within half an hour, across midnight too
+  expect(locatedThen({ date: "2026-11-29", time: "12:42", locatedOn: "2026-11-29T12:50" })).toBe(true);
+  expect(locatedThen({ date: "2026-11-29", time: "12:42", locatedOn: "2026-11-29T13:12" })).toBe(true);
+  expect(locatedThen({ date: "2026-11-29", time: "12:42", locatedOn: "2026-11-29T13:24" })).toBe(false);
+  expect(locatedThen({ date: "2026-11-29", time: "12:42", locatedOn: "2026-11-29T19:30" })).toBe(false);
+  expect(locatedThen({ date: "2026-11-29", time: "23:50", locatedOn: "2026-11-30T00:05" })).toBe(true);
+  expect(locatedThen({ date: "2025-05-18", time: "12:42", locatedOn: "2026-11-29T12:42" })).toBe(false);
+  // only the days known: the same day, give or take one (a bill photographed past midnight, a phone in another time zone)
+  expect(locatedThen({ date: "2026-11-29", locatedOn: "2026-11-29T19:30" })).toBe(true);
+  expect(locatedThen({ date: "2026-11-28", time: "12:42", locatedOn: "2026-11-29" })).toBe(true);
+  expect(locatedThen({ date: "2026-11-27", locatedOn: "2026-11-29" })).toBe(false);
+  expect(locatedThen({ date: "2025-05-18", locatedOn: "2026-11-29" })).toBe(false);
+  // a bill that prints no time, dated the day before it was photographed: only just past midnight
+  expect(locatedThen({ date: "2026-11-28", locatedOn: "2026-11-29T00:40" })).toBe(true);
+  expect(locatedThen({ date: "2026-11-28", locatedOn: "2026-11-29T09:15" })).toBe(false);
+  expect(locatedThen({ date: "2026-11-28", locatedOn: "2026-11-29T19:30" })).toBe(false);
+  // dated the day after, on a phone whose clock is behind: still counts
+  expect(locatedThen({ date: "2026-11-30", locatedOn: "2026-11-29T23:50" })).toBe(true);
+  // fill-ups from before the time was kept
+  expect(locatedThen({ date: "2025-05-18", time: "12:42" })).toBe(true);
+});
+
+test("the rider's own station by the bill's name, for a fill-up with no location to go by", () => {
+  const noida = { id: "a", billName: "LT. VIJYANT MOTORS", billBrand: "HP", billAddress: "SEC. 41 NOIDA" };
+  const sai = { id: "b", billName: "Sri Sai Fuel Station", billBrand: "Indian Oil" };
+  const picked = { id: "c", googleName: "HP Petrol Pump" };
+  expect(ownByBill([sai, picked, noida], { name: "Lt Vijyant Motors", brand: "HP" })?.id).toBe("a");
+  expect(ownByBill([sai, picked, noida], { name: "SRI SAI FUELS", brand: "Indian Oil" })?.id).toBe("b");
+  // another oil company, a name that is only partly the same, or no name: none
+  expect(ownByBill([noida], { name: "LT. VIJYANT MOTORS", brand: "Indian Oil" })).toBeNull();
+  expect(ownByBill([noida], { name: "Vijyant Motors", brand: "HP" })).toBeNull();
+  expect(ownByBill([noida, picked], { brand: "HP" })).toBeNull();
+  // two of one name: the one at the bill's address, else the first
+  const other = { id: "d", billName: "LT. VIJYANT MOTORS", billBrand: "HP", billAddress: "MG ROAD PUNE" };
+  expect(ownByBill([other, noida], { name: "LT. VIJYANT MOTORS", brand: "HP", address: "SEC.41 NOIDA" })?.id).toBe("a");
+  expect(ownByBill([other, noida], { name: "LT. VIJYANT MOTORS", brand: "HP" })?.id).toBe("d");
 });
 
 test("distance between two points", () => {
