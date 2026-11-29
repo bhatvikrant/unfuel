@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
-import { dip, facts, headline, months, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
+import { dip, facts, headline, lowTank, months, nextFill, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
 import { useQuery } from "./convex";
 import type { LocalFill, Settings, Station, Vehicle } from "@/offline/overlay";
 
@@ -51,6 +51,9 @@ function useCompute() {
       headline: headline(list),
       overall: total(list),
       dip: dip(list),
+      low: lowTank(list),
+      /** The day the next fill-up is likely, "YYYY-MM-DD". */
+      next: nextFill(done),
       months: months(done, list),
       facts: facts(done, list),
       stationFigures: stationFigures(done, list),

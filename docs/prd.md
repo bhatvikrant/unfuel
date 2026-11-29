@@ -130,23 +130,25 @@ Charts (Stats screen, per vehicle, for 3 months, 12 months or all time):
 
 - Mileage per fill-up with the rolling average as a line; estimates drawn lighter than exact figures
 - Cost per km over time
-- Price per litre over time
-- Spend per month
-- Distance per month
+- Price per litre over time, drawn as steps, with what the latest change adds to a usual fill-up
+- Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share
+- Distance per month: each tank's distance spread over the days it lasted
 
 Facts:
 
 - Total spent, litres and distance
 - Best and worst tank
 - Average distance and days between fill-ups, average fill amount
-- This month against last month
 - Estimated range on a full tank (when tank size is set)
 - About how much CO₂ the fuel produced
+
+Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year. Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps).
 
 Insights, shown as cards on Home when they apply:
 
 - **Mileage is dropping.** When the average of the last three stretches is 10% or more below the average of the stretches before them, say so, say since when, and suggest the usual causes (tyre pressure, air filter, service due, a change of route). The dip is marked on the mileage chart.
 - **Mileage recovered** after a dip.
+- **One low tank.** When the newest exact tank is 10% or more below the up-to-five before it, and no dip is showing: a rider who fills up rarely would wait months for three low stretches.
 - **Fuel got dearer or cheaper** since the last fill-up, and what that adds per month at the rider's usual distance.
 - **Station comparison** (section 10).
 
