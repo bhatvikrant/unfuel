@@ -42,7 +42,7 @@ function whole(n: number | undefined, max: number, what: string): number | undef
 function checkPlace(p: { lat?: number; lng?: number; accuracyM?: number; locationSource?: Doc<"fillUps">["locationSource"]; locatedOn?: string }) {
   if (p.lat === undefined || p.lng === undefined) return {};
   if (!(Math.abs(p.lat) <= 90) || !(Math.abs(p.lng) <= 180)) throw new ConvexError("That location does not look right");
-  return { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM !== undefined && p.accuracyM >= 0 ? Math.round(p.accuracyM) : undefined, locationSource: p.locationSource ?? "device", locatedOn: p.locatedOn && isRealDate(p.locatedOn) ? p.locatedOn : undefined };
+  return { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM !== undefined && p.accuracyM >= 0 ? Math.round(p.accuracyM) : undefined, locationSource: p.locationSource ?? "device", locatedOn: p.locatedOn && /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(p.locatedOn) && isRealDate(p.locatedOn.slice(0, 10)) ? p.locatedOn : undefined };
 }
 
 /** Each photo must be one the caller uploaded and claimed (convex/files.ts). */
