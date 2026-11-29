@@ -28,7 +28,7 @@ import type { FailedOp } from "@/offline/types";
 
 /** A photo taken within this long counts as taken here and now: the phone's position is where the fill-up was. */
 const RECENT_MS = 10 * 60_000;
-/** `locatedOn` is the day the location is from: the server does not look for the station around one from another day than the bill's. */
+/** `locatedOn` is when the location was fixed ("YYYY-MM-DDTHH:mm", or the day alone): the server does not look for the station around one fixed at another time than the bill's. */
 type Place = { lat: number; lng: number; accuracyM?: number; locationSource: "device" | "photo"; locatedOn?: string };
 
 export default function AddPage() {
@@ -109,8 +109,8 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
     const recent = picked.some((p) => Date.now() - p.takenAt < RECENT_MS);
     const fixNow = recent ? await currentPosition() : null;
     const tagged = picked.find((p) => p.meta.lat !== undefined);
-    if (fixNow) setPlace({ ...fixNow, locationSource: "device", locatedOn: todayISO() });
-    else if (tagged) setPlace({ lat: tagged.meta.lat!, lng: tagged.meta.lng!, locationSource: "photo", locatedOn: tagged.meta.date });
+    if (fixNow) setPlace({ ...fixNow, locationSource: "device", locatedOn: `${todayISO()}T${timeHHmm()}` });
+    else if (tagged) setPlace({ lat: tagged.meta.lat!, lng: tagged.meta.lng!, locationSource: "photo", locatedOn: tagged.meta.date && `${tagged.meta.date}${tagged.meta.time ? `T${tagged.meta.time}` : ""}` });
   }
 
   /** The photos go into the device's own store first: from here on they survive a reload or a lost connection. */
