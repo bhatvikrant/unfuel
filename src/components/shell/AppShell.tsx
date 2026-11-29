@@ -1,4 +1,4 @@
-import { BarChart3, ChevronsUpDown, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck } from "lucide-react";
+import { BarChart3, ChevronsUpDown, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck, Wrench } from "lucide-react";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { hasVehicle } from "@convex/lib/vehicles";
 import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
@@ -23,6 +23,7 @@ const tabs = [
 const shortcuts = [
   { to: "/stations", icon: MapPin, label: "Stations" },
   { to: "/vehicles", icon: Truck, label: "Vehicles" },
+  { to: "/upkeep", icon: Wrench, label: "Upkeep" },
 ];
 
 const under = (pathname: string, pages: string[]) => pages.some((p) => pathname === p || pathname.startsWith(`${p}/`));
@@ -30,7 +31,7 @@ const under = (pathname: string, pages: string[]) => pages.some((p) => pathname 
 function isActive(pathname: string, to: string) {
   if (to === "/") return pathname === "/";
   if (to === "/history") return under(pathname, ["/history", "/fill"]);
-  if (to === "/more") return under(pathname, ["/more", "/stations", "/vehicles", "/admin"]);
+  if (to === "/more") return under(pathname, ["/more", "/stations", "/vehicles", "/upkeep", "/admin"]);
   return under(pathname, [to]);
 }
 

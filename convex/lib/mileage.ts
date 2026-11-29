@@ -275,19 +275,30 @@ export function years(fills: Fill[], list: Stretch[]): Year[] {
 
 /** The odometer figures worth a mention: every 5,000 km. */
 const MILESTONE_M = 5_000_000;
+/** The reading at the fill-up the newest stretch ended at. */
+const lastReading = (fills: Fill[], list: Stretch[]) => fills.find((f) => f.id === list[list.length - 1]?.id)?.odometerM;
+
 /**
- * The next round figure on the odometer, and the day it comes up at the pace of the last five
- * stretches (their distance over the days they ran, so a gap between stretches does not slow it).
+ * The day the odometer reaches a reading, at the pace of the last five stretches (their distance
+ * over the days they ran, so a gap between stretches does not slow it). A reading already passed
+ * gives the day of the last fill-up. Null without a stretch to take the pace from.
  */
-export function milestone(fills: Fill[], list: Stretch[]): { odometerM: number; date: string } | null {
-  const last = list[list.length - 1];
-  const now = fills.find((f) => f.id === last?.id)?.odometerM;
+export function reaches(fills: Fill[], list: Stretch[], odometerM: number): string | null {
+  const now = lastReading(fills, list);
   const recent = list.slice(-HEADLINE_STRETCHES);
   const days = recent.reduce((n, s) => n + stretchDays(s), 0);
   if (now === undefined || days <= 0) return null;
-  const odometerM = (Math.floor(now / MILESTONE_M) + 1) * MILESTONE_M;
   const perDay = total(recent)!.distanceM / days;
-  return { odometerM, date: dateOf(dayNumber(last.date) + Math.ceil((odometerM - now) / perDay)) };
+  return dateOf(dayNumber(list[list.length - 1].date) + Math.max(0, Math.ceil((odometerM - now) / perDay)));
+}
+
+/** The next round figure on the odometer, and the day it comes up. */
+export function milestone(fills: Fill[], list: Stretch[]): { odometerM: number; date: string } | null {
+  const now = lastReading(fills, list);
+  if (now === undefined) return null;
+  const odometerM = (Math.floor(now / MILESTONE_M) + 1) * MILESTONE_M;
+  const date = reaches(fills, list, odometerM);
+  return date ? { odometerM, date } : null;
 }
 
 const RESERVE_MIN_FILLS = 3;

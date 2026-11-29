@@ -4,14 +4,21 @@
  */
 import { useState } from "react";
 import { Link } from "react-router";
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Scatter, XAxis, YAxis } from "recharts";
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, Scatter, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
+import { api } from "@convex/_generated/api";
+import { currencySymbol } from "@convex/lib/currencies";
 import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, milestone, MONTH_DAYS, priceChange, reserve, running, stretchDays, total, years, type Stretch } from "@convex/lib/mileage";
-import { currencyDecimals } from "@convex/lib/money";
+import { currencyDecimals, minorToDecimalString, parseMoney } from "@convex/lib/money";
+import { Field } from "@/components/fill/FillForm";
 import { Card, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { day, dayMonth, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
+import { useMutation } from "@/lib/convex";
+import { day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 
 const PERIODS = [{ key: "3m", label: "3 months", months: 3 }, { key: "12m", label: "12 months", months: 12 }, { key: "all", label: "All", months: 0 }] as const;
@@ -44,7 +51,7 @@ const fade = (id: string, color: string) => (
 );
 const tick = (n: number) => (Math.abs(n) >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n * 10) / 10));
 
-function Chart({ title, hint, value, children }: { title: string; hint?: string; value?: string; children: React.ReactElement }) {
+function Chart({ title, hint, value, footer, children }: { title: string; hint?: string; value?: string; footer?: React.ReactNode; children: React.ReactElement }) {
   return (
     <Card>
       <div className="flex min-w-0 items-baseline justify-between gap-3">
@@ -54,6 +61,7 @@ function Chart({ title, hint, value, children }: { title: string; hint?: string;
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {/* the chart takes its width from the card and never pushes it wider */}
       <ChartContainer config={config} className="mt-3 h-48 w-full min-w-0 touch-pan-y">{children}</ChartContainer>
+      {footer}
     </Card>
   );
 }
@@ -71,8 +79,45 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
+/** The vehicle's monthly fuel budget: one figure, set or cleared. Empty clears it. Mounted while open, so the box starts from the budget as it stands. */
+function BudgetDialog({ onClose }: { onClose: () => void }) {
+  const f = useFuel();
+  const update = useMutation(api.vehicles.update);
+  const [text, setText] = useState(f.vehicle?.budgetMinor ? minorToDecimalString(f.vehicle.budgetMinor, f.currency) : "");
+
+  async function save() {
+    if (!f.vehicle) return;
+    const budgetMinor = text.trim() ? parseMoney(text, f.currency) : null;
+    if (text.trim() && !budgetMinor) return void toast.error("That budget does not look right");
+    try {
+      await update({ id: f.vehicle._id, budgetMinor });
+      onClose();
+    } catch (e) {
+      toast.error(errorText(e));
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Monthly fuel budget</DialogTitle>
+          <DialogDescription>What you mean to spend on fuel for {f.vehicle?.name ?? "this vehicle"} in a month. The chart marks it, and counts the months that went over. Leave it empty for no budget.</DialogDescription>
+        </DialogHeader>
+        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+          <Field label={`Budget per month (${currencySymbol(f.currency)})`}>
+            <Input value={text} inputMode="decimal" autoComplete="off" className="tabular" placeholder="600" onChange={(e) => setText(e.target.value)} aria-label={`Monthly fuel budget in ${currencySymbol(f.currency)}`} />
+          </Field>
+          <DialogFooter><Button type="submit">Save</Button></DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export default function StatsPage() {
   const f = useFuel();
+  const [budgeting, setBudgeting] = useState(false);
   const [period, setPeriod] = useState<PeriodKey>("12m");
   const from = since(PERIODS.find((p) => p.key === period)!.months);
   const list = f.stretches.filter((s) => s.date >= from);
@@ -100,6 +145,11 @@ export default function StatsPage() {
   const first = f.done[f.done.length - 1]?.date, last = f.done[0]?.date;
   const reach = milestone(f.done, f.stretches);
   const left = f.vehicle?.tankMilli ? reserve(f.done, f.vehicle.tankMilli) : null;
+  const budget = f.vehicle?.budgetMinor;
+  const over = budget ? monthly.filter((m) => m.cost * one > budget).length : 0;
+  // costs other than fuel in the period (Upkeep), for what the vehicle costs all in
+  const upkeep = f.upkeep.filter((u) => u.date >= from && u.amountMinor);
+  const other = upkeep.reduce((n, u) => n + (u.amountMinor ?? 0), 0);
   const overall = total(list);
   const spend = fills.reduce((n, x) => n + x.amountMinor, 0);
   const litres = fills.reduce((n, x) => n + x.quantityMilli, 0);
@@ -175,11 +225,23 @@ export default function StatsPage() {
 
         {monthly.some((m) => m.cost) ? (
           <>
-            <Chart title="Fuel cost per month" hint="Each fill-up spread over the days since the one before, so a month with no fill-up still counts." value={run ? `${moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency)}/month` : undefined}>
+            <Chart
+              title="Fuel cost per month"
+              hint="Each fill-up spread over the days since the one before, so a month with no fill-up still counts."
+              value={run ? `${moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency)}/month` : undefined}
+              footer={(
+                <p className="mt-3 text-xs text-muted-foreground">
+                  {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${moneyWhole(budget, f.currency)} budget, the dashed line. ` : null}
+                  <button type="button" className="font-medium text-foreground underline underline-offset-2" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
+                </p>
+              )}
+            >
               <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
                 <YAxis {...axis} width={44} tickFormatter={tick} />
+                {/* the axis stretches to the budget, so its line is on the chart even when no month came near it */}
+                {budget ? <ReferenceLine y={budget / one} stroke="var(--muted-foreground)" strokeDasharray="4 4" ifOverflow="extendDomain" /> : null}
                 <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.name} value={moneyWhole(payload[0].payload.cost * one, f.currency)} /> : null)} />
                 <Bar dataKey="cost" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
               </BarChart>
@@ -218,6 +280,8 @@ export default function StatsPage() {
         <Card className="divide-y py-2">
           <Fact label="Spent" value={moneyShort(spend, f.currency)} sub={`${fills.length} ${fills.length === 1 ? "fill-up" : "fill-ups"}`} />
           <Fact label="Fuel" value={quantity(litres, f.fuel)} />
+          {other ? <Fact label="Other costs" value={moneyShort(other, f.currency)} sub={`${upkeep.length} ${upkeep.length === 1 ? "entry" : "entries"}`} /> : null}
+          {other && overall ? <Fact label="All in, per km" value={perKm({ ...overall, costMinor: overall.costMinor + other }, f.currency)} sub="fuel and other costs" /> : null}
           {overall ? <Fact label="Distance" value={km(overall.distanceM)} /> : null}
           {best && list.length > 1 ? <Fact label="Best tank" value={mileage(best, f.unit, f.fuel)} sub={day(best.date)} /> : null}
           {worst && list.length > 1 ? <Fact label="Worst tank" value={mileage(worst, f.unit, f.fuel)} sub={day(worst.date)} /> : null}
@@ -234,6 +298,7 @@ export default function StatsPage() {
           </p>
         ) : null}
       </Page>
+      {budgeting ? <BudgetDialog onClose={() => setBudgeting(false)} /> : null}
     </>
   );
 }

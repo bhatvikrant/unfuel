@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { brandFigures, costPerKm, dip, facts, headline, kmPerUnit, lowTank, milestone, months, nextFill, priceChange, reserve, running, stationFigures, stretchDays, stretches, total, years, type Fill } from "@convex/lib/mileage";
+import { brandFigures, costPerKm, dip, facts, headline, kmPerUnit, lowTank, milestone, months, nextFill, priceChange, reaches, reserve, running, stationFigures, stretchDays, stretches, total, years, type Fill } from "@convex/lib/mileage";
 import { stationBrand } from "@convex/lib/stations";
 
 let n = 0;
@@ -203,6 +203,9 @@ test("the next 5,000 km on the odometer, at the pace of the recent stretches", (
   const fills = [fill("2026-01-01", 4000, 10, 1000, full), fill("2026-01-11", 4400, 10, 1000, full), fill("2026-01-21", 4800, 10, 1000, full)];
   // 40 km a day, 200 km to go
   expect(milestone(fills, stretches(fills))).toEqual({ odometerM: 5_000_000, date: "2026-01-26" });
+  // any reading: 80 km more is two days on; one already passed is the day of the last fill-up
+  expect(reaches(fills, stretches(fills), 4_880_000)).toBe("2026-01-23");
+  expect(reaches(fills, stretches(fills), 4_500_000)).toBe("2026-01-21");
   expect(milestone(fills.slice(0, 1), [])).toBeNull();
 });
 
