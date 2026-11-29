@@ -37,10 +37,28 @@ export function StationsPage() {
   const figures = new Map(f.stationFigures.map((x) => [x.stationId, x]));
   // Only stations this vehicle has filled up at: one with no visit has nothing to show here. Most visited first: the ones worth comparing.
   const list = f.stations.filter((s) => figures.get(s._id)?.visits).sort((a, b) => figures.get(b._id)!.visits - figures.get(a._id)!.visits || stationName(a).localeCompare(stationName(b)));
+  // by oil company, once there are two to set side by side: one station rarely has enough fill-ups, a company does sooner
+  const brands = [...f.brandFigures].sort((a, b) => b.visits - a.visits || a.brand.localeCompare(b.brand));
   return (
     <>
       <PageHeader title="Stations" back="/more" />
       <Page className="space-y-4">
+        {brands.length > 1 ? (
+          <Card className="p-0">
+            <h2 className="px-4 pt-3 text-sm font-medium">By oil company</h2>
+            <div className="divide-y">
+              {brands.map((b) => (
+                <div key={b.brand} className="flex min-w-0 items-baseline justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{b.brand}</div>
+                    <div className="truncate text-xs text-muted-foreground">{b.rate && b.versus !== null ? `${mileage(b.rate, f.unit, f.fuel)}, ${versus(b.versus)}` : `Mileage shows from ${STATION_MIN_FILLS} fill-ups`}</div>
+                  </div>
+                  <div className="shrink-0 text-xs tabular text-muted-foreground">{b.visits} {b.visits === 1 ? "fill-up" : "fill-ups"}</div>
+                </div>
+              ))}
+            </div>
+          </Card>
+        ) : null}
         {!list.length ? <Empty title="No stations yet">A finished fill-up with a location, or a bill that names the station, adds it here.</Empty> : (
           <Card className="p-0">
             <div className="divide-y">
