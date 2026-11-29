@@ -10,14 +10,18 @@ export function useSyncText(): { text: string; offline: boolean } | null {
   return null;
 }
 
-/** A thin strip under the header while offline or syncing, so a rider at a pump with no signal knows nothing is lost. */
+/**
+ * A quiet line while offline or syncing, so a rider at a pump with no signal knows nothing is lost. It lives in
+ * the fixed chrome (a strip on the phone's tab bar, a row in the desktop sidebar), never in the page's flow:
+ * coming and going, it moves nothing.
+ */
 export function SyncStrip({ className }: { className?: string }) {
   const s = useSyncText();
   if (!s) return null;
   return (
-    <div role="status" className={cn("flex items-center justify-center gap-1.5 bg-muted px-3 py-1 text-xs text-muted-foreground", className)}>
-      {s.offline ? <CloudOff className="size-3.5 shrink-0" /> : <RefreshCw className="size-3.5 shrink-0 animate-spin" />}
-      <span className="truncate">{s.text}{s.offline ? ". Changes are kept on this device." : ""}</span>
+    <div role="status" className={cn("flex items-center justify-center gap-1.5 bg-muted px-3 py-1 text-xs text-muted-foreground md:items-start md:justify-start md:gap-2.5 md:bg-transparent md:px-2.5 md:py-1.5", className)}>
+      {s.offline ? <CloudOff className="size-3.5 shrink-0 md:mt-px md:size-4" /> : <RefreshCw className="size-3.5 shrink-0 animate-spin md:mt-px md:size-4" />}
+      <span className="min-w-0 truncate tabular md:whitespace-normal">{s.text}{s.offline ? ". Changes are kept on this device." : ""}</span>
     </div>
   );
 }

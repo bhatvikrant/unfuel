@@ -19,11 +19,25 @@ export function haversineM(a: LatLng, b: LatLng): number {
   return 2 * 6_371_000 * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
+/** A rider is taken to be still at the pump this long after the bill was printed. */
+const STILL_THERE_MS = 30 * 60_000;
+
 /**
- * Whether a fill-up's location is from the day of the fill-up, give or take one. One fixed on
- * another day is where an old bill was photographed or added, not where its station is.
+ * Whether a fill-up's location was fixed when the fuel was bought, so that it says where the
+ * station is. `locatedOn` is when it was fixed, "YYYY-MM-DD" or "YYYY-MM-DDTHH:mm" on the rider's
+ * clock. With both times known: within half an hour of the fill-up's. With only the days: the same
+ * day, give or take one. A fill-up with no time is a bill that prints none, dated another day than
+ * its photo: the day after it counts only in its first hours (a bill photographed past midnight).
+ * A bill photographed or added later is somewhere else.
  */
-export const locatedThen = (date: string, locatedOn?: string): boolean => !locatedOn || Math.abs(Date.parse(date) - Date.parse(locatedOn)) <= 86_400_000;
+export function locatedThen(f: { date: string; time?: string; locatedOn?: string }): boolean {
+  if (!f.locatedOn) return true;
+  const [day, clock] = f.locatedOn.split("T");
+  if (clock && f.time) return Math.abs(Date.parse(`${f.date}T${f.time}Z`) - Date.parse(`${day}T${clock}Z`)) <= STILL_THERE_MS;
+  const daysAfter = Math.round((Date.parse(day) - Date.parse(f.date)) / 86_400_000);
+  if (daysAfter === 1 && clock) return clock < "03:00";
+  return Math.abs(daysAfter) <= 1;
+}
 
 /** The nearest of the rider's own stations within reach, by their own GPS fixes. */
 export function nearestOwn<T extends { lat?: number; lng?: number }>(stations: T[], at: LatLng, within = SAME_STATION_M): T | null {
@@ -136,6 +150,19 @@ export function billDenies(s: { billName?: string; billBrand?: string; googleNam
   if (theirs && ours && theirs !== ours) return true;
   const was = new Set(nameWords(s.billName ?? "")), now = nameWords(bill.name ?? "");
   return was.size > 0 && now.length > 0 && !now.some((w) => was.has(w));
+}
+
+/**
+ * The rider's own station that an earlier bill named as this one does: the same words in the name
+ * and not another oil company; among several, one at the bill's address first. For a fill-up with
+ * no location to go by, so that the same bill does not make the same station twice.
+ */
+export function ownByBill<T extends { billName?: string; billBrand?: string; billAddress?: string; googleName?: string }>(stations: T[], bill: BillStation): T | null {
+  const words = (name?: string) => nameWords(name ?? "").sort().join(" ");
+  const named = words(bill.name);
+  if (!named) return null;
+  const same = stations.filter((s) => words(s.billName) === named && !billDenies(s, bill));
+  return same.find((s) => sameLocality({ placeId: "", name: "", address: s.billAddress }, bill)) ?? same[0] ?? null;
 }
 
 export type StationNames = { customName?: string; googleName?: string; billName?: string; billBrand?: string; googleAddress?: string; billAddress?: string };
