@@ -91,7 +91,7 @@ export default function UpkeepPage() {
     const mine = turn.current;
     setBusy(true);
     try {
-      if (d.id) await update({ id: d.id, ...fields });
+      if (d.id) await update({ id: d.id, currency, ...fields });
       else await create({ vehicleId: f.vehicle._id, ...fields });
       if (turn.current === mine) setOpen(false);
     } catch (e) {

@@ -54,7 +54,7 @@ function useCompute() {
       stations: stations ?? [],
       stationById,
       allFills: allFills ?? [],
-      /** Every vehicle's upkeep entries: whether one is still there at all (`upkeep` below is the current vehicle's). */
+      /** Every vehicle's upkeep entries: whether one is still there at all, and what a change of currency asks about (`upkeep` below is the current vehicle's). */
       allUpkeep: allUpkeep ?? [],
       /** The current vehicle's fill-ups, newest first, whatever their state. */
       fills,

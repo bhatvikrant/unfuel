@@ -23,8 +23,9 @@ export default function FillPage() {
   const fill = fuel.allFills.find((f) => f._id === id);
   if (fuel.loading) return <PageHeader title="Fill-up" back="/history" />;
   if (!fill) return <><PageHeader title="Fill-up" back="/history" /><Empty title="This fill-up is not here">It may have been deleted, or belongs to another account.</Empty></>;
-  // a fresh form when the fill-up changes under it (an AI read arriving, a sync giving it its real id)
-  return <Detail key={`${fill._id}:${fill.status}`} fill={fill} fuel={fuel} />;
+  // a fresh form when the fill-up changes under it (an AI read arriving, a sync giving it its real id, its amount given another
+  // currency from another device: the box would keep "1000.00" under a label that now says ¥)
+  return <Detail key={`${fill._id}:${fill.status}:${fill.currency}`} fill={fill} fuel={fuel} />;
 }
 
 function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {

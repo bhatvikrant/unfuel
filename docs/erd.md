@@ -64,7 +64,7 @@ docs/              prd.md, erd.md
 
 ## 3. Conventions
 
-- **Money**: integer minor units plus an ISO currency code (`amountMinor: 100000` is ₹1,000.00). As in both apps. A row keeps the currency it was saved in, so an account can hold more than one (the rider changed theirs, or a bill was in another). Amounts in different currencies are never added: a sum is a figure per currency (`moneyTotals`), and a rate or an average counts only the rows in the rider's current currency (`paid` and `costed` in `src/lib/fuel.tsx`; a stretch carries the currency of its cost), and the screen says what was left out (`leftOutText`).
+- **Money**: integer minor units plus an ISO currency code (`amountMinor: 100000` is ₹1,000.00). As in both apps. A row keeps the currency it was saved in, so an account can hold more than one (the rider changed theirs, or a bill was in another). Amounts in different currencies are never added: a sum is a figure per currency (`moneyTotals`), and a rate or an average counts only the rows in the rider's current currency (`paid` and `costed` in `src/lib/fuel.tsx`; a stretch carries the currency of its cost), and the screen says what was left out (`leftOutText`). A change of currency can take the earlier amounts with it, as the same figures and never as a conversion (`convex/lib/restate.ts`). An edit typed before such a change and sent after it is never read as an amount of the new currency: a fill-up's lands in the currency it was typed in ("A typed amount carries its currency", further down), and an upkeep entry's cost, which says the currency it was typed in too, becomes the same figure in the entry's own (`upkeep.update`).
 - **Fuel quantity**: integer thousandths (`quantityMilli: 9430` is 9.43 L, or kg for CNG). Sums never touch floats.
 - **Odometer**: integer metres (`odometerM`). Whole kilometres are what people type; metres leave room for tenths and for miles later.
 - **Price per litre** is not stored. It is `amountMinor / quantityMilli`. The printed rate is used once, to check the read.
@@ -147,8 +147,9 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | --- | --- | --- |
 | `users.me` | q | current user, with `ai` (may use photo reading) and `superadmin` |
 | `settings.get` / `update` | q / m | creates defaults on first read; a change of currency leaves every row in its own, and first marks a budget that has no currency yet as one of the old (`changeCurrency`) |
+| `currency.restate` | m | the change of currency that takes the earlier amounts with it, when the rider answers "Change them" under More: the account's fill-ups, upkeep entries and budgets in the old currency get the same figures in the new one (`restatePlan` says which change and which stay). The account, its budgets, its upkeep entries and its first 500 fill-ups change in one transaction, a longer log's other fill-ups in batches right after (`restateMore`); not queued offline |
 | `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | `update` also sets or clears the monthly fuel budget, with the currency the app typed it in |
-| `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field and keeps the entry's currency, so the page reads and writes its cost in that one, not the rider's; not queued offline |
+| `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field and keeps the entry's currency, so the page reads and writes its cost in that one, not the rider's. It also says which currency the cost was typed in: an entry given another since takes the same figure in its own, or the edit is refused; not queued offline |
 | `fillUps.list` | q | every live fill-up of one vehicle, newest first |
 | `fillUps.pending` | q | fill-ups in `reading` or `review` across vehicles |
 | `fillUps.get` | q | one fill-up with photo URLs |
