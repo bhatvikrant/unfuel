@@ -130,6 +130,21 @@ test("miles are turned into metres; another currency on the bill is reported", (
   expect(r.fields.currency).toBe("USD");
 });
 
+test("the amount is in the bill's currency when the bill names one the app knows, and in the rider's otherwise", () => {
+  // yen have no decimals: 1500 is 1500, not 150000
+  const yen = validateRead(answer({ amount: 1500, quantity: 9.43, unitPrice: 159.07, currency: "JPY" }), ctx);
+  expect(yen.fields).toMatchObject({ amountMinor: 1500, quantityMilli: 9430, currency: "JPY" });
+  expect(yen.issues).toEqual([]);
+  // the rider's own currency on the bill is not another currency
+  expect(validateRead(answer({ currency: "inr" }), ctx).fields.currency).toBeUndefined();
+  // three letters that are no currency the app has, or anything that is not a code, are no currency at all
+  for (const currency of ["XYZ", "Rs.", "₹", 356, null]) {
+    const r = validateRead(answer({ currency }), ctx);
+    expect(r.fields.currency).toBeUndefined();
+    expect(r.fields.amountMinor).toBe(100_000);
+  }
+});
+
 test("photos of nothing useful, or an answer that is not one, are unreadable", () => {
   expect(validateRead(answer({ photos: ["other"] }), ctx).issues).toEqual(["unreadable"]);
   for (const raw of [null, "nope", {}, { photos: "bill" }]) expect(validateRead(raw, ctx).issues).toEqual(["unreadable"]);
