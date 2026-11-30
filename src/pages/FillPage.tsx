@@ -134,9 +134,10 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
             <div className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4 shrink-0 text-warn" />Needs a look</div>
             <ul className="list-disc pl-5 text-muted-foreground">{(issues.length ? issues : ["amount"]).map((i) => <li key={i}>{ISSUES[i] ?? i}</li>)}</ul>
             <p className="text-muted-foreground">It is not in your figures until it has an amount and a quantity. Fill in what is missing and save.</p>
+            {/* side by side or wrapped, the two are 8px apart: on touch each gives up the sides that can face the other and takes as much on its free one, so both stay 44px tall */}
             <div className="flex flex-wrap gap-2 pt-1">
-              {urls.length ? <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void readHere()}>{busy === "read" ? "Reading…" : "Try reading on this device"}</Button> : null}
-              {fuel.me?.ai && fill.photoIds.length && connected && !issues.includes("capReached") ? <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => { setBusy("ai"); void retry({ id: fill._id as Id<"fillUps"> }).then(() => toast.success("Reading again…")).catch((e) => toast.error(errorText(e))).finally(() => setBusy(null)); }}><Sparkles />Read with AI again</Button> : null}
+              {urls.length ? <Button size="sm" variant="outline" className="pointer-coarse:not-last:after:-top-[13px] pointer-coarse:not-last:after:-right-[5px] pointer-coarse:not-last:after:-bottom-[5px]" disabled={busy !== null} onClick={() => void readHere()}>{busy === "read" ? "Reading…" : "Try reading on this device"}</Button> : null}
+              {fuel.me?.ai && fill.photoIds.length && connected && !issues.includes("capReached") ? <Button size="sm" variant="outline" className="pointer-coarse:not-first:after:-top-[4px] pointer-coarse:not-first:after:-bottom-[14px] pointer-coarse:not-first:after:-left-[4px]" disabled={busy !== null} onClick={() => { setBusy("ai"); void retry({ id: fill._id as Id<"fillUps"> }).then(() => toast.success("Reading again…")).catch((e) => toast.error(errorText(e))).finally(() => setBusy(null)); }}><Sparkles />Read with AI again</Button> : null}
             </div>
           </Card>
         ) : null}

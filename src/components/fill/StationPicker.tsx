@@ -145,7 +145,7 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
           <MapPin className="size-4 shrink-0 text-muted-foreground" />
           <span className={current ? "truncate" : "truncate text-muted-foreground"}>{current ? stationName(current) : "Choose the fuel station"}</span>
         </Button>
-        {current ? <Button type="button" variant="ghost" size="icon-lg" className="pointer-coarse:after:-left-[3px]" aria-label="Clear the station" onClick={() => onChange(null)}><X /></Button> : null}
+        {current ? <Button type="button" variant="ghost" size="icon-lg" className="pointer-coarse:after:-left-[2px]" aria-label="Clear the station" onClick={() => onChange(null)}><X /></Button> : null}
       </div>
       <Drawer open={open} onOpenChange={setOpen}>
         <DrawerContent className="md:mx-auto md:max-w-xl md:rounded-t-xl">

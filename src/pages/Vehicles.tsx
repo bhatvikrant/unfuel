@@ -87,7 +87,7 @@ export default function VehiclesPage() {
                   <span className="min-w-0 truncate text-sm text-muted-foreground">{v.name} · {count(v._id)} fill-ups</span>
                   <span className="flex shrink-0 gap-1">
                     <Button variant="outline" size="sm" className="pointer-coarse:after:-right-[3px]" onClick={() => run(() => setArchived({ id: v._id, archived: false }))}>Bring back</Button>
-                    <Button variant="ghost" size="icon-sm" className="pointer-coarse:after:-left-[3px]" aria-label={`Delete ${v.name}`} onClick={() => void destroy(v)}><Trash2 className="size-4" /></Button>
+                    <Button variant="ghost" size="icon-sm" className="pointer-coarse:after:-right-4 pointer-coarse:after:-left-[2px]" aria-label={`Delete ${v.name}`} onClick={() => void destroy(v)}><Trash2 className="size-4" /></Button>
                   </span>
                 </div>
               ))}

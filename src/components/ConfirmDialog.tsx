@@ -71,7 +71,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
               <Input id="confirm-typed" className="h-10" value={text} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !held) settle(true); }} />
             </div>
           ) : null}
-          <AlertDialogFooter className={opts?.alternative ? "flex-col sm:flex-row" : undefined}>
+          {/* three buttons stack top to bottom, not the footer's bottom to top: on touch each gives up the side that faces another, and the first and the last take as much above and below, so those two stay 44px tall (the `!` outranks the footer's own trims) */}
+          <AlertDialogFooter className={opts?.alternative ? "flex-col sm:flex-row max-sm:pointer-coarse:*:first:after:-top-[9px]! max-sm:pointer-coarse:*:not-first:after:-top-[4px]! max-sm:pointer-coarse:*:not-last:after:-bottom-[5px]! max-sm:pointer-coarse:*:last:after:-bottom-[10px]!" : undefined}>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             {opts?.alternative ? <Button variant="outline" onClick={() => settle("alternative")}>{opts.alternative}</Button> : null}
             <AlertDialogAction variant={opts?.destructive === false ? "default" : "destructive"} disabled={held} onClick={() => settle(true)}>{opts?.action ?? "Delete"}</AlertDialogAction>

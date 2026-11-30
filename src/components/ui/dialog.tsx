@@ -69,7 +69,8 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2"
+              // on touch its area reaches 7px towards the dialog's edges, which are 8px away, and 9px the other way: 44px that stay inside the dialog (past its edge, a dialog that scrolls could be dragged sideways)
+              className="absolute top-2 right-2 pointer-coarse:after:-inset-2 pointer-coarse:after:-bottom-[10px] pointer-coarse:after:-left-[10px]"
               size="icon-sm"
             >
               <XIcon
@@ -106,6 +107,8 @@ function DialogFooter({
       data-slot="dialog-footer"
       className={cn(
         "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        // two buttons are 8px apart and each answers 7px past its edge on touch: each gives up the side that faces the other, the later one a pixel more (ui/button.tsx); stacked, each takes as much on its outer side and stays 44px tall
+        "max-sm:pointer-coarse:*:not-first:after:-bottom-[4px] max-sm:pointer-coarse:*:not-last:after:-top-[5px] max-sm:pointer-coarse:*:first:after:-bottom-[9px] max-sm:pointer-coarse:*:last:after:-top-[10px] sm:pointer-coarse:*:not-first:after:-left-[4px] sm:pointer-coarse:*:not-last:after:-right-[5px]",
         className
       )}
       {...props}
