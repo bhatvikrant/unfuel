@@ -2,7 +2,7 @@
  * Charts and facts for the current vehicle, all worked out on the device from its fill-ups
  * (src/lib/fuel.tsx), so they show offline too. Estimates are drawn lighter than exact figures.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, Scatter, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -85,6 +85,9 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
   const update = useMutation(api.vehicles.update);
   const [text, setText] = useState(f.vehicle?.budgetMinor ? minorToDecimalString(f.vehicle.budgetMinor, f.currency) : "");
   const [busy, setBusy] = useState(false);
+  // false once the dialog has closed and taken this form with it: a save that lands after that leaves a dialog opened since alone
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   async function save() {
     if (!f.vehicle || busy) return; // busy: a second Enter or tap, while it saves or while the dialog fades out
@@ -93,7 +96,7 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       await update({ id: f.vehicle._id, budgetMinor });
-      onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
+      if (mounted.current) onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
     } catch (e) {
       setBusy(false);
       toast.error(errorText(e));
