@@ -39,7 +39,8 @@ function Failed() {
   return (
     <Card className="border border-destructive/30">
       <div className="flex items-center gap-2 text-sm font-medium"><TriangleAlert className="size-4 shrink-0 text-destructive" />Could not sync</div>
-      <ul className="mt-2 space-y-2">
+      {/* one-line rows are 44px apart: on touch the buttons of a row that has another under it stop a pixel short below, so two rows never share one */}
+      <ul className="mt-2 space-y-2 pointer-coarse:*:not-last:[&_[data-slot=button]]:after:-bottom-2">
         {failed.map((f) => (
           <li key={f.op.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
             <span className="min-w-0">
@@ -48,7 +49,7 @@ function Failed() {
             </span>
             <span className="flex shrink-0 gap-1">
               <Button size="sm" variant="outline" className="pointer-coarse:after:-right-[3px]" asChild><Link to={`/add?fix=${f.op.id}`}>Fix it</Link></Button>
-              <Button size="sm" variant="ghost" className="pointer-coarse:after:-left-[3px]" onClick={async () => { if (await confirm({ title: "Throw this fill-up away?", description: "Its photos are deleted from this device too.", action: "Throw away" })) void store.unpark(f.op.id, true); }}>Discard</Button>
+              <Button size="sm" variant="ghost" className="pointer-coarse:after:-left-[2px]" onClick={async () => { if (await confirm({ title: "Throw this fill-up away?", description: "Its photos are deleted from this device too.", action: "Throw away" })) void store.unpark(f.op.id, true); }}>Discard</Button>
             </span>
           </li>
         ))}
@@ -117,7 +118,7 @@ export default function HomePage() {
             <Link to="/upkeep" className="block rounded-xl outline-none *:transition-colors *:duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:*:bg-muted">
               <Card className="flex items-center gap-3 text-sm">
                 <Chip icon={CalendarClock} tone={due.date < today ? "bad" : "warn"} />
-                <p className="min-w-0 flex-1"><span className="font-medium">{entryName(due.entry)}</span><span className="text-muted-foreground"> {dueText(due, today)}</span></p>
+                <p className="min-w-0 flex-1 break-words"><span className="font-medium">{entryName(due.entry)}</span><span className="text-muted-foreground"> {dueText(due, today)}</span></p>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </Card>
             </Link>

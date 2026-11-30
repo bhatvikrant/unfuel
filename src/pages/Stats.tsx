@@ -79,39 +79,40 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-/** The vehicle's monthly fuel budget: one figure, set or cleared. Empty clears it. Mounted while open, so the box starts from the budget as it stands. */
-function BudgetDialog({ onClose }: { onClose: () => void }) {
+/** The vehicle's monthly fuel budget: one figure, set or cleared. Empty clears it. Mounted while its dialog is open, so the box starts from the budget as it stands. */
+function BudgetForm({ onClose }: { onClose: () => void }) {
   const f = useFuel();
   const update = useMutation(api.vehicles.update);
   const [text, setText] = useState(f.vehicle?.budgetMinor ? minorToDecimalString(f.vehicle.budgetMinor, f.currency) : "");
+  const [busy, setBusy] = useState(false);
 
   async function save() {
-    if (!f.vehicle) return;
+    if (!f.vehicle || busy) return; // busy: a second Enter or tap, while it saves or while the dialog fades out
     const budgetMinor = text.trim() ? parseMoney(text, f.currency) : null;
     if (text.trim() && !budgetMinor) return void toast.error("That budget does not look right");
+    setBusy(true);
     try {
       await update({ id: f.vehicle._id, budgetMinor });
-      onClose();
+      onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
     } catch (e) {
+      setBusy(false);
       toast.error(errorText(e));
     }
   }
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Monthly fuel budget</DialogTitle>
-          <DialogDescription>What you mean to spend on fuel for {f.vehicle?.name ?? "this vehicle"} in a month. The chart marks it, and counts the months that went over. Leave it empty for no budget.</DialogDescription>
-        </DialogHeader>
-        <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-          <Field label={`Budget per month (${currencySymbol(f.currency)})`}>
-            <Input value={text} inputMode="decimal" autoComplete="off" className="tabular" placeholder="600" onChange={(e) => setText(e.target.value)} aria-label={`Monthly fuel budget in ${currencySymbol(f.currency)}`} />
-          </Field>
-          <DialogFooter><Button type="submit">Save</Button></DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle>Monthly fuel budget</DialogTitle>
+        <DialogDescription>What you mean to spend on fuel for {f.vehicle?.name ?? "this vehicle"} in a month. The chart marks it, and counts the months that went over. Leave it empty for no budget.</DialogDescription>
+      </DialogHeader>
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <Field label={`Budget per month (${currencySymbol(f.currency)})`}>
+          <Input value={text} inputMode="decimal" autoComplete="off" className="tabular" placeholder="600" onChange={(e) => setText(e.target.value)} aria-label={`Monthly fuel budget in ${currencySymbol(f.currency)}`} />
+        </Field>
+        <DialogFooter><Button type="submit">Save</Button></DialogFooter>
+      </form>
+    </>
   );
 }
 
@@ -298,7 +299,10 @@ export default function StatsPage() {
           </p>
         ) : null}
       </Page>
-      {budgeting ? <BudgetDialog onClose={() => setBudgeting(false)} /> : null}
+      {/* the dialog stays mounted, so it fades out as the others do; its form is mounted anew each time it opens */}
+      <Dialog open={budgeting} onOpenChange={setBudgeting}>
+        <DialogContent><BudgetForm onClose={() => setBudgeting(false)} /></DialogContent>
+      </Dialog>
     </>
   );
 }

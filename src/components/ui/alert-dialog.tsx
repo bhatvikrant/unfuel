@@ -90,6 +90,8 @@ function AlertDialogFooter({
       data-slot="alert-dialog-footer"
       className={cn(
         "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 group-data-[size=sm]/alert-dialog-content:grid group-data-[size=sm]/alert-dialog-content:grid-cols-2 sm:flex-row sm:justify-end",
+        // two buttons are 8px apart and each answers 7px past its edge on touch: each gives up the side that faces the other, the later one a pixel more (ui/button.tsx); stacked, each takes as much on its outer side and stays 44px tall
+        "max-sm:pointer-coarse:*:not-first:after:-bottom-[4px] max-sm:pointer-coarse:*:not-last:after:-top-[5px] max-sm:pointer-coarse:*:first:after:-bottom-[9px] max-sm:pointer-coarse:*:last:after:-top-[10px] sm:pointer-coarse:*:not-first:after:-left-[4px] sm:pointer-coarse:*:not-last:after:-right-[5px]",
         className
       )}
       {...props}
