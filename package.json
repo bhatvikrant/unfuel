@@ -13,7 +13,7 @@
     "dev:cloud": "convex dev --env-file .env.cloud.local --start 'vite --mode cloud'",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "test:e2e:offline": "E2E_SW=1 E2E_BASE_URL=http://localhost:4173 playwright test tests/e2e/offline.spec.ts --project=desktop",
+    "test:e2e:offline": "E2E_BASE_URL=http://localhost:4173 playwright test tests/e2e/offline.spec.ts",
     "auth:keys": "node scripts/gen-auth-keys.mjs",
     "auth:setup": "./scripts/setup-auth-env.sh",
     "deploy": "./scripts/deploy.sh",

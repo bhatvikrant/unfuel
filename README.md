@@ -71,9 +71,12 @@ bun run test          # unit (mileage, read checks, bill text, stations, offline
 bun run typecheck
 bun run lint
 bun run test:e2e      # Playwright, with `bun run dev:all` running and E2E_AUTH=1 set (above)
+bun run test:e2e:offline  # the offline test against the built app (below)
 ```
 
 The e2e suite signs up accounts of its own through the test-only sign-in. It covers the core flow, a fill-up and photo made offline arriving once, access to the dashboard, that no screen scrolls sideways from 320 px to 1440 px, and that on a touch screen a tap outside an open menu only closes it.
+
+`bun run test:e2e:offline` runs the offline test against the production build, where the service worker controls the page (the dev server has none). It needs `VITE_E2E_AUTH=1 bun run build`, then `bun run dev:backend` (with E2E_AUTH=1 set, as above) and `bun run preview` (port 4173) running.
 
 Not covered by any test: a real AI read (needs a key and sample photos; `convex/lib/fuelRead.ts` has the request, and the checks on its answer are tested), and Google Places against the real API (the picking rules are tested).
 
