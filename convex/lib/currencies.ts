@@ -156,6 +156,13 @@ export const CURRENCIES: { code: string; name: string; symbol: string }[] = [
 
 export const CURRENCY_CODES = new Set(CURRENCIES.map((c) => c.code));
 
+/**
+ * A currency's symbol, to stand inside other text: "Amount (…)". One written in Arabic script is handed out as a
+ * right-to-left isolate (U+2067 before it, U+2069 after). Left bare, a dot at its edge is taken for the text around
+ * it and drawn on the far side: the Bahraini dinar's symbol begins with a dot, the Moroccan dirham's and the Sudanese
+ * pound's end with one, and in a label each had that dot at the wrong end.
+ */
 export function currencySymbol(code: string): string {
-  return CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
+  const symbol = CURRENCIES.find((c) => c.code === code)?.symbol ?? code;
+  return /\p{Script=Arabic}/u.test(symbol) ? `\u2067${symbol}\u2069` : symbol;
 }
