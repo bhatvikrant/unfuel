@@ -14,7 +14,7 @@ import { currencySymbol } from "@convex/lib/currencies";
 import { minorToDecimalString } from "@convex/lib/money";
 import { FillFields, blankForm, readForm, useFillForm, withRead, type FormState } from "@/components/fill/FillForm";
 import { PhotoButtons, PhotoStrip } from "@/components/fill/Photos";
-import { Card, Page, PageHeader } from "@/components/shell/PageHeader";
+import { Card, Page, PageHeader, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useOffline, useOfflineStatus } from "@/lib/convex";
@@ -43,6 +43,7 @@ export default function AddPage() {
 
 function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
   const nav = useNavigate();
+  const stillHere = useStillHere();
   const { store } = useOffline();
   const { connected } = useOfflineStatus();
   const ai = !!fuel.me?.ai;
@@ -127,7 +128,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
   const finish = async (message: string) => {
     if (failed) await store.unpark(failed.op.id, false);
     toast.success(message);
-    nav("/", { replace: true });
+    if (stillHere()) nav("/", { replace: true });
   };
 
   async function saveForAi() {

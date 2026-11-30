@@ -296,6 +296,74 @@ test("Delete fill-up does nothing when pressed again while this device is still 
   expect(sent).toHaveLength(1);
 });
 
+test("a delete that lands after its page was left moves the rider nowhere, and a station opened again while its delete is on its way does not ask again", async ({ page }) => {
+  // the two deletes wait on the socket, as a slow connection would hold them, until `land` lets the one held through
+  const sent: string[] = [];
+  let land = () => {};
+  await page.routeWebSocket(/\/sync$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((frame) => {
+      const path: unknown = typeof frame === "string" && frame.includes('"Mutation"') ? JSON.parse(frame).udfPath : null;
+      if (path !== "stations:remove" && path !== "fillUps:remove") return server.send(frame);
+      sent.push(path);
+      land = () => server.send(frame);
+    });
+    server.onMessage((frame) => ws.send(frame));
+  });
+  await signUp(page);
+  const confirm = page.getByRole("alertdialog");
+  const tabs = page.getByRole("navigation", { name: "Tabs" });
+  const back = page.getByRole("button", { name: "Back" });
+
+  // a station, from a fill-up that names it
+  await page.goto("/add");
+  await page.getByRole("button", { name: "Type it instead" }).click();
+  await page.locator('input[type="date"]').fill("2026-01-01");
+  await page.getByLabel("Amount paid").fill("1000");
+  await page.getByLabel("Fuel in L").fill("9.43");
+  await page.getByRole("button", { name: "Choose the fuel station" }).click();
+  await page.getByRole("combobox", { name: "Fuel station" }).fill("Corner Pump");
+  await page.getByRole("option", { name: "Use “Corner Pump”" }).click();
+  await expect(page.getByRole("button", { name: "Corner Pump" })).toBeVisible();
+  await page.getByRole("button", { name: "Save fill-up" }).click();
+  await expect(page).toHaveURL("/");
+
+  // the station's delete is on its way; its page is left and opened again, and Delete station pressed there
+  await page.goto("/stations");
+  await page.getByRole("link", { name: /Corner Pump/ }).click();
+  await page.getByRole("button", { name: "Delete station" }).click();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => sent).toEqual(["stations:remove"]);
+  await back.click();
+  await page.getByRole("link", { name: /Corner Pump/ }).click();
+  await page.getByRole("button", { name: "Delete station" }).click();
+  land();
+  // landed: the page opened again has no station left to show. Asked a second time, its confirm would be open over it
+  await expect(page.getByText("This station is not here")).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  // and the answer took the rider nowhere: Back from here is still Stations
+  await back.click();
+  await expect(page).toHaveURL("/stations");
+  await expect(page.getByText("No stations yet")).toBeVisible();
+
+  // the fill-up's delete is on its way; the rider goes back to History and on to Home
+  await tabs.getByRole("link", { name: "History" }).click();
+  await page.getByRole("link", { name: /1 Jan/ }).click();
+  await page.getByRole("button", { name: "Delete fill-up" }).click();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => sent).toEqual(["stations:remove", "fillUps:remove"]);
+  await back.click();
+  await tabs.getByRole("link", { name: "Home" }).click();
+  await expect(page).toHaveURL("/");
+  land();
+  // it is said where the rider is, and can be taken back from there
+  await expect(page.getByText("Fill-up deleted")).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await tabs.getByRole("link", { name: "History" }).click();
+  await expect(page.getByRole("link", { name: /1 Jan/ })).toBeVisible();
+});
+
 test("a style chosen on the Style page shows at once, is kept after a reload, and is gone after signing out", async ({ page }) => {
   await signUp(page);
   const html = page.locator("html");
