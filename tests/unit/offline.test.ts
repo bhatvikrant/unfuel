@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { applyOp, withMappedIds, type Fill, type Settings, type Station, type Vehicle } from "@/offline/overlay";
-import { SPECS, type PrepareCtx } from "@/offline/specs";
+import { SPECS, withCurrency, type PrepareCtx } from "@/offline/specs";
 import { OfflineStore } from "@/offline/store";
 import type { Op } from "@/offline/types";
 
@@ -24,6 +24,29 @@ test("a fill-up typed offline shows at once, on the current vehicle, in the acco
   const [f] = list([op]);
   expect(f).toMatchObject({ _id: op.tempId, status: "done", source: "manual", vehicleId: "veh1", currency: "INR", amountMinor: 100_000, odometerM: 12_410_000, lat: 12.9, locationSource: "device", photoIds: [] });
   expect(f._id.startsWith("tmp_")).toBe(true);
+});
+
+test("a typed fill-up goes with the currency it was typed in, and shows in it before it syncs", () => {
+  // typed as ¥1,500 on a form in yen while this device knows the account as one in rupees: a fill-up being fixed (src/pages/Add.tsx)
+  const op = queue("fillUps:createManual", { ...typed, amountMinor: 1500, currency: "JPY" });
+  expect(op.args.currency).toBe("JPY");
+  expect(list([op])[0]).toMatchObject({ amountMinor: 1500, currency: "JPY" });
+  // photos carry no amount and name no currency: the row is in the account's until it is read
+  const photos = queue("fillUps:createFromPhotos", { date: "2026-11-27", photoIds: [] });
+  expect(photos.args).not.toHaveProperty("currency");
+  expect(list([photos])[0].currency).toBe("INR");
+});
+
+test("a typed fill-up queued by a copy of the app from before amounts went with their currency is sent with the one its op kept", () => {
+  // as that copy queued it: the currency the form was in is only in `extra`, where the overlay reads it
+  const old = queue("fillUps:createManual", typed);
+  expect(old.args).not.toHaveProperty("currency");
+  expect(withCurrency(old, old.args)).toEqual({ ...typed, currency: "INR" });
+  // one that names its currency is sent as it is, and so is a fill-up from photos, whose mutation takes none
+  const named = queue("fillUps:createManual", { ...typed, currency: "JPY" });
+  expect(withCurrency(named, named.args)).toBe(named.args);
+  const photos = queue("fillUps:createFromPhotos", { date: "2026-11-27", photoIds: [] });
+  expect(withCurrency(photos, photos.args)).toBe(photos.args);
 });
 
 test("photos taken offline stay on the device: their keys never reach the server's arguments", () => {
@@ -56,6 +79,15 @@ test("a fill-up that needed a look becomes complete once it has an amount and a 
   const waiting = { _id: "f1", status: "review", vehicleId: "veh1", date: "2026-11-27", photoIds: [], fullTank: false, missedBefore: false } as unknown as Fill;
   const [f] = list([queue("fillUps:update", { id: "f1", amountMinor: 100_000, quantityMilli: 9430 })], [waiting]);
   expect(f.status).toBe("done");
+});
+
+test("an amount typed in an edit made offline shows in the currency it was typed in", () => {
+  // photos waiting to be read, made while the account was in rupees; the rider types the numbers under "Amount (¥)"
+  const waiting = { _id: "f1", status: "reading", vehicleId: "veh1", date: "2026-11-27", currency: "INR", photoIds: [], fullTank: false, missedBefore: false } as unknown as Fill;
+  expect(list([queue("fillUps:update", { id: "f1", amountMinor: 1500, quantityMilli: 9430, currency: "JPY" })], [waiting])[0]).toMatchObject({ status: "done", amountMinor: 1500, currency: "JPY" });
+  // an edit with no amount, or from a copy of the app that names no currency, leaves the fill-up's own
+  expect(list([queue("fillUps:update", { id: "f1", note: "highway", currency: "JPY" })], [waiting])[0].currency).toBe("INR");
+  expect(list([queue("fillUps:update", { id: "f1", amountMinor: 1500 })], [waiting])[0].currency).toBe("INR");
 });
 
 test("once the server gives a real id, queued edits follow it", () => {

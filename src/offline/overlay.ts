@@ -46,6 +46,8 @@ function patchFill(f: Fill, a: Record<string, unknown>): Fill {
   for (const k of ["vehicleId", "date", "quantityMilli", "amountMinor", "fullTank", "missedBefore"]) if (a[k] !== undefined) next[k] = a[k];
   for (const k of ["time", "odometerM", "note", "stationId"]) if (a[k] !== undefined) { if (a[k] === null) delete next[k]; else next[k] = a[k]; }
   if (a.stationId !== undefined) next.stationSetBy = "user";
+  // an amount comes with the currency it was typed in (fillUps.update)
+  if (a.amountMinor !== undefined && a.currency !== undefined) next.currency = a.currency;
   if (next.quantityMilli && next.amountMinor) next.status = "done";
   return next as Fill;
 }

@@ -37,9 +37,10 @@ const plain = (label: string, clientKey = false): Spec => ({ label, clientKey, p
 
 /**
  * A new fill-up. `photoKeys` (photos kept in IndexedDB, src/offline/sync.ts uploads them before the
- * mutation is sent) are taken out of the args: the server only ever sees `photoIds`. The vehicle,
- * currency and full-tank habit are what the server would fill in, so the row looks the same before
- * and after it syncs.
+ * mutation is sent) are taken out of the args: the server only ever sees `photoIds`. The vehicle
+ * and full-tank habit are what the server would fill in, and the currency is the one a typed amount
+ * comes with (the server keeps it) or, for photos, the account's as this device last knew it, so the
+ * row looks the same before and after it syncs.
  */
 function newFill(args: Record<string, unknown>, ctx: PrepareCtx): Prepared {
   const { photoKeys, ...rest } = args as { photoKeys?: string[] } & Record<string, unknown>;
@@ -49,8 +50,17 @@ function newFill(args: Record<string, unknown>, ctx: PrepareCtx): Prepared {
   const id = tempId("fillUps");
   return {
     args: rest, tempId: id, result: id,
-    extra: { vehicleId, currency: settings?.currency, fullTank: settings?.fullTankDefault, blobKeys: photoKeys?.length ? photoKeys : undefined },
+    extra: { vehicleId, currency: rest.currency ?? settings?.currency, fullTank: settings?.fullTankDefault, blobKeys: photoKeys?.length ? photoKeys : undefined },
   };
+}
+
+/**
+ * A typed fill-up queued by a copy of the app from before an amount went with its currency has it only where
+ * the overlay reads it, in `extra`: it is sent with that one, so the server does not give it the account's
+ * of the moment it arrives.
+ */
+export function withCurrency(op: Op, args: Record<string, unknown>): Record<string, unknown> {
+  return op.fn === "fillUps:createManual" && args.currency === undefined && op.extra?.currency ? { ...args, currency: op.extra.currency } : args;
 }
 
 export const SPECS: Record<string, Spec> = {

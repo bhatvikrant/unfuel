@@ -378,6 +378,60 @@ test("a bill in another currency is kept in its own, never as an amount of the r
   vi.useRealTimers();
 });
 
+test("a typed fill-up is kept in the currency it was typed in, whatever the account's is by the time the server takes it", async () => {
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const stored = async (id: Id<"fillUps">) => { const f = await a.as.query(api.fillUps.get, { id }); return [f?.amountMinor, f?.currency]; };
+  // typed with no connection as ¥1,500; the account is moved to rupees on another device before the fill-up arrives.
+  // Without its currency it was given the account's: 1500 INR, which is ₹15.00
+  await a.as.mutation(api.settings.update, { currency: "JPY" });
+  await a.as.mutation(api.settings.update, { currency: "INR" });
+  expect(await stored(await a.as.mutation(api.fillUps.createManual, { ...typed, amountMinor: 1500, currency: "JPY", clientKey: "op_1" }))).toEqual([1500, "JPY"]);
+  // the account stays where the rider put it
+  expect((await a.as.query(api.settings.get, {})).currency).toBe("INR");
+  // dinars have three decimals: KWD 12.500 is not ₹125.00
+  expect(await stored(await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-02", amountMinor: 12_500, currency: "KWD" }))).toEqual([12_500, "KWD"]);
+  // a copy of the app that does not say which currency means the account's
+  expect(await stored(await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-03" }))).toEqual([100_000, "INR"]);
+  await expect(a.as.mutation(api.fillUps.createManual, { ...typed, currency: "XYZ" })).rejects.toThrow(/currency/);
+  // an account whose own currency the app does not list (its first bill set it, before bills were checked) still saves in it
+  const b = await user("b@x");
+  await b.as.mutation(api.settings.update, {});
+  await t.run(async (ctx) => { const s = await ctx.db.query("settings").withIndex("by_userId", (q) => q.eq("userId", b.id)).unique(); await ctx.db.patch("settings", s!._id, { currency: "XYZ" }); });
+  const odd = await b.as.mutation(api.fillUps.createManual, { ...typed, currency: "XYZ" });
+  await b.as.mutation(api.fillUps.update, { id: odd, amountMinor: 120_000, currency: "XYZ" });
+  expect(await b.as.query(api.fillUps.get, { id: odd })).toMatchObject({ amountMinor: 120_000, currency: "XYZ" });
+});
+
+test("an amount typed in an edit is kept in the currency its form showed, though the fill-up's own has changed since", async () => {
+  vi.useFakeTimers(); // no read is made behind the test
+  const { t, user, photo } = setup();
+  const rider = await user("rider@x", { aiEnabled: true });
+  const get = (id: Id<"fillUps">) => rider.as.query(api.fillUps.get, { id });
+  const make = async (date: string) => rider.as.mutation(api.fillUps.createFromPhotos, { date, photoIds: [await photo(rider.as)] });
+
+  // photos added with no connection while the rider was in yen, the numbers typed by hand while they waited ("Amount (¥)");
+  // the account is in rupees by the time both arrive, so the fill-up is made in rupees. The edit made it 1500 INR
+  const waited = await make("2026-11-10");
+  expect(await get(waited)).toMatchObject({ status: "reading", currency: "INR" });
+  await rider.as.mutation(api.fillUps.update, { id: waited, amountMinor: 1500, quantityMilli: 9430, currency: "JPY" });
+  expect(await get(waited)).toMatchObject({ status: "done", amountMinor: 1500, currency: "JPY" });
+
+  // a read gives a fill-up its bill's currency while an edit typed under the old one waits: ₹1,000.00 was made ¥100,000
+  const read = await make("2026-11-28");
+  await t.mutation(internal.fillUps.applyRead, { fillUpId: read, kinds: { bill: 1 }, printed: {}, issues: [], fields: { amountMinor: 1500, quantityMilli: 9430, currency: "JPY" } });
+  expect(await get(read)).toMatchObject({ status: "review", amountMinor: 1500, currency: "JPY" });
+  await rider.as.mutation(api.fillUps.update, { id: read, amountMinor: 100_000, quantityMilli: 9500, currency: "INR" });
+  expect(await get(read)).toMatchObject({ status: "done", amountMinor: 100_000, currency: "INR" });
+
+  // an edit that types no amount leaves the currency alone, and so does a copy of the app that does not say which it typed in
+  await rider.as.mutation(api.fillUps.update, { id: waited, note: "highway", currency: "INR" });
+  await rider.as.mutation(api.fillUps.update, { id: waited, amountMinor: 1600 });
+  expect(await get(waited)).toMatchObject({ amountMinor: 1600, currency: "JPY", note: "highway" });
+  await expect(rider.as.mutation(api.fillUps.update, { id: waited, amountMinor: 1600, currency: "XYZ" })).rejects.toThrow(/currency/);
+  vi.useRealTimers();
+});
+
 test("style choices are kept with the account, start as the stock look, and take only short keys", async () => {
   const { user } = setup();
   const a = await user("a@x");

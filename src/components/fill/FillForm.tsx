@@ -75,7 +75,8 @@ export function withRead(s: FormState, r: DeviceRead, currency: string, vehicles
   return a && q ? { ...next, price: trim(a / q, 2), derived: "price" } : next;
 }
 
-export type FillValues = { vehicleId: string; date: string; time?: string; odometerM?: number; amountMinor: number; quantityMilli: number; fullTank: boolean; missedBefore: boolean; note?: string; stationId: string | null };
+/** `currency` is the one the amount was typed in: it goes to the server with the amount, which may take it much later (src/offline/). */
+export type FillValues = { vehicleId: string; date: string; time?: string; odometerM?: number; amountMinor: number; currency: string; quantityMilli: number; fullTank: boolean; missedBefore: boolean; note?: string; stationId: string | null };
 
 /** The form as the server takes it, or a sentence saying what is missing. */
 export function readForm(s: FormState, currency: string): { values: FillValues } | { error: string } {
@@ -90,7 +91,7 @@ export function readForm(s: FormState, currency: string): { values: FillValues }
     values: {
       vehicleId: s.vehicleId, date: s.date, time: /^\d{2}:\d{2}$/.test(s.time) ? s.time : undefined,
       odometerM: odo === undefined ? undefined : Math.round(odo * 1000),
-      amountMinor, quantityMilli: Math.round(q * 1000),
+      amountMinor, currency, quantityMilli: Math.round(q * 1000),
       fullTank: s.fullTank, missedBefore: s.missedBefore, note: s.note.trim() || undefined, stationId: s.stationId,
     },
   };
