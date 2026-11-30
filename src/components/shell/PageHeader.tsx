@@ -1,6 +1,6 @@
 import { ChevronLeft, type LucideIcon } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,16 @@ export function useGoBack() {
     if (window.history.state?.idx > 0) nav(-1);
     else nav(fallback, { replace: true });
   };
+}
+
+/**
+ * Whether the rider is still on the screen that asked. The answer to a save or a delete can land after they have
+ * left it, and then it takes them nowhere. A screen is its entry in the history, by react-router's key for it
+ * (the entry the app was loaded on has none, and is "default").
+ */
+export function useStillHere() {
+  const { key } = useLocation();
+  return () => (window.history.state?.key ?? "default") === key;
 }
 
 export function PageHeader({ title, back, right, className }: { title: string; back?: boolean | string; right?: ReactNode; className?: string }) {
