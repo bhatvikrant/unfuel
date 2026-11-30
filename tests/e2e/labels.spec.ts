@@ -13,7 +13,7 @@ const labels = (root: Element) => [...root.querySelectorAll("[data-slot=label]")
 
 test("on a small phone a label is never cut: a unit with no room beside the hint is left out, and is there where it fits", async ({ page }) => {
   await signUp(page);
-  // a currency written with four letters: "Cost (MOP$)" does not fit beside "optional" in half a row at 320 px
+  // a currency the browser writes with its code: "Cost (MOP)" does not fit beside "optional" in half a row at 320 px
   await page.goto("/more");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: "MOP · Macanese Pataca" }).click();
@@ -35,7 +35,7 @@ test("on a small phone a label is never cut: a unit with no room beside the hint
       // the box holds its line's whole height: one no taller than the line cut the bottom off "﷼", p and g
       expect(l.room, `the box of "${l.text}" cuts into its line at ${width}px`).toBeGreaterThanOrEqual(0);
     }
-    expect(all.filter((l) => l.under !== null && l.text.includes("MOP$")).map((l) => l.text), `left out at ${width}px`).toEqual(width === 320 ? ["Cost (MOP$)", "Price per L (MOP$)"] : []);
-    expect(all.map((l) => l.text)).toEqual(expect.arrayContaining(["Cost (MOP$)", "Amount (MOP$)", "Price per L (MOP$)"]));
+    expect(all.filter((l) => l.under !== null && l.text.includes("(MOP)")).map((l) => l.text), `left out at ${width}px`).toEqual(width === 320 ? ["Cost (MOP)"] : []);
+    expect(all.map((l) => l.text)).toEqual(expect.arrayContaining(["Cost (MOP)", "Amount (MOP)", "Price per L (MOP)"]));
   }
 });
