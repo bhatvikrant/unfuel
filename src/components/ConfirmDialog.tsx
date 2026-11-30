@@ -3,6 +3,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useFocusBack } from "@/lib/focus";
 
 export type ConfirmOptions = {
   title: string;
@@ -41,6 +42,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const [text, setText] = useState("");
   const held = !!opts?.typed && loose(text) !== loose(opts.typed);
   const resolver = useRef<((ok: boolean | "alternative") => void) | null>(null);
+  // every caller's opener in one place: Cancel gives focus back to it, and a delete that took it away to what was beside it
+  const back = useFocusBack(open);
 
   const settle = (ok: boolean | "alternative") => {
     resolver.current?.(ok);
@@ -60,7 +63,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={confirm}>
       {children}
       <AlertDialog open={open} onOpenChange={(o) => !o && settle(false)}>
-        <AlertDialogContent>
+        <AlertDialogContent onCloseAutoFocus={back}>
           <AlertDialogHeader>
             <AlertDialogTitle>{opts?.title}</AlertDialogTitle>
             {opts?.description ? <AlertDialogDescription>{opts.description}</AlertDialogDescription> : null}

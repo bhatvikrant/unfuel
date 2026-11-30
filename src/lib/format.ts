@@ -7,6 +7,25 @@ const localeFor = (currency: string) => (currency === "INR" ? "en-IN" : undefine
 const number = (n: number, digits = 0, locale?: string) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const money = (minor: number, currency: string) => formatMoney(Math.round(minor), currency, { locale: localeFor(currency) ?? navigator.language });
+/**
+ * A currency as the amounts beside a label write it, for the label itself: "Amount (₹)", "Cost (MOP)". It is read off
+ * the formatter the amounts use, so a label and its amounts cannot differ, whatever the browser's language. The app
+ * keeps no symbols of its own: a list of them said "MOP$" and "kr" beside amounts the browser wrote "MOP" and "SEK".
+ */
+export function currencySymbol(currency: string): string {
+  let symbol = "";
+  try {
+    symbol = new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
+  } catch {
+    // not a code Intl takes: formatMoney writes such an amount with the code as well
+  }
+  // nothing to see: in Portuguese the Cape Verdean escudo's symbol is a zero-width space (its "$" is the decimal mark)
+  if (!/[^\p{Cf}\p{Z}]/u.test(symbol)) return currency;
+  // A symbol in a right-to-left script (a phone set to Arabic, Persian or Dhivehi) stands here in left-to-right text,
+  // so it is handed out as a right-to-left isolate (U+2067, U+2069). Bare, the dot most of them end with is taken for
+  // the text around it and drawn at the wrong end.
+  return /[\p{Script=Arabic}\p{Script=Thaana}]/u.test(symbol) ? `\u2067${symbol}\u2069` : symbol;
+}
 /** Money with no decimals when they are zero: a tile reads "₹1,000", a bill reads "₹1,000.50". */
 export function moneyShort(minor: number, currency: string): string {
   const d = currencyDecimals(currency);
@@ -76,6 +95,16 @@ export const monthYear = (iso: string) => asDate(iso).toLocaleDateString("en-GB"
 /** "30 Mar", whatever the year. */
 export const dayMonth = (iso: string) => asDate(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 export const monthShort = (month: string) => asDate(`${month}-01`).toLocaleDateString("en-GB", { month: "short" });
+
+/**
+ * Since when an average has run, in words short enough for a third of a small phone. A month's name
+ * places a start within the past year ("since Mar"), a whole year is said as one ("past year": the
+ * month it began in comes round again), and a record that began before that gives its year ("since 2024").
+ */
+export function sinceText(since: string, yearAgo: string): string {
+  if (since < yearAgo) return `since ${since.slice(0, 4)}`;
+  return since.slice(0, 7) === yearAgo.slice(0, 7) ? "past year" : `since ${monthShort(since.slice(0, 7))}`;
+}
 
 /** When an upkeep reminder falls (convex/lib/upkeep.ts): "due 12 Jan 2027", "due around 5 Sep, at 10,360 km", or "was due …" once it has passed. */
 export function dueText(d: { date: string; by: "date" | "distance"; entry: { nextOdometerM?: number } }, today = todayISO()): string {

@@ -63,6 +63,7 @@ Without the Anthropic key nobody has AI reading: photos are kept and read on the
 - **Stations** (`convex/places.ts`, `convex/lib/stations.ts`): a fill-up's station is found after it is saved: one of the rider's own within 150 m, else Google's nearby fuel stations matched against the name on the bill. Google's place ID is kept; its name is a copy refetched after 30 days; coordinates are always the rider's own.
 - **UnMoney** (`convex/unmoney.ts`): the server posts a fill-up to the rider's private UnMoney link (made in UnMoney under More › Unfuel), on a button or for every fill-up. UnMoney adds it as an expense, once; when it refuses (another currency, a link turned off), its own sentence is shown on the fill-up.
 - **Superadmin** (`/admin`, `convex/admin.ts`, `convex/usage.ts`): usage, devices, features, storage, AI cost and read quality, Google Places calls, and the AI switch per account. One address only (`convex/lib/admin.ts`); the page's code is a chunk nobody else downloads.
+- **A new account's currency** (`src/lib/firstCurrency.ts`, `src/components/CurrencyAsk.tsx`): the last step of adding a first vehicle asks "Which currency do you pay in?", already answered from where the device says it is: the country of its time zone, or of its language when the clock names none (UTC). The time zone comes first because the language only says how the rider reads (English (US) in India, in Kuwait, in Japan). The two tables behind the guess are generated, from the tz database and CLDR. With nothing to go by (a country whose currency the app does not offer, or no country at all) nothing is chosen and the rider has to pick. An account from before the question that holds no amount yet is asked once, as a screen of its own, on a device that points to another currency than the rupees it was handed. The answer counts once, and only while the account holds no amount (`settings.chooseCurrency`): one that arrives late from a device that was offline changes nothing.
 
 ## Test
 
@@ -74,13 +75,17 @@ bun run test:e2e      # Playwright, with `bun run dev:all` running and E2E_AUTH=
 bun run test:e2e:offline  # the offline test against the built app (below)
 ```
 
-The e2e suite signs up accounts of its own through the test-only sign-in. It covers the core flow, a fill-up and photo made offline arriving once, access to the dashboard, that no screen scrolls sideways from 320 px to 1440 px, and that on a touch screen a tap outside an open menu only closes it.
+The e2e suite signs up accounts of its own through the test-only sign-in. It covers the core flow, a fill-up and photo made offline arriving once, access to the dashboard, that no screen scrolls sideways from 320 px to 1440 px, that on a touch screen a tap outside an open menu only closes it, and that on a 320 px phone a form label leaves out a unit it has no room for and is never cut.
 
 It also holds that an Upkeep entry is edited in the currency it was saved in once the rider's currency has changed, that a new entry takes the rider's, and that the page's total is one figure per currency (`tests/e2e/upkeep.spec.ts`).
 
 `bun run test:e2e:offline` runs the offline test against the production build, which has the service worker the dev server lacks, and there the test also reloads with no network: the app has to open again with the waiting fill-up still on it. It needs `VITE_E2E_AUTH=1 bun run build`, then `bun run dev:backend` (with E2E_AUTH=1 set, as above) and `bun run preview` running on port 4173 (Vite moves to 4174, and says so, when another project's preview holds 4173; the script only looks at 4173).
 
+The e2e suite also holds that a form's label names its currency the way the amounts beside it are written, "Amount (MOP)" beside "MOP 105.26/L" (`tests/e2e/symbols.spec.ts`).
+
 Not covered by any test: a real AI read (needs a key and sample photos; `convex/lib/fuelRead.ts` has the request, and the checks on its answer are tested), and Google Places against the real API (the picking rules are tested).
+
+The suite's browser is in India's time zone whatever the machine's is (`playwright.config.ts`): a new account's currency starts from where its device is, and the tests type and read rupees. `tests/e2e/first-currency.spec.ts` sets devices of its own: a new rider in Japan and in Kuwait is shown yen and dinars as the last step of the first vehicle and types the first bill in them, a wrong guess is changed at the step, a device with nothing to go by has to choose, and an account from before the question is asked once, and only while it holds no amount.
 
 ## Deploy
 
