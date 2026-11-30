@@ -19,9 +19,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation } from "@/lib/convex";
-import { focusAgain } from "@/lib/focus";
 import { day, dueText, errorText, km, moneyShort, todayISO } from "@/lib/format";
 import { useFuel, type Fuel } from "@/lib/fuel";
+import { focusAgain } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 
 type Entry = Fuel["upkeep"][number];
