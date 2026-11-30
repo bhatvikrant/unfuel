@@ -53,11 +53,17 @@ export default function UpkeepPage() {
   // the draft stays while the dialog fades out, so its title and form do not change on the way
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // "Delete this entry?" is up over the dialog
+  const [asking, setAsking] = useState(false);
   // where focus goes when the dialog closes, the page staying where it is: what opened it, else a row that was beside it, else the + in the header
   const from = useRef<HTMLElement[]>([]);
   const add = useRef<HTMLButtonElement>(null);
   // counts the openings: a save or a delete that lands after its dialog was closed leaves the one open by then alone
   const turn = useRef(0);
+  // but one whose entry is gone closes: deleted on another device, or by a delete asked before this dialog was opened. In the same draw, so no press on it is sent in between.
+  // Gone from every vehicle's entries: one whose vehicle is no longer the current one is still there, and can be saved.
+  // Not while its own save is in flight or its question is up, which would outlive it: it closes once that is answered
+  if (open && d?.id && !busy && !asking && f.upkeepReady && !f.allUpkeep.some((u) => u._id === d.id)) setOpen(false);
   const edit = (draft: Draft, by: Element) => {
     from.current = [by, by.nextElementSibling, by.previousElementSibling].filter((x) => x instanceof HTMLElement);
     turn.current++;
@@ -94,7 +100,11 @@ export default function UpkeepPage() {
 
   async function del() {
     // not while a save or a delete is in flight: its confirm would outlive the dialog (on touch, Chromium hands Delete a tap on the edge of the disabled Save)
-    if (!d?.id || !open || busy || deleting.current || !(await confirm({ title: "Delete this entry?", description: "Its cost leaves your figures, and its reminder goes with it.", action: "Delete" }))) return;
+    if (!d?.id || !open || busy || deleting.current) return;
+    setAsking(true);
+    const yes = await confirm({ title: "Delete this entry?", description: "Its cost leaves your figures, and its reminder goes with it.", action: "Delete" });
+    setAsking(false);
+    if (!yes) return;
     const mine = turn.current;
     deleting.current = true;
     try {
