@@ -90,6 +90,13 @@ test("a vehicle deleted offline goes at once, with its fill-ups, and stops being
 
 test("settings and station names changed offline show", () => {
   expect(applyOp(queue("settings:update", { efficiencyUnit: "l/100km" }), { name: "settings:get", args: {} }, settings)).toMatchObject({ efficiencyUnit: "l/100km", currency: "INR" });
+  // a currency given offline is the rider's answer at once, so the app does not ask again before it has synced; any other setting is not one
+  const unasked = { ...settings, currencyChosen: false };
+  expect(applyOp(queue("settings:chooseCurrency", { currency: "JPY" }), { name: "settings:get", args: {} }, unasked)).toMatchObject({ currency: "JPY", currencyChosen: true });
+  expect(applyOp(queue("settings:update", { currency: "JPY" }), { name: "settings:get", args: {} }, unasked)).toMatchObject({ currency: "JPY", currencyChosen: true });
+  expect(applyOp(queue("settings:update", { theme: "dark" }), { name: "settings:get", args: {} }, unasked)).toMatchObject({ currency: "INR", currencyChosen: false });
+  // the question's answer counts once, as on the server: one queued after the account was answered changes nothing
+  expect(applyOp(queue("settings:chooseCurrency", { currency: "JPY" }), { name: "settings:get", args: {} }, { ...settings, currency: "KWD", currencyChosen: true })).toMatchObject({ currency: "KWD" });
   // a style choice made offline: the one changed shows, the others stay
   const styled = applyOp(queue("settings:update", { accent: "blue", trueBlack: true }), { name: "settings:get", args: {} }, { ...settings, tint: "sage" });
   expect(styled).toMatchObject({ accent: "blue", trueBlack: true, tint: "sage", theme: "system" });
@@ -110,7 +117,7 @@ test("a query with nothing cached yet is left alone, and unknown queries pass th
 test("every write that changes what a screen shows can be made offline", () => {
   expect(Object.keys(SPECS).sort()).toEqual([
     "fillUps:createFromPhotos", "fillUps:createManual", "fillUps:remove", "fillUps:restore", "fillUps:update",
-    "settings:update", "stations:chooseCustom", "stations:rename", "vehicles:create", "vehicles:remove", "vehicles:setArchived", "vehicles:update",
+    "settings:chooseCurrency", "settings:update", "stations:chooseCustom", "stations:rename", "vehicles:create", "vehicles:remove", "vehicles:setArchived", "vehicles:update",
   ]);
   for (const fn of ["fillUps:createManual", "fillUps:createFromPhotos", "vehicles:create", "stations:chooseCustom"]) expect(SPECS[fn].clientKey, fn).toBe(true);
 });
