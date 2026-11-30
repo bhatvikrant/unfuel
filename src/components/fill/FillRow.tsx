@@ -20,7 +20,7 @@ export function FillRow({ fill }: { fill: Fill }) {
   const stretch = stretchOf.get(fill._id);
   const state = fillState(fill);
   return (
-    <Link to={`/fill/${fill._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
+    <Link to={`/fill/${fill._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5 text-sm font-medium">
           <span className="shrink-0">{day(fill.date)}</span>

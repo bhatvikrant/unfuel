@@ -65,7 +65,7 @@ export function StationsPage() {
               {list.map((s) => {
                 const fig = figures.get(s._id);
                 return (
-                  <Link key={s._id} to={`/stations/${s._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
+                  <Link key={s._id} to={`/stations/${s._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
                     <span className="chip size-8 text-muted-foreground"><MapPin className="size-4" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{stationName(s)}</div>
@@ -134,7 +134,7 @@ export function StationPage() {
     <>
       <PageHeader title="Station" back="/stations" right={<>
         <Button variant="ghost" size="icon" className="pointer-coarse:after:-right-0.5" aria-label="Rename station" onClick={() => { setName(station.customName ?? ""); setEditing(true); }}><Pencil className="size-4" /></Button>
-        <Button variant="ghost" size="icon" className="pointer-coarse:after:-left-0.5" aria-label="Delete station" onClick={() => void del()}><Trash2 className="size-4" /></Button>
+        <Button variant="ghost" size="icon" className="pointer-coarse:after:-left-px" aria-label="Delete station" onClick={() => void del()}><Trash2 className="size-4" /></Button>
       </>} />
       <Page className="space-y-4">
         <Card className="space-y-2">

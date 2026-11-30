@@ -15,9 +15,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { error: E
       <div className="min-h-dvh flex flex-col items-center justify-center gap-3 p-6 text-center">
         <p className="text-sm font-medium">Something went wrong.</p>
         <p className="text-sm text-muted-foreground max-w-sm">Your changes on this device are kept. Reloading usually fixes it.</p>
-        <Button onClick={() => window.location.reload()}>Reload</Button>
+        {/* the two are 12px apart: on touch each gives up the side that faces the other (ui/button.tsx) */}
+        <Button className="pointer-coarse:after:-bottom-[7px]" onClick={() => window.location.reload()}>Reload</Button>
         {/* a screen that crashes on render would reload into itself */}
-        {window.location.pathname !== "/" ? <Button variant="ghost" onClick={() => window.location.assign("/")}>Go to the start</Button> : null}
+        {window.location.pathname !== "/" ? <Button variant="ghost" className="pointer-coarse:after:-top-[6px]" onClick={() => window.location.assign("/")}>Go to the start</Button> : null}
       </div>
     );
   }

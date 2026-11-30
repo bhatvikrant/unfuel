@@ -47,14 +47,17 @@ export default function UpkeepPage() {
   const remove = useMutation(api.upkeep.remove);
   const confirm = useConfirm();
   const [d, setD] = useState<Draft | null>(null);
+  // the draft stays while the dialog fades out, so its title and form do not change on the way
+  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const edit = (draft: Draft) => { setD(draft); setOpen(true); };
   const set = (patch: Partial<Draft>) => setD((x) => x && { ...x, ...patch });
   const today = todayISO();
   const spent = f.upkeep.reduce((n, u) => n + (u.amountMinor ?? 0), 0);
   const decimal = { inputMode: "decimal" as const, autoComplete: "off", className: "tabular" };
 
   async function save() {
-    if (!d || !f.vehicle || busy) return;
+    if (!d || !open || !f.vehicle || busy) return; // not open: a second tap that lands while it fades out
     const amountMinor = d.amount.trim() ? parseMoney(d.amount, f.currency) : undefined;
     const odometerM = metres(d.odometer), nextOdometerM = metres(d.nextKm);
     if (amountMinor === null) return void toast.error("That amount does not look right");
@@ -67,7 +70,7 @@ export default function UpkeepPage() {
     try {
       if (d.id) await update({ id: d.id, ...fields });
       else await create({ vehicleId: f.vehicle._id, ...fields });
-      setD(null);
+      setOpen(false);
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -76,10 +79,10 @@ export default function UpkeepPage() {
   }
 
   async function del() {
-    if (!d?.id || !(await confirm({ title: "Delete this entry?", description: "Its cost leaves your figures, and its reminder goes with it.", action: "Delete" }))) return;
+    if (!d?.id || !open || !(await confirm({ title: "Delete this entry?", description: "Its cost leaves your figures, and its reminder goes with it.", action: "Delete" }))) return;
     try {
       await remove({ id: d.id });
-      setD(null);
+      setOpen(false);
     } catch (e) {
       toast.error(errorText(e));
     }
@@ -87,10 +90,10 @@ export default function UpkeepPage() {
 
   return (
     <>
-      <PageHeader title="Upkeep" back="/more" right={<Button variant="ghost" size="icon" aria-label="Add entry" onClick={() => setD(blank())}><Plus className="size-5" /></Button>} />
+      <PageHeader title="Upkeep" back="/more" right={<Button variant="ghost" size="icon" aria-label="Add entry" onClick={() => edit(blank())}><Plus className="size-5" /></Button>} />
       <Page className="space-y-4">
         {!f.loading && f.upkeepReady && !f.upkeep.length ? (
-          <Empty title="Nothing logged yet" action={<Button onClick={() => setD(blank())}>Add entry</Button>}>
+          <Empty title="Nothing logged yet" action={<Button onClick={() => edit(blank())}>Add entry</Button>}>
             Log a service, insurance, or any cost other than fuel. Say when it is next due, by date or by odometer, and it shows on Home as the day comes near.
           </Empty>
         ) : null}
@@ -100,7 +103,7 @@ export default function UpkeepPage() {
             <h2 className="px-4 pt-3 text-sm font-medium">Coming up</h2>
             <div className="divide-y">
               {f.dues.map((x) => (
-                <button key={x.entry._id} type="button" onClick={() => setD(draftOf(x.entry))} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
+                <button key={x.entry._id} type="button" onClick={() => edit(draftOf(x.entry))} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors duration-150 last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
                   <Chip icon={CalendarClock} tone={x.date < today ? "bad" : undefined} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{entryName(x.entry)}</span>
@@ -121,7 +124,7 @@ export default function UpkeepPage() {
               </div>
               <div className="divide-y">
                 {f.upkeep.map((u) => (
-                  <button key={u._id} type="button" onClick={() => setD(draftOf(u))} className="flex w-full min-w-0 items-baseline justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-muted/60 active:bg-muted">
+                  <button key={u._id} type="button" onClick={() => edit(draftOf(u))} className="flex w-full min-w-0 items-baseline justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium">{entryName(u)}</span>
                       <span className="block truncate text-xs text-muted-foreground">{u.title ? `${KIND_NAMES[u.kind]} · ` : ""}{day(u.date)}{u.odometerM !== undefined ? ` · ${km(u.odometerM)}` : ""}</span>
@@ -136,7 +139,7 @@ export default function UpkeepPage() {
         ) : null}
       </Page>
 
-      <Dialog open={!!d} onOpenChange={(open) => { if (!open) setD(null); }}>
+      <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{d?.id ? "Edit entry" : "Add entry"}</DialogTitle>
