@@ -68,6 +68,7 @@ docs/              prd.md, erd.md
 - **Fuel quantity**: integer thousandths (`quantityMilli: 9430` is 9.43 L, or kg for CNG). Sums never touch floats.
 - **Odometer**: integer metres (`odometerM`). Whole kilometres are what people type; metres leave room for tenths and for miles later.
 - **Price per litre** is not stored. It is `amountMinor / quantityMilli`. The printed rate is used once, to check the read.
+- **How a currency is written**: by the browser (`Intl`), in the browser's language; rupees always as en-IN (`src/lib/format.ts`). A form's label takes its unit from that same formatter (`currencySymbol` there), so a label and the amounts beside it cannot differ: "Cost (MOP)" beside "MOP 1,240", "Cost ($)" on a phone set to Canadian English. The app keeps no symbols of its own: `convex/lib/currencies.ts` lists codes and names.
 - **Dates**: local calendar date `"YYYY-MM-DD"` plus optional `"HH:mm"`, as in UnMoney. A fill-up on the 12th is on the 12th everywhere.
 - **Derived values are never stored**: mileage, cost per km, averages, insights and station figures are computed from the fill-ups by pure functions. A rider with ten years of weekly fill-ups has about 500 rows per vehicle.
 - **Soft delete** (`deletedAt`) on fill-ups, vehicles and stations, so Undo and restore are cheap.
@@ -78,7 +79,7 @@ docs/              prd.md, erd.md
 ```ts
 users            // Convex Auth authTables: name?, email?, image?, plus
                  aiEnabled?                     // set by admin.setAi
-settings         userId, currency, efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
+settings         userId, currency, currencyChosen? (the rider has said which they pay in), efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
                  currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unmoney?: { url, auto }
                  accent?, tint?, pattern?, corners?, trueBlack? (bool)   // the Style page: keys of src/lib/theme.ts
                  index by_user
@@ -159,6 +160,7 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | `fillUps.sendToUnmoney` | m | the Send to UnMoney button; schedules `unmoney.send` |
 | `unmoney.send` | internal action | post a fill-up to the rider's UnMoney link (section 10) |
 | `settings.setUnmoney` | m | save or clear the link and the automatic switch |
+| `settings.chooseCurrency` | m | the answer to "Which currency do you pay in?": taken once, and only while the account holds no amount; queued offline |
 | `ai.readFillUp` | internal action | the Claude call (section 7) |
 | `fillUps.readContext` / `applyRead` | internal q / m | what the action needs, and what it writes |
 | `stations.list` / `rename` / `merge` / `remove` | q / m | `rename` sets `customName` |
@@ -403,6 +405,7 @@ As UnSplit's `vite.config.ts`: `registerType: "prompt"` (a new build waits for t
 - Sheets (`vaul`) on phones, dialogs on desktop, from one component.
 - Charts sit in Recharts' `ResponsiveContainer`; figures use `tabular-nums`; station and vehicle names truncate; safe-area insets are respected in the installed app.
 - **Overflow test**: a Playwright spec opens every route at 320×568, 360×640, 390×844, 768×1024 and 1440×900 with long names and large numbers seeded, and fails if `document.documentElement.scrollWidth` exceeds `clientWidth`.
+- **Form labels** (`Field` in `src/components/fill/FillForm.tsx`) are never cut mid-letter. A label breaks only before a bracket, so a unit that has no room beside the hint ("Amount (CHF)" beside "check" on a 320 px phone) is left out and the label reads "Amount"; it is back wherever it fits. The label's box reaches 6 px over and under its line, into the gaps, so glyphs that hang low ("﷼", Arabic letters, p, g) are drawn whole. A Playwright spec holds both at 320 and 414 px.
 
 ## 13. Security and privacy
 
@@ -437,7 +440,7 @@ Without `ANTHROPIC_API_KEY` the app still works: photos are kept and every fill-
 | Vitest, device reader | `fuelText.ts` against saved OCR output of real bills (labels, decimals, the arithmetic check, giving up when unsure; station brand and name from headers of each oil company, and giving no name when the header is unclear); UnMoney's `receiptAmount.test.ts` and `receiptImage.test.ts` carried over; the EXIF parser against sample files |
 | Vitest, dashboard | `src/pages/admin/metrics.ts` (ported with UnMoney's `metrics.test.ts`), `aiCost` covers the model in use |
 | Live AI (opt-in) | the fixture photos against each candidate model |
-| Playwright | sign-in through the local-only password provider, add by hand, add from photos with the action stubbed, the offline spec against the production build (capture offline, reload, reconnect, fill-up arrives once), the overflow spec |
+| Playwright | sign-in through the local-only password provider, add by hand, add from photos with the action stubbed, the offline spec against the production build (capture offline, reload, reconnect, fill-up arrives once), the overflow spec, the label spec (no form label cut at 320 px in a currency with a long symbol) |
 
 CI as UnSplit's: typecheck, lint, unit tests on every pull request and on `main`, plus UnMoney's build step.
 
