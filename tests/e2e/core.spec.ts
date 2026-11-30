@@ -152,6 +152,74 @@ test("a dialog that closes gives keyboard focus back to what opened it, or to th
   await expect(page.getByRole("button", { name: "Change" })).toBeFocused();
 });
 
+test("an Upkeep entry's dialog closes when the entry is deleted from elsewhere: by a delete that was still on its way when the dialog was opened, or on another device", async ({ page, browser, baseURL }) => {
+  // this page's delete waits on the socket, as a slow connection would hold it, until `land` lets it through
+  const sent: string[] = [];
+  let land = () => {};
+  await page.routeWebSocket(/\/sync$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((frame) => {
+      const path: unknown = typeof frame === "string" && frame.includes('"Mutation"') ? JSON.parse(frame).udfPath : null;
+      if (path !== "upkeep:remove") return server.send(frame);
+      sent.push(path);
+      land = () => server.send(frame);
+    });
+    server.onMessage((frame) => ws.send(frame));
+  });
+  const email = await signUp(page);
+  const dialog = page.getByRole("dialog");
+  const confirm = page.getByRole("alertdialog");
+  const add = page.locator("header").getByRole("button", { name: "Add entry" });
+  const row = (text: string) => page.locator("section", { has: page.getByRole("heading", { name: "Log" }) }).getByRole("button", { name: text });
+  await page.goto("/upkeep");
+  for (const name of ["Chain", "Tyre"]) {
+    await add.click();
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await page.keyboard.press("Enter");
+    await expect(row(name)).toBeVisible();
+  }
+
+  // Chain's delete is on its way; its dialog is closed, Upkeep left and opened again, and Chain opened there
+  await row("Chain").click();
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await confirm.getByRole("button", { name: "Delete" }).click();
+  await expect.poll(() => sent).toEqual(["upkeep:remove"]);
+  // once the question has gone: while it fades out, Escape is still its own
+  await expect(confirm).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.locator("main").getByRole("link", { name: /Upkeep/ }).click();
+  await row("Chain").press("Enter");
+  await expect(dialog).toBeVisible();
+  land();
+  // landed: the entry leaves the log, and the dialog open on it goes too. It would show an entry that is not there, and its buttons would answer "Not found"
+  await expect(dialog).toHaveCount(0);
+  await expect(row("Tyre")).toBeFocused();
+
+  // Tyre is deleted on another device of the same account, while its dialog is open here with "Delete this entry?" up
+  const other = await browser.newPage({ baseURL });
+  await other.goto("/");
+  await other.waitForFunction(() => typeof window.__e2eSignIn === "function");
+  await other.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signIn" }), email);
+  await expect(other.getByRole("heading", { name: "My bike" })).toBeVisible();
+  await other.goto("/upkeep");
+  await row("Tyre").press("Enter");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(confirm).toBeVisible();
+  await other.getByRole("button", { name: /Tyre/ }).click();
+  await other.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+  await other.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  // heard here: the log behind is empty. The dialog waits under its question, which would otherwise be left over nothing
+  await expect(page.getByText("Nothing logged yet")).toBeVisible();
+  await expect(page.locator('[role="dialog"][data-state="open"]')).toHaveCount(1);
+  await confirm.getByRole("button", { name: "Cancel" }).click();
+  // answered: the dialog goes, and with no row left to take focus it goes to the + in the header
+  await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+  await expect(add).toBeFocused();
+  expect(sent).toEqual(["upkeep:remove"]);
+  await other.close();
+});
+
 test("the photo viewer, the station drawer, Rename station and the confirm give keyboard focus back to what opened them, or to the page shown once that is gone; the drawer takes it when a key opens it", async ({ page }) => {
   await signUp(page);
   const dialog = page.getByRole("dialog");
