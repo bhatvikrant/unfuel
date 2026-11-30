@@ -402,7 +402,7 @@ As UnSplit's `vite.config.ts`: `registerType: "prompt"` (a new build waits for t
 - Sheets (`vaul`) on phones, dialogs on desktop, from one component.
 - Charts sit in Recharts' `ResponsiveContainer`; figures use `tabular-nums`; station and vehicle names truncate; safe-area insets are respected in the installed app.
 - **Overflow test**: a Playwright spec opens every route at 320×568, 360×640, 390×844, 768×1024 and 1440×900 with long names and large numbers seeded, and fails if `document.documentElement.scrollWidth` exceeds `clientWidth`.
-- **Form labels** (`Field` in `src/components/fill/FillForm.tsx`) are never cut mid-letter. A label breaks only before a bracket, so a unit that has no room beside the hint ("Amount (CHF)" beside "check" on a 320 px phone) is left out and the label reads "Amount"; it is back wherever it fits. A Playwright spec holds this at 320 and 414 px.
+- **Form labels** (`Field` in `src/components/fill/FillForm.tsx`) are never cut mid-letter. A label breaks only before a bracket, so a unit that has no room beside the hint ("Amount (CHF)" beside "check" on a 320 px phone) is left out and the label reads "Amount"; it is back wherever it fits. The label's box reaches 6 px over and under its line, into the gaps, so glyphs that hang low ("﷼", Arabic letters, p, g) are drawn whole. A Playwright spec holds both at 320 and 414 px.
 
 ## 13. Security and privacy
 
