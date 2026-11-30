@@ -87,6 +87,8 @@ And that a fill-up typed offline is stored in the currency it was typed in when 
 
 The e2e suite also holds that a form's label names its currency the way the amounts beside it are written, "Amount (MOP)" beside "MOP 105.26/L" (`tests/e2e/symbols.spec.ts`).
 
+And that an amount the fill form works out from fuel and price is one its currency can hold, whole yen or a dinar's three decimals, and is saved as the box shows it: on Add, on a fill-up's own page and on "Fix it" (`tests/e2e/worked-out.spec.ts`).
+
 Not covered by any test: a real AI read (needs a key and sample photos; `convex/lib/fuelRead.ts` has the request, and the checks on its answer are tested), and Google Places against the real API (the picking rules are tested).
 
 ## Deploy
