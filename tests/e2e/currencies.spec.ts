@@ -1,25 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addTyped, signUp } from "./helpers";
+import { addTyped, keepAmounts, keptCurrency, signUp } from "./helpers";
 
 /** The day the figures are read on: "Per month" on Home and the periods on Stats count back from it. */
 const TODAY = new Date("2026-12-01T12:00:00");
-
-/** The rider's currency as the server last told this device (src/offline/store.ts keeps each query's answer). */
-const keptCurrency = (page: Page) => page.evaluate(() => new Promise<string | undefined>((resolve) => {
-  const open = indexedDB.open("unfuel-offline");
-  open.onerror = () => resolve(undefined);
-  open.onsuccess = () => {
-    const all = open.result.transaction("queries", "readonly").objectStore("queries").getAll();
-    all.onsuccess = () => { resolve((all.result as { name: string; value?: { currency?: string } }[]).find((q) => q.name === "settings:get")?.value?.currency); open.result.close(); };
-    all.onerror = () => { resolve(undefined); open.result.close(); };
-  };
-}));
 
 /** The rider's currency, changed where a rider changes it: More, "Currency". */
 async function ridesIn(page: Page, code: string) {
   await page.goto("/more");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
+  // these tests are about an account that holds two currencies: what was typed in the one left behind stays in it
+  await keepAmounts(page, code);
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText(code);
   // the server has it: a page loaded before that starts from the old currency
   await expect.poll(() => keptCurrency(page)).toBe(code);

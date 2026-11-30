@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signUp } from "./helpers";
+import { keepAmounts, signUp } from "./helpers";
 
 /** The rider's currency, changed where a rider changes it (More), then on to Upkeep by its row: no reload on the way. */
 async function ridesIn(page: Page, code: string) {
   await page.getByRole("link", { name: "More", exact: true }).click();
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
+  // an entry keeps the currency it was saved in: that is what this test is about
+  await keepAmounts(page, code);
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText(code);
   await page.getByRole("link", { name: /^Upkeep/ }).click();
   await expect(page.getByRole("heading", { name: "Upkeep" })).toBeVisible();
