@@ -1,6 +1,6 @@
 /** The rider's fuel stations: where they fill up, what it costs there, and how the tanks filled there ran. */
 import { ExternalLink, MapPin, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -9,7 +9,7 @@ import { STATION_MIN_FILLS } from "@convex/lib/mileage";
 import { GOOGLE_NAME_TTL_MS, stationAddress, stationName } from "@convex/lib/stations";
 import { FillRow } from "@/components/fill/FillRow";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { Card, Empty, Page, PageHeader, useGoBack } from "@/components/shell/PageHeader";
+import { Card, Empty, Page, PageHeader, useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -91,6 +91,9 @@ export function StationsPage() {
   );
 }
 
+// The stations whose delete is in flight: Delete station asks nothing more for one until it has failed. Kept outside the page, which can be left and opened again before the answer lands
+const deleting = new Set<string>();
+
 export function StationPage() {
   const { id = "" } = useParams();
   const f = useFuel();
@@ -101,11 +104,10 @@ export function StationPage() {
   const remove = useMutation(api.stations.remove);
   const confirm = useConfirm();
   const goBack = useGoBack();
+  const stillHere = useStillHere();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const back = useFocusBack(editing);
-  // the delete is in flight: Delete station asks nothing more until it has failed. A ref, so nothing is drawn from it
-  const deleting = useRef(false);
   if (f.loading || (!station && !f.stationsReady)) return <PageHeader title="Station" back="/stations" />;
   if (!station) return <><PageHeader title="Station" back="/stations" /><Empty title="This station is not here" /></>;
 
@@ -129,13 +131,13 @@ export function StationPage() {
   /** The station goes; its fill-ups stay, with no station. Counted across every vehicle, not only the one on screen. */
   async function del() {
     const n = f.allFills.filter((x) => x.stationId === id).length;
-    if (deleting.current || !(await confirm({ title: `Delete ${stationName(station!)}?`, description: n ? `Its ${n} ${n === 1 ? "fill-up stays" : "fill-ups stay"}, with no station.` : undefined, action: "Delete" }))) return;
-    deleting.current = true;
+    if (deleting.has(id) || !(await confirm({ title: `Delete ${stationName(station!)}?`, description: n ? `Its ${n} ${n === 1 ? "fill-up stays" : "fill-ups stay"}, with no station.` : undefined, action: "Delete" }))) return;
+    deleting.add(id);
     try {
       await remove({ id: station!._id as Id<"stations"> });
-      goBack("/stations");
+      if (stillHere()) goBack("/stations");
     } catch (e) {
-      deleting.current = false; // only when it fails: once it lands this page is left
+      deleting.delete(id); // only when it fails: once it lands the station is gone for good
       toast.error(errorText(e));
     }
   }
