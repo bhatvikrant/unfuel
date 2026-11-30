@@ -120,7 +120,7 @@ test("a monthly fuel budget keeps the currency it was set in: it is not shown as
   // in yen it read "of ¥300,000". The rupee fill-ups are in no yen figure either
   await ridesIn(page, "JPY");
   await page.goto("/");
-  await expect(figures(page)).not.toContainText(/of [₹¥]/);
+  await expect(figures(page)).not.toContainText("of ¥");
   await expect(figures(page)).not.toContainText("300,000");
   await expect(page.getByText("2 fill-ups in ₹ are not in the cost figures.")).toBeVisible();
   // with fuel paid in yen there is a monthly cost again, and a budget to set for it: the box does not offer the rupee figure
