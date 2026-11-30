@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMutation } from "@/lib/convex";
-import { day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
+import { day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyTotals, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 
 const PERIODS = [{ key: "3m", label: "3 months", months: 3 }, { key: "12m", label: "12 months", months: 12 }, { key: "all", label: "All", months: 0 }] as const;
@@ -79,20 +79,25 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-/** The vehicle's monthly fuel budget: one figure, set or cleared. Empty clears it. Mounted while its dialog is open, so the box starts from the budget as it stands. */
+/**
+ * The vehicle's monthly fuel budget: one figure, set or cleared. Empty clears it. Mounted while its dialog is open, so the box starts from the budget as it stands.
+ * A budget is kept with the currency it was typed in (convex/vehicles.ts). One set in another currency is not this rider's budget for now: the box starts
+ * empty, a figure typed takes its place, and saving the box empty leaves it be, so it is there again if the rider goes back to that currency.
+ */
 function BudgetForm({ onClose }: { onClose: () => void }) {
   const f = useFuel();
   const update = useMutation(api.vehicles.update);
-  const [text, setText] = useState(f.vehicle?.budgetMinor ? minorToDecimalString(f.vehicle.budgetMinor, f.currency) : "");
+  const [text, setText] = useState(f.budget ? minorToDecimalString(f.budget, f.currency) : "");
   const [busy, setBusy] = useState(false);
 
   async function save() {
     if (!f.vehicle || busy) return; // busy: a second Enter or tap, while it saves or while the dialog fades out
     const budgetMinor = text.trim() ? parseMoney(text, f.currency) : null;
     if (text.trim() && !budgetMinor) return void toast.error("That budget does not look right");
+    if (!budgetMinor && !f.budget) return onClose(); // nothing to clear
     setBusy(true);
     try {
-      await update({ id: f.vehicle._id, budgetMinor });
+      await update({ id: f.vehicle._id, budgetMinor, budgetCurrency: f.currency });
       onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
     } catch (e) {
       setBusy(false);
@@ -124,6 +129,10 @@ export default function StatsPage() {
   const list = f.stretches.filter((s) => s.date >= from);
   const fills = f.done.filter((x) => x.date >= from);
   const months = f.months.filter((m) => m.month >= from.slice(0, 7));
+  // Money is counted in the rider's currency alone (src/lib/fuel.tsx): of the period's fill-ups and stretches, those paid for in it.
+  // A sum prints a figure for each currency instead (moneyTotals), and the line under the facts says what the cost figures left out.
+  const paid = f.paid.filter((x) => x.date >= from);
+  const costed = f.costed.filter((s) => s.date >= from);
   const one = 10 ** currencyDecimals(f.currency);
   const unit = mileageUnit(f.unit, f.fuel);
 
@@ -137,23 +146,37 @@ export default function StatsPage() {
     const window = f.stretches.slice(Math.max(0, i - 4), i + 1);
     return { label: day(s.date), exact: s.exact ? mileageValue(s, f.unit) : null, estimate: s.exact ? null : mileageValue(s, f.unit), average: mileageValue(total(window)!, f.unit), cost: costPerKm(s) / one, days: stretchDays(s), s };
   });
-  const prices = [...fills].sort((a, b) => a.date.localeCompare(b.date)).filter((x) => x.quantityMilli > 0).map((x) => ({ label: day(x.date), value: x.amountMinor / (x.quantityMilli / 1000) / one }));
+  const costs = points.filter((p) => p.s.currency === f.currency);
+  const prices = [...paid].sort((a, b) => a.date.localeCompare(b.date)).filter((x) => x.quantityMilli > 0).map((x) => ({ label: day(x.date), value: x.amountMinor / (x.quantityMilli / 1000) / one }));
   const monthly = months.map((m) => ({ label: monthShort(m.month), name: monthName(m.month), cost: m.costMinor / one, distance: m.distanceM / 1000 }));
-  const run = running(fills);
-  const moved = priceChange(fills);
+  const run = running(paid);
+  const moved = priceChange(paid);
   // the whole record, whatever the period: a year or a milestone is not a thing of the last three months
-  const byYear = years(f.done, f.stretches);
+  const byYear = years(f.done, f.stretches, f.currency);
   const first = f.done[f.done.length - 1]?.date, last = f.done[0]?.date;
   const reach = milestone(f.done, f.stretches);
   const left = f.vehicle?.tankMilli ? reserve(f.done, f.vehicle.tankMilli) : null;
-  const budget = f.vehicle?.budgetMinor;
+  const budget = f.budget;
   const over = budget ? monthly.filter((m) => m.cost * one > budget).length : 0;
   // costs other than fuel in the period (Upkeep), for what the vehicle costs all in
   const upkeep = f.upkeep.filter((u) => u.date >= from && u.amountMinor);
-  const other = upkeep.reduce((n, u) => n + (u.amountMinor ?? 0), 0);
+  const other = upkeep.filter((u) => u.currency === f.currency).reduce((n, u) => n + (u.amountMinor ?? 0), 0);
   const overall = total(list);
-  const spend = fills.reduce((n, x) => n + x.amountMinor, 0);
+  const cost = total(costed);
+  const leftOut = f.leftOut(fills, upkeep);
   const litres = fills.reduce((n, x) => n + x.quantityMilli, 0);
+  // distance is not money: this chart shows whatever the fill-ups were paid in, under the cost chart or, when that has nothing to draw, in its place
+  const distance = monthly.some((m) => m.distance) ? (
+    <Chart title="Distance per month" hint="Each tank’s distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined}>
+      <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
+        <YAxis {...axis} width={44} tickFormatter={tick} />
+        <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.name} value={km(payload[0].payload.distance * 1000)} /> : null)} />
+        <Bar dataKey="distance" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
+      </BarChart>
+    </Chart>
+  ) : null;
   const best = [...list].sort((a, b) => kmPerUnit(b) - kmPerUnit(a))[0] as Stretch | undefined;
   const worst = [...list].sort((a, b) => kmPerUnit(a) - kmPerUnit(b))[0] as Stretch | undefined;
 
@@ -179,16 +202,18 @@ export default function StatsPage() {
                 <Scatter dataKey="estimate" fill="var(--background)" stroke="var(--brand)" strokeWidth={1.5} {...draw} />
               </ComposedChart>
             </Chart>
-            <Chart title="Cost per km" value={overall ? perKm(overall, f.currency) : undefined}>
-              <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
-                <CartesianGrid vertical={false} />
-                <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
-                <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
-                <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={perKm(payload[0].payload.s, f.currency)} /> : null)} />
-                {fade("fade-cost", "var(--brand)")}
-                <Area dataKey="cost" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-cost)" dot={{ r: 2.5, fill: "var(--brand)" }} {...draw} />
-              </ComposedChart>
-            </Chart>
+            {costs.length ? (
+              <Chart title="Cost per km" value={cost ? perKm(cost, f.currency) : undefined}>
+                <ComposedChart data={costs} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
+                  <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
+                  <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={perKm(payload[0].payload.s, f.currency)} /> : null)} />
+                  {fade("fade-cost", "var(--brand)")}
+                  <Area dataKey="cost" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-cost)" dot={{ r: 2.5, fill: "var(--brand)" }} {...draw} />
+                </ComposedChart>
+              </Chart>
+            ) : null}
           </>
         ) : (
           <Card className="text-sm text-muted-foreground">Mileage and cost per km appear once two fill-ups in this period have an odometer reading.</Card>
@@ -247,19 +272,9 @@ export default function StatsPage() {
                 <Bar dataKey="cost" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
               </BarChart>
             </Chart>
-            {monthly.some((m) => m.distance) ? (
-              <Chart title="Distance per month" hint="Each tank’s distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined}>
-                <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
-                  <CartesianGrid vertical={false} />
-                  <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
-                  <YAxis {...axis} width={44} tickFormatter={tick} />
-                  <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.name} value={km(payload[0].payload.distance * 1000)} /> : null)} />
-                  <Bar dataKey="distance" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
-                </BarChart>
-              </Chart>
-            ) : null}
+            {distance}
           </>
-        ) : null}
+        ) : distance}
 
         {byYear.length > 1 ? (
           <Card className="py-2">
@@ -270,7 +285,7 @@ export default function StatsPage() {
                 <Fact
                   key={y.year}
                   label={`${y.year}${i === 0 && first ? `, from ${dayMonth(first)}` : i === byYear.length - 1 && last ? `, to ${dayMonth(last)}` : ""}`}
-                  value={`${km(y.distanceM)} · ${moneyWhole(y.costMinor, f.currency)}`}
+                  value={`${km(y.distanceM)}${y.costMinor ? ` · ${moneyWhole(y.costMinor, f.currency)}` : ""}`}
                   sub={y.rate ? mileage(y.rate, f.unit, f.fuel) : undefined}
                 />
               ))}
@@ -279,10 +294,11 @@ export default function StatsPage() {
         ) : null}
 
         <Card className="divide-y py-2">
-          <Fact label="Spent" value={moneyShort(spend, f.currency)} sub={`${fills.length} ${fills.length === 1 ? "fill-up" : "fill-ups"}`} />
+          <Fact label="Spent" value={moneyTotals(fills) || moneyShort(0, f.currency)} sub={`${fills.length} ${fills.length === 1 ? "fill-up" : "fill-ups"}`} />
           <Fact label="Fuel" value={quantity(litres, f.fuel)} />
-          {other ? <Fact label="Other costs" value={moneyShort(other, f.currency)} sub={`${upkeep.length} ${upkeep.length === 1 ? "entry" : "entries"}`} /> : null}
-          {other && overall ? <Fact label="All in, per km" value={perKm({ ...overall, costMinor: overall.costMinor + other }, f.currency)} sub="fuel and other costs" /> : null}
+          {upkeep.length ? <Fact label="Other costs" value={moneyTotals(upkeep)} sub={`${upkeep.length} ${upkeep.length === 1 ? "entry" : "entries"}`} /> : null}
+          {/* fuel over the distance it was burnt on, and the other costs over all the distance ridden */}
+          {other && cost && overall ? <Fact label="All in, per km" value={`${money(costPerKm(cost) + other / (overall.distanceM / 1000), f.currency)}/km`} sub="fuel and other costs" /> : null}
           {overall ? <Fact label="Distance" value={km(overall.distanceM)} /> : null}
           {best && list.length > 1 ? <Fact label="Best tank" value={mileage(best, f.unit, f.fuel)} sub={day(best.date)} /> : null}
           {worst && list.length > 1 ? <Fact label="Worst tank" value={mileage(worst, f.unit, f.fuel)} sub={day(worst.date)} /> : null}
@@ -293,6 +309,7 @@ export default function StatsPage() {
           {reach && reach.date >= todayISO() ? <Fact label={`Reaches ${km(reach.odometerM)}`} value={`around ${monthYear(reach.date)}`} /> : null}
           <Fact label="CO₂ from this fuel" value={`about ${Math.round((litres / 1000) * CO2_KG_PER_UNIT[f.fuel])} kg`} />
         </Card>
+        {leftOut ? <p className="px-1 text-xs text-muted-foreground">{leftOut}</p> : null}
         {f.vehicle && !f.vehicle.tankMilli ? (
           <p className="px-1 text-xs text-muted-foreground">
             <Link to={`/vehicles/${f.vehicle._id}`} className="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3.5">Add the tank’s size</Link> to see your range, and how much is left when you refuel.

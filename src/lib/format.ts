@@ -27,6 +27,28 @@ export function moneyTotals(rows: { amountMinor?: number; currency: string }[]):
   return [...by].map(([currency, minor]) => moneyShort(minor, currency)).join(" · ");
 }
 
+/** A currency as amounts in it are written here: "₹", "¥", "KWD". */
+function currencySign(currency: string): string {
+  try {
+    return new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
+  } catch {
+    return currency; // not a code Intl takes
+  }
+}
+
+/**
+ * What the cost figures could not count: the fill-ups, and the upkeep entries, paid in a currency other
+ * than the rider's. A rate or an average cannot be in two currencies, so those are left out of it, and
+ * the screen says so: "2 fill-ups in ¥ are not in the cost figures." Empty when nothing is left out.
+ */
+export function leftOutText(currency: string, fills: { currency: string }[], entries: { currency: string }[] = []): string {
+  const f = fills.filter((x) => x.currency !== currency), e = entries.filter((x) => x.currency !== currency);
+  if (!f.length && !e.length) return "";
+  const codes = [...new Set([...f, ...e].map((x) => x.currency))];
+  const what = [f.length ? `${f.length} ${f.length === 1 ? "fill-up" : "fill-ups"}` : "", e.length ? `${e.length} upkeep ${e.length === 1 ? "entry" : "entries"}` : ""].filter(Boolean).join(" and ");
+  return `${what} in ${codes.length === 1 ? currencySign(codes[0]) : "other currencies"} ${f.length + e.length === 1 ? "is" : "are"} not in the cost figures.`;
+}
+
 export const km = (m: number) => `${number(Math.round(m / 1000), 0, "en-IN")} km`;
 export const UNIT = { petrol: "L", diesel: "L", cng: "kg" } as const;
 export const FUEL_NAMES = { petrol: "Petrol", diesel: "Diesel", cng: "CNG" } as const;

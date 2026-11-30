@@ -319,18 +319,63 @@ test("Claude's answer is checked against the bill's own day and vehicle, and a b
   expect(await t.mutation(internal.fillUps.applyAnswer, { fillUpId: cut, model: "claude-haiku-5-5", today: "2026-11-29", answer: "" })).toMatchObject({ status: "review", issues: ["unreadable"] });
 });
 
-test("the first bill sets the account's currency; later bills in another do not", async () => {
+test("the first bill sets the account's currency; a later bill in another does not, and waits for a look in its own", async () => {
   const { t, user, photo } = setup();
   const rider = await user("rider@x", { aiEnabled: true });
   const make = async () => rider.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-01", photoIds: [await photo(rider.as)] });
   const apply = (fillUpId: Id<"fillUps">, currency: string) => t.mutation(internal.fillUps.applyRead, { fillUpId, kinds: { bill: 1 }, printed: {}, issues: [], fields: { amountMinor: 5000, quantityMilli: 12_000, currency } });
   const first = await make();
-  await apply(first, "USD");
+  expect(await apply(first, "USD")).toBe("done");
   expect((await rider.as.query(api.settings.get, {})).currency).toBe("USD");
   expect((await rider.as.query(api.fillUps.get, { id: first }))?.currency).toBe("USD");
   const second = await make();
-  await apply(second, "EUR");
+  expect(await apply(second, "EUR")).toBe("review");
   expect((await rider.as.query(api.settings.get, {})).currency).toBe("USD");
+  expect(await rider.as.query(api.fillUps.get, { id: second })).toMatchObject({ status: "review", amountMinor: 5000, currency: "EUR", read: { issues: ["currency"] } });
+});
+
+test("a bill in another currency is kept in its own, never as an amount of the rider's, and waits for the rider to confirm it", async () => {
+  vi.useFakeTimers(); // no read is made behind the test: each answer is handed over below
+  const { t, user, photo } = setup();
+  const rider = await user("rider@x", { aiEnabled: true });
+  await rider.as.mutation(api.fillUps.createManual, typed);
+  const bill = {
+    photos: ["bill"], amount: 1500, quantity: 9.43, quantityUnit: "l", unitPrice: 159.07, currency: "JPY", date: "2026-11-28", time: "18:42",
+    product: "REGULAR", fuel: "petrol", stationName: "ENEOS", stationBrand: null, stationAddress: null, vehicleNumber: null, odometer: null, odometerUnit: null,
+  };
+  const answer = (fillUpId: Id<"fillUps">, a: unknown) => t.mutation(internal.fillUps.applyAnswer, { fillUpId, model: "claude-haiku-5-5", today: "2026-11-29", answer: JSON.stringify(a) });
+  const read = async (a: unknown) => {
+    const id = await rider.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-28", time: "18:44", photoIds: [await photo(rider.as)] });
+    return { id, result: await answer(id, a), stored: (await rider.as.query(api.fillUps.get, { id }))! };
+  };
+
+  // ¥1,500 for a rider in rupees who has a fill-up already: 1500 yen, not 1500 paise, and not saved unasked
+  const yen = await read(bill);
+  expect(yen.result).toMatchObject({ status: "review", issues: ["currency"] });
+  expect(yen.stored).toMatchObject({ status: "review", amountMinor: 1500, quantityMilli: 9430, currency: "JPY", read: { issues: ["currency"] } });
+  expect((await rider.as.query(api.settings.get, {})).currency).toBe("INR");
+  // read again, it is compared with the rider's currency once more, not with the yen the fill-up now carries
+  await rider.as.mutation(api.fillUps.retryRead, { id: yen.id });
+  expect(await answer(yen.id, bill)).toMatchObject({ status: "review", issues: ["currency"] });
+  // saved as it stands, it is a fill-up of ¥1,500
+  await rider.as.mutation(api.fillUps.update, { id: yen.id });
+  expect(await rider.as.query(api.fillUps.get, { id: yen.id })).toMatchObject({ status: "done", amountMinor: 1500, currency: "JPY" });
+
+  // the same photos again are the same bill; the same figures in rupees (₹15.00 for 9.43 L) are another
+  expect((await read(bill)).result).toMatchObject({ status: "review", issues: ["duplicate", "currency"] });
+  expect((await read({ ...bill, amount: 15, unitPrice: 1.59, currency: null })).stored).toMatchObject({ status: "done", amountMinor: 1500, currency: "INR" });
+
+  // dinars have three decimals
+  expect((await read({ ...bill, amount: 12.5, quantity: 40, unitPrice: 0.3125, currency: "KWD", date: "2026-11-27" })).stored).toMatchObject({ status: "review", amountMinor: 12_500, currency: "KWD" });
+  // a bill that names no currency, or one the app does not know, is in the rider's
+  expect((await read({ ...bill, amount: 1000, quantity: 9.5, unitPrice: 105.26, currency: null, date: "2026-11-26" })).stored).toMatchObject({ status: "done", amountMinor: 100_000, currency: "INR" });
+  expect((await read({ ...bill, amount: 1000, quantity: 9.6, unitPrice: 104.17, currency: "XYZ", date: "2026-11-25" })).stored).toMatchObject({ status: "done", amountMinor: 100_000, currency: "INR" });
+
+  // once the rider is in yen, a rupee bill is the one in another currency, and a yen bill is saved without asking
+  await rider.as.mutation(api.settings.update, { currency: "JPY" });
+  expect((await read({ ...bill, amount: 1000, quantity: 9.7, unitPrice: 103.09, currency: "INR", date: "2026-11-24" })).stored).toMatchObject({ status: "review", amountMinor: 100_000, currency: "INR", read: { issues: ["currency"] } });
+  expect((await read({ ...bill, quantity: 9.44, date: "2026-11-23" })).stored).toMatchObject({ status: "done", amountMinor: 1500, currency: "JPY" });
+  vi.useRealTimers();
 });
 
 test("style choices are kept with the account, start as the stock look, and take only short keys", async () => {
@@ -915,13 +960,50 @@ test("upkeep: an entry is its owner's, is cleaned, and goes with its vehicle and
   vi.useRealTimers();
 });
 
-test("a vehicle's monthly fuel budget is set, checked and cleared", async () => {
+test("a vehicle's monthly fuel budget is set, checked and cleared, and is kept with the currency it was set in", async () => {
   const { user } = setup();
   const a = await user("a@x");
   const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
-  await a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: 60_000 });
-  expect((await a.as.query(api.vehicles.list, {}))[0].budgetMinor).toBe(60_000);
+  const budget = async () => { const [v] = await a.as.query(api.vehicles.list, {}); return [v.budgetMinor, v.budgetCurrency]; };
+  // a copy of the app that does not say which currency means the account's
+  await a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: 300_000 });
+  expect(await budget()).toEqual([300_000, "INR"]);
   await expect(a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: -1 })).rejects.toThrow(/budget/);
+  await expect(a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: 600, budgetCurrency: "XYZ" })).rejects.toThrow(/currency/);
+
+  // the account moves to yen: the budget is still 3,000 rupees, and an edit of something else leaves it alone
+  await a.as.mutation(api.settings.update, { currency: "JPY" });
+  await a.as.mutation(api.vehicles.update, { id: bike, name: "Meteor" });
+  expect(await budget()).toEqual([300_000, "INR"]);
+  // one set now is in yen, as the app says
+  await a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: 30_000, budgetCurrency: "JPY" });
+  expect(await budget()).toEqual([30_000, "JPY"]);
   await a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: null });
-  expect((await a.as.query(api.vehicles.list, {}))[0].budgetMinor).toBeUndefined();
+  expect(await budget()).toEqual([undefined, undefined]);
+});
+
+test("a budget set before budgets carried a currency is marked as the account's old one when the account moves to another", async () => {
+  vi.useFakeTimers();
+  const { t, user, photo } = setup();
+  // by the rider, in More
+  const a = await user("a@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  await a.as.mutation(api.vehicles.create, { name: "Car", kind: "car", fuelType: "petrol", body: "sedan" });
+  await t.run((ctx) => ctx.db.patch(bike, { budgetMinor: 300_000 }));
+  await a.as.mutation(api.settings.update, { theme: "dark" });
+  await a.as.mutation(api.settings.update, { currency: "INR" });
+  expect((await a.as.query(api.vehicles.list, {})).map((v) => [v.name, v.budgetMinor, v.budgetCurrency])).toEqual([["Bike", 300_000, undefined], ["Car", undefined, undefined]]);
+  await a.as.mutation(api.settings.update, { currency: "JPY" });
+  await a.as.mutation(api.settings.update, { currency: "KWD" });
+  expect((await a.as.query(api.vehicles.list, {})).map((v) => [v.name, v.budgetMinor, v.budgetCurrency])).toEqual([["Bike", 300_000, "INR"], ["Car", undefined, undefined]]);
+
+  // by the first bill read, which sets the account's currency on its own
+  const b = await user("b@x", { aiEnabled: true });
+  const scooter = await b.as.mutation(api.vehicles.create, { name: "Scooter", kind: "scooter", fuelType: "petrol", body: "scooter" });
+  await t.run((ctx) => ctx.db.patch(scooter, { budgetMinor: 200_000 }));
+  const id = await b.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-28", photoIds: [await photo(b.as)] });
+  await t.mutation(internal.fillUps.applyRead, { fillUpId: id, kinds: { bill: 1 }, printed: {}, issues: [], fields: { amountMinor: 1500, quantityMilli: 9430, currency: "JPY" } });
+  expect((await b.as.query(api.settings.get, {})).currency).toBe("JPY");
+  expect((await b.as.query(api.vehicles.list, {}))[0]).toMatchObject({ budgetMinor: 200_000, budgetCurrency: "INR" });
+  vi.useRealTimers();
 });
