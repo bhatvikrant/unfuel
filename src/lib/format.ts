@@ -1,6 +1,7 @@
 /** How numbers, money and dates are written everywhere in the app. One place, so a screen never rolls its own. */
 import { currencyDecimals, formatMoney } from "@convex/lib/money";
 import { costPerKm, kmPerUnit, per100km, type Rate } from "@convex/lib/mileage";
+import type { RestatePlan } from "@convex/lib/restate";
 
 /** Indian grouping (1,00,000) for rupees, the browser's own otherwise. */
 const localeFor = (currency: string) => (currency === "INR" ? "en-IN" : undefined);
@@ -47,7 +48,7 @@ export function moneyTotals(rows: { amountMinor?: number; currency: string }[]):
 }
 
 /** A currency as amounts in it are written here: "₹", "¥", "KWD". */
-function currencySign(currency: string): string {
+export function currencySign(currency: string): string {
   try {
     return new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
   } catch {
@@ -66,6 +67,38 @@ export function leftOutText(currency: string, fills: { currency: string }[], ent
   const codes = [...new Set([...f, ...e].map((x) => x.currency))];
   const what = [f.length ? `${f.length} ${f.length === 1 ? "fill-up" : "fill-ups"}` : "", e.length ? `${e.length} upkeep ${e.length === 1 ? "entry" : "entries"}` : ""].filter(Boolean).join(" and ");
   return `${what} in ${codes.length === 1 ? currencySign(codes[0]) : "other currencies"} ${f.length + e.length === 1 ? "is" : "are"} not in the cost figures.`;
+}
+
+/** "a", "a and b", "a, b and c". */
+const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] ?? "");
+
+/**
+ * What a change of currency asks about the amounts the account holds in the old one (convex/lib/restate.ts): the question's
+ * title, its lines, and the words on its buttons. Nothing when the account holds none: a row with no amount yet shows nothing
+ * in the old currency, so it is not asked about. `alternative` is the keeping. With none, the new currency can hold no figure
+ * of theirs, so nothing can be changed and the rider is told that they stay.
+ */
+export function restateAsk(from: string, to: string, plan: RestatePlan<{ amountMinor?: number; currency: string; unmoneySentAt?: number }>): { title: string; lines: string[]; action: string; alternative?: string } | null {
+  const old = currencySign(from), next = currencySign(to);
+  const parts = [plan.fills, plan.upkeep, plan.budgets];
+  const changing = parts.map((p) => p.change.filter((c) => c.minor !== undefined));
+  const [fills, entries, budgets] = parts.map((p, i) => changing[i].length + p.stay.length);
+  const change = changing.flat(), stay = parts.flatMap((p) => p.stay);
+  const total = change.length + stay.length;
+  if (!total) return null;
+  const one = total === 1, them = one ? "it" : "them";
+  const what = listed([fills ? `${fills} ${fills === 1 ? "fill-up" : "fill-ups"}` : "", entries ? `${entries} upkeep ${entries === 1 ? "entry" : "entries"}` : "", budgets === 1 ? "your budget" : budgets ? `${budgets} budgets` : ""].filter(Boolean));
+  const lines = [`${what[0].toUpperCase()}${what.slice(1)} ${one ? "is" : "are"} in ${old}.`];
+  const odd = stay[0] && moneyShort(stay[0].amountMinor!, from);
+  if (!change.length) {
+    lines.push(one ? `${odd} cannot be written in ${next}, so it stays in ${old}.` : `None of them can be written in ${next}, so they stay in ${old}.`);
+    return { title: `Earlier amounts stay in ${old}`, lines, action: "Change currency" };
+  }
+  lines.push(`${one ? "Was it" : "Were they"} ${next} all along? Then change ${them}, and ${moneyShort(change[0].row.amountMinor!, from)} becomes ${moneyShort(change[0].minor!, to)}. If ${one ? "it really is" : "they really are"} ${old}, keep ${them}.`);
+  if (stay.length) lines.push(stay.length === 1 ? `${odd} cannot be written in ${next}, so it stays in ${old}.` : `${stay.length} of them cannot be written in ${next}, so they stay in ${old}. ${odd} is one.`);
+  const sent = plan.fills.change.filter((c) => c.minor !== undefined && c.row.unmoneySentAt).length;
+  if (sent) lines.push(`${one ? "It is" : `${sent} ${sent === 1 ? "is" : "are"}`} already in UnMoney, and ${sent === 1 ? "stays" : "stay"} in ${old} there.`);
+  return { title: `Change earlier amounts to ${next} too?`, lines, action: `Change ${them} to ${next}`, alternative: `Keep ${them} in ${old}` };
 }
 
 export const km = (m: number) => `${number(Math.round(m / 1000), 0, "en-IN")} km`;

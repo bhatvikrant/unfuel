@@ -10,6 +10,7 @@ import { aiAllowed, own, requireUser, requireUserId, type Ctx } from "./lib/acce
 import { CURRENCY_CODES } from "./lib/currencies";
 import { PHOTO_MAX_COUNT, isRealDate, parseAnswer, readHints, sameBill, validateRead, type ReadContext } from "./lib/fuelRead";
 import { idempotent } from "./lib/idempotency";
+import { MOST } from "./lib/restate";
 import { MAX_VEHICLES, plateKey } from "./lib/vehicles";
 import { fillSource, locationSource } from "./schema";
 import { changeCurrency, ensureSettings, settingsOf } from "./settings";
@@ -202,7 +203,7 @@ export const createManual = mutation({
         userId, vehicleId, status: "done", source,
         date: args.date, time: args.time, odometerM,
         quantityMilli: whole(args.quantityMilli, 1_000_000, "fuel quantity")!,
-        amountMinor: whole(args.amountMinor, 1_000_000_000, "amount")!,
+        amountMinor: whole(args.amountMinor, MOST.fill, "amount")!,
         currency: typedIn(args.currency, settings.currency), fullTank: args.fullTank, missedBefore: args.missedBefore ?? false,
         note: cut(args.note, 500), photoIds, ...checkPlace(args),
         stationId: args.stationId, stationSetBy: args.stationId ? "user" : undefined,
@@ -246,7 +247,7 @@ export const update = mutation({
     const odometerM = args.odometerM === undefined ? before.odometerM : whole(args.odometerM ?? undefined, 2_000_000_000, "odometer reading");
     if (odometerM !== before.odometerM || date !== before.date || vehicleId !== before.vehicleId) await checkOdometer(ctx, userId, vehicleId, date, odometerM, id);
     const quantityMilli = args.quantityMilli === undefined ? before.quantityMilli : whole(args.quantityMilli, 1_000_000, "fuel quantity");
-    const amountMinor = args.amountMinor === undefined ? before.amountMinor : whole(args.amountMinor, 1_000_000_000, "amount");
+    const amountMinor = args.amountMinor === undefined ? before.amountMinor : whole(args.amountMinor, MOST.fill, "amount");
     // an amount comes with the currency its form showed: the fill-up's can have changed since (a read gives it the bill's)
     const typed = typedIn(args.currency, before.currency);
     const currency = args.amountMinor === undefined ? before.currency : typed;

@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 /** A 1×1 PNG: enough of a photo for the upload path. */
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -31,6 +31,16 @@ export async function signUp(page: Page, email?: string): Promise<string> {
   return email;
 }
 
+/** Another of the rider's devices: a browser window of its own, signed in to the same account. */
+export async function otherDevice(browser: Browser, email: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/");
+  await page.waitForFunction(() => typeof window.__e2eSignIn === "function");
+  await page.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signIn" }), email);
+  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
+  return page;
+}
+
 export type Typed = { date: string; amount: string; fuel: string; odometer?: string; note?: string; photo?: boolean };
 
 /** Add a fill-up by typing it, as a rider would. */
@@ -45,6 +55,27 @@ export async function addTyped(page: Page, f: Typed) {
   if (f.note) await page.getByPlaceholder("Serviced, highway trip…").fill(f.note);
   await page.getByRole("button", { name: "Save fill-up" }).click();
   await expect(page).toHaveURL("/");
+}
+
+/** The rider's currency as the server last told this device (src/offline/store.ts keeps each query's answer). */
+export const keptCurrency = (page: Page) => page.evaluate(() => new Promise<string | undefined>((resolve) => {
+  const open = indexedDB.open("unfuel-offline");
+  open.onerror = () => resolve(undefined);
+  open.onsuccess = () => {
+    const all = open.result.transaction("queries", "readonly").objectStore("queries").getAll();
+    all.onsuccess = () => { resolve((all.result as { name: string; value?: { currency?: string } }[]).find((q) => q.name === "settings:get")?.value?.currency); open.result.close(); };
+    all.onerror = () => { resolve(undefined); open.result.close(); };
+  };
+}));
+
+/**
+ * After a currency is picked under More. With amounts in the one left behind, the app asks what becomes of them
+ * (tests/e2e/currency-change.spec.ts): here they are kept as they are. With none it asks nothing, and the box shows `code`.
+ */
+export async function keepAmounts(page: Page, code: string) {
+  const keep = page.getByRole("alertdialog").getByRole("button", { name: /^Keep (it|them) in / });
+  await expect(page.getByRole("combobox", { name: "Currency" }).filter({ hasText: code }).or(keep)).toBeVisible();
+  if (await keep.isVisible()) await keep.click();
 }
 
 /** Rows of a table in the device's offline store (src/offline/db.ts). */
