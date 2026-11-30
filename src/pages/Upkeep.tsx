@@ -7,7 +7,7 @@ import { CalendarClock, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { currencySymbol } from "@convex/lib/currencies";
+import { currencySymbol } from "@/lib/format";
 import { minorToDecimalString, normalizeDecimal, parseMoney } from "@convex/lib/money";
 import { entryName, KIND_NAMES, KINDS, type Kind } from "@convex/lib/upkeep";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -169,7 +169,7 @@ export default function UpkeepPage() {
               <div className="grid grid-cols-2 gap-3">
                 <Field label="What">
                   <Select value={d.kind} onValueChange={(v) => set({ kind: v as Kind })}>
-                    <SelectTrigger className="w-full" aria-label="What"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="w-full *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label="What"><SelectValue /></SelectTrigger>
                     <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{KIND_NAMES[k]}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
@@ -178,7 +178,7 @@ export default function UpkeepPage() {
               <Field label="Name" hint="optional"><Input value={d.title} maxLength={60} autoComplete="off" placeholder={EXAMPLES[d.kind]} onChange={(e) => set({ title: e.target.value })} aria-label="Name" /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label={`Cost (${currencySymbol(f.currency)})`} hint="optional"><Input {...decimal} value={d.amount} placeholder="1800" onChange={(e) => set({ amount: e.target.value })} aria-label="Cost" /></Field>
-                <Field label="Odometer (km)" hint="optional"><Input {...decimal} value={d.odometer} placeholder="5360" onChange={(e) => set({ odometer: e.target.value })} aria-label="Odometer in km" /></Field>
+                <Field label="Odometer" hint="optional"><Input {...decimal} value={d.odometer} placeholder="5360" onChange={(e) => set({ odometer: e.target.value })} aria-label="Odometer in km" /></Field>
               </div>
               <div className="space-y-3 rounded-lg border p-3">
                 <div>

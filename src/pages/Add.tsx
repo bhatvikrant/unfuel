@@ -10,7 +10,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { ISSUES, PHOTO_MAX_COUNT, isRealDate, sameBill } from "@convex/lib/fuelRead";
-import { currencySymbol } from "@convex/lib/currencies";
+import { currencySymbol } from "@/lib/format";
 import { minorToDecimalString } from "@convex/lib/money";
 import { FillFields, blankForm, readForm, useFillForm, withRead, type FormState } from "@/components/fill/FillForm";
 import { PhotoButtons, PhotoStrip } from "@/components/fill/Photos";
