@@ -19,7 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation } from "@/lib/convex";
-import { day, dueText, errorText, km, moneyShort, todayISO } from "@/lib/format";
+import { day, dueText, errorText, km, moneyShort, moneyTotals, todayISO } from "@/lib/format";
 import { useFuel, type Fuel } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +54,7 @@ export default function UpkeepPage() {
   const edit = (draft: Draft) => { setD(draft); setOpen(true); };
   const set = (patch: Partial<Draft>) => setD((x) => x && { ...x, ...patch });
   const today = todayISO();
-  const spent = f.upkeep.reduce((n, u) => n + (u.amountMinor ?? 0), 0);
+  const spent = moneyTotals(f.upkeep);
   const decimal = { inputMode: "decimal" as const, autoComplete: "off", className: "tabular" };
   // an edit keeps the entry's currency (convex/upkeep.ts), whatever the rider's is by now
   const currency = d?.currency ?? f.currency;
@@ -123,7 +123,7 @@ export default function UpkeepPage() {
             <Card className="p-0">
               <div className="flex items-baseline justify-between gap-3 px-4 pt-3">
                 <h2 className="text-sm font-medium">Log</h2>
-                {spent ? <span className="text-xs tabular text-muted-foreground">{moneyShort(spent, f.currency)}</span> : null}
+                {spent ? <span className="text-right text-xs tabular text-muted-foreground">{spent}</span> : null}
               </div>
               <div className="divide-y">
                 {f.upkeep.map((u) => (
