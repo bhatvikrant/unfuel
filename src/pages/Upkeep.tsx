@@ -7,7 +7,7 @@ import { CalendarClock, Plus } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { currencySymbol } from "@convex/lib/currencies";
+import { currencySymbol } from "@/lib/format";
 import { minorToDecimalString, normalizeDecimal, parseMoney } from "@convex/lib/money";
 import { entryName, KIND_NAMES, KINDS, type Kind } from "@convex/lib/upkeep";
 import { useConfirm } from "@/components/ConfirmDialog";
