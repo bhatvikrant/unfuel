@@ -52,6 +52,8 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   }, [fill.stationId, setForm]);
   const [filled, setFilled] = useState<string[]>([]);
   const [busy, setBusy] = useState<"save" | "read" | "ai" | null>(null);
+  // the delete waits for this device to keep it (the outbox's write can hang for 2.5 s, src/offline/db.ts) and the button is still here: it asks nothing more. A ref, so nothing is drawn from it
+  const deleting = useRef(false);
 
   const vehicle = fuel.vehicles.find((v) => v._id === fill.vehicleId);
   const fuelType = vehicle?.fuelType ?? "petrol";
@@ -81,12 +83,14 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   }
 
   async function del() {
-    if (!(await confirm({ title: "Delete this fill-up?", description: "Its photos go with it. You can undo this for a moment." }))) return;
+    if (deleting.current || !(await confirm({ title: "Delete this fill-up?", description: "Its photos go with it. You can undo this for a moment." }))) return;
+    deleting.current = true;
     try {
       await remove({ id: fill._id });
       nav("/history", { replace: true });
       toast("Fill-up deleted", { duration: 6000, action: { label: "Undo", onClick: () => void restore({ id: fill._id, prev: fill } as never).catch((e) => toast.error(errorText(e))) } });
     } catch (e) {
+      deleting.current = false; // only when it fails: once the outbox has it, the fill-up is off this page
       toast.error(errorText(e));
     }
   }
