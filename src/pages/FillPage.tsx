@@ -5,7 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
-import { currencySymbol } from "@convex/lib/currencies";
+import { currencySymbol } from "@/lib/format";
 import { ISSUES } from "@convex/lib/fuelRead";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { FillFields, formOf, readForm, useFillForm, withRead } from "@/components/fill/FillForm";
