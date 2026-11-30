@@ -16,15 +16,22 @@ import { useConfirm } from "@/components/ConfirmDialog";
 /** How long before its day a reminder shows on Home. */
 const DUE_AHEAD_DAYS = 30;
 
-/** One headline figure. The unit is set smaller than the number it belongs to: "43.5 km/l" reads as 43.5, then km/l. */
+/**
+ * One headline figure. The unit is set smaller than the number it belongs to: "43.5 km/l" reads as 43.5, then km/l.
+ * The unit shows only where the line has room for it. The line is one line high and may break before the unit and
+ * nowhere else, so on a narrow phone the unit wraps out of sight (a screen reader still reads it) and the number
+ * stays whole where it used to end "43.5 k…". Only a number too long for its third of the screen ends in an ellipsis.
+ */
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   const [, figure, unit] = /^(.*?\d)( [A-Za-z].*|\/.*)$/.exec(value) ?? [null, value, ""];
   return (
     // under 360px the gaps between the three are 8px narrower: the room the price under the middle one needs to stay whole
     <div className="min-w-0 px-2 py-4 first:pl-4 last:pr-4 min-[22.5rem]:px-3 sm:px-5 sm:first:pl-5 sm:last:pr-5">
       <div className="truncate text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1.5 truncate text-[22px] leading-7 font-semibold tabular tracking-tight sm:text-[28px] sm:leading-8">
-        {figure}{unit ? <span className="text-xs font-medium tracking-normal text-muted-foreground sm:text-sm">{unit}</span> : null}
+      {/* 18px under 360px: at 22px a five-figure month does not fit a third of a 320px screen, nor do the three figures with their units */}
+      <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
+        <span className="whitespace-nowrap">{figure}</span>
+        {unit ? <><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></> : null}
       </div>
       {sub ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div> : null}
     </div>
