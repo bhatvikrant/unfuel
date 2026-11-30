@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { applyOp, withMappedIds, type Fill, type Settings, type Station, type Vehicle } from "@/offline/overlay";
 import { SPECS, withCurrency, type PrepareCtx } from "@/offline/specs";
+import { OfflineStore } from "@/offline/store";
 import type { Op } from "@/offline/types";
 
 const me = { id: "user1", ai: false };
@@ -145,4 +146,21 @@ test("every write that changes what a screen shows can be made offline", () => {
     "settings:update", "stations:chooseCustom", "stations:rename", "vehicles:create", "vehicles:remove", "vehicles:setArchived", "vehicles:update",
   ]);
   for (const fn of ["fillUps:createManual", "fillUps:createFromPhotos", "vehicles:create", "stations:chooseCustom"]) expect(SPECS[fn].clientKey, fn).toBe(true);
+});
+
+test("a fill-up the server refuses is kept to be fixed, but not one refused after the device was signed out", async () => {
+  const store = new OfflineStore();
+  await store.hydrated;
+  const refused = queue("fillUps:createManual", typed);
+  await store.enqueue(refused);
+  await store.park(refused, "The odometer cannot go backwards");
+  expect(store.failed.map((f) => f.op.id)).toEqual([refused.id]);
+  expect(store.outbox).toEqual([]);
+
+  // signed out while this one was on its way to the server: the answer comes after the device was wiped
+  const late = queue("fillUps:createManual", typed);
+  await store.enqueue(late);
+  await store.wipe();
+  await store.park(late, "You need to be signed in");
+  expect(store.failed).toEqual([]);
 });
