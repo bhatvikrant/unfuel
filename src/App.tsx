@@ -1,8 +1,8 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, useLocation, useRouteError } from "react-router";
 import { isSuperadmin } from "@convex/lib/admin";
-import AppShell from "@/components/shell/AppShell";
-import { FullPageLoader, useAuthDecision } from "@/components/shell/Gate";
+import AppShell, { Frame, useFramed } from "@/components/shell/AppShell";
+import { FullPageLoader } from "@/components/shell/Gate";
 import { Empty } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { useFuel } from "@/lib/fuel";
@@ -29,7 +29,7 @@ const screen = (node: ReactNode) => <Suspense fallback={<div className="p-8 text
 
 /** Signed out, "/" is the landing page and everything else leads to it. Signed in, the app. */
 function Root() {
-  const state = useAuthDecision();
+  const { state } = useFramed();
   const { pathname } = useLocation();
   if (state === "loading") return <FullPageLoader />;
   if (state === "out") return pathname === "/" ? <Landing /> : <Navigate to="/" replace />;
@@ -53,7 +53,7 @@ function RouteError() {
   return <Empty title="This screen could not be shown" action={<Button onClick={() => window.location.assign("/")}>Go home</Button>}>Your changes on this device are kept. Going home usually fixes it.</Empty>;
 }
 
-export const router = createBrowserRouter([
+export const router = createBrowserRouter([{ element: <Frame />, errorElement: <RouteError />, children: [
   { path: "/privacy", element: <Privacy /> },
   {
     element: <Root />,
@@ -82,4 +82,4 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+] }]);
