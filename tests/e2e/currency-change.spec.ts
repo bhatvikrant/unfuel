@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { addTyped, keptCurrency, signUp } from "./helpers";
+import { addTyped, keptCurrency, otherDevice, signUp } from "./helpers";
 
 /** The day the figures are read on: the periods on Stats count back from it. */
 const TODAY = new Date("2026-11-30T12:00:00");
@@ -152,10 +152,10 @@ test("changing the currency asks what becomes of the earlier amounts: kept, they
   await expect(fill(page, "10 Nov")).toContainText("₹1,500.50");
 });
 
-test("an amount the new currency cannot hold stays as it is, and the question names it before the rider answers; the rest change, also into a currency with more decimals", async ({ page }) => {
+test("an amount the new currency cannot hold stays as it is, and the question names it before the rider answers; the rest change, also into a currency with more decimals", async ({ page, browser }) => {
   test.setTimeout(180_000);
   await page.clock.setFixedTime(TODAY);
-  await signUp(page);
+  const email = await signUp(page);
 
   // ₹1,500.50 alone: yen has no decimals, so there is no changing to offer. The rider is told it stays, and may still call the change off
   await addTyped(page, { date: "2026-11-10", amount: "1500.50", fuel: "14.2", odometer: "12410" });
@@ -171,6 +171,12 @@ test("an amount the new currency cannot hold stays as it is, and the question na
   await addTyped(page, { date: "2026-10-01", amount: "1000", fuel: "9.43", odometer: "12000" });
   await addEntry(page, "Service", "1800");
   await setBudget(page, "3000");
+  // meanwhile the fill-up of 1 October is open on another of the rider's devices
+  const other = await otherDevice(browser, email);
+  await other.goto("/history");
+  await other.getByRole("link", { name: /^1 Oct/ }).click();
+  await expect(other.getByText("Amount (₹)")).toBeVisible();
+  await expect(other.getByLabel("Amount paid")).toHaveValue("1000.00");
   await pick(page, "JPY");
   await expect(question(page)).toContainText("2 fill-ups, 1 upkeep entry and your budget are in ₹.");
   await expect(question(page)).toContainText("and ₹1,000 becomes ¥1,000.");
@@ -178,6 +184,10 @@ test("an amount the new currency cannot hold stays as it is, and the question na
   await question(page).getByRole("button", { name: "Change them to ¥" }).click();
   await expect(page.getByText("Earlier amounts are now in ¥")).toBeVisible();
   await ridesIn(page, "JPY");
+  // on the other device the open form is drawn again, in yen: its box does not keep "1000.00" under a label that now says ¥
+  await expect(other.getByText("Amount (¥)")).toBeVisible();
+  await expect(other.getByLabel("Amount paid")).toHaveValue("1000");
+  await other.context().close();
 
   // ¥1,000 over the 410 km it was burnt on; the fill-up that stayed is the one thing left out
   await tab(page, "Home");

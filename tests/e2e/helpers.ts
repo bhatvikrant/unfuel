@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 /** A 1×1 PNG: enough of a photo for the upload path. */
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
@@ -18,6 +18,16 @@ export async function signUp(page: Page, email = `e2e-${Date.now()}-${Math.floor
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
   return email;
+}
+
+/** Another of the rider's devices: a browser window of its own, signed in to the same account. */
+export async function otherDevice(browser: Browser, email: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/");
+  await page.waitForFunction(() => typeof window.__e2eSignIn === "function");
+  await page.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signIn" }), email);
+  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
+  return page;
 }
 
 export type Typed = { date: string; amount: string; fuel: string; odometer?: string; note?: string; photo?: boolean };
