@@ -7,7 +7,7 @@ import { CalendarClock, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { currencySymbol } from "@convex/lib/currencies";
+import { currencySymbol } from "@/lib/format";
 import { minorToDecimalString, normalizeDecimal, parseMoney } from "@convex/lib/money";
 import { entryName, KIND_NAMES, KINDS, type Kind } from "@convex/lib/upkeep";
 import { useConfirm } from "@/components/ConfirmDialog";
@@ -40,6 +40,9 @@ function metres(text: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : NaN;
 }
 
+// A delete in flight: as `busy` is for a save, but nothing is drawn from it. Kept outside the page, which can be left and opened again before the answer lands
+const deleting = { current: false };
+
 export default function UpkeepPage() {
   const f = useFuel();
   const create = useMutation(api.upkeep.create);
@@ -50,8 +53,6 @@ export default function UpkeepPage() {
   // the draft stays while the dialog fades out, so its title and form do not change on the way
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  // a delete in flight: as `busy` is for a save, but nothing is drawn from it
-  const deleting = useRef(false);
   // where focus goes when the dialog closes, the page staying where it is: what opened it, else a row that was beside it, else the + in the header
   const from = useRef<HTMLElement[]>([]);
   const add = useRef<HTMLButtonElement>(null);
@@ -168,7 +169,7 @@ export default function UpkeepPage() {
               <div className="grid grid-cols-2 gap-3">
                 <Field label="What">
                   <Select value={d.kind} onValueChange={(v) => set({ kind: v as Kind })}>
-                    <SelectTrigger className="w-full" aria-label="What"><SelectValue /></SelectTrigger>
+                    <SelectTrigger className="w-full *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label="What"><SelectValue /></SelectTrigger>
                     <SelectContent>{KINDS.map((k) => <SelectItem key={k} value={k}>{KIND_NAMES[k]}</SelectItem>)}</SelectContent>
                   </Select>
                 </Field>
@@ -177,7 +178,7 @@ export default function UpkeepPage() {
               <Field label="Name" hint="optional"><Input value={d.title} maxLength={60} autoComplete="off" placeholder={EXAMPLES[d.kind]} onChange={(e) => set({ title: e.target.value })} aria-label="Name" /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label={`Cost (${currencySymbol(f.currency)})`} hint="optional"><Input {...decimal} value={d.amount} placeholder="1800" onChange={(e) => set({ amount: e.target.value })} aria-label="Cost" /></Field>
-                <Field label="Odometer (km)" hint="optional"><Input {...decimal} value={d.odometer} placeholder="5360" onChange={(e) => set({ odometer: e.target.value })} aria-label="Odometer in km" /></Field>
+                <Field label="Odometer" hint="optional"><Input {...decimal} value={d.odometer} placeholder="5360" onChange={(e) => set({ odometer: e.target.value })} aria-label="Odometer in km" /></Field>
               </div>
               <div className="space-y-3 rounded-lg border p-3">
                 <div>
