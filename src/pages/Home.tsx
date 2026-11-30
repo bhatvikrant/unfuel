@@ -33,8 +33,8 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
         <span className="whitespace-nowrap">{name}</span>
         {aside ? <><wbr /><span className="whitespace-nowrap">{aside}</span></> : null}
       </div>
-      {/* 18px under 360px: at 22px a five-figure month does not fit a third of a 320px screen, nor do the three figures with their units */}
-      <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
+      {/* sized so that a five-figure month fits a third of the screen: 18px under 360px, 20px under 375px, 22px from there */}
+      <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
         <span className="whitespace-nowrap">{figure}</span>
         {unit ? <><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></> : null}
       </div>
