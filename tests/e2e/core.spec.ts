@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { addTyped, signUp } from "./helpers";
 
 test("two fill-ups give a mileage and a cost per km; a fill-up can be edited, deleted and brought back", async ({ page }) => {
@@ -102,6 +102,54 @@ test("with two vehicles the name on Home picks between them; a vehicle can be de
   await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
   await page.getByRole("button", { name: "My bike" }).click();
   await expect(page.getByRole("button", { name: "More for My bike" })).toBeVisible();
+});
+
+test("a dialog that closes gives keyboard focus back to what opened it, or to the row beside it once that one is deleted", async ({ page }) => {
+  await signUp(page);
+  const dialog = page.getByRole("dialog");
+  // opened by keyboard; closed by `leave`
+  const through = async (opener: Locator, leave: () => Promise<void>) => {
+    await opener.press("Enter");
+    await expect(dialog).toBeVisible();
+    await leave();
+  };
+  const escape = () => page.keyboard.press("Escape");
+  const name = (text: string) => async () => {
+    await dialog.getByLabel("Name", { exact: true }).fill(text);
+    await page.keyboard.press("Enter");
+  };
+
+  await page.goto("/upkeep");
+  const add = page.locator("header").getByRole("button", { name: "Add entry" });
+  const row = (text: string) => page.locator("section", { has: page.getByRole("heading", { name: "Log" }) }).getByRole("button", { name: text });
+  await through(add, escape);
+  await expect(add).toBeFocused();
+  await through(add, name("Chain"));
+  await expect(add).toBeFocused();
+  await through(add, name("Tyre"));
+  await through(row("Tyre"), escape);
+  await expect(row("Tyre")).toBeFocused();
+  await through(row("Tyre"), name("Rear tyre"));
+  await expect(row("Rear tyre")).toBeFocused();
+  await through(row("Rear tyre"), async () => {
+    await dialog.getByRole("button", { name: "Delete" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  });
+  await expect(row("Chain")).toBeFocused();
+
+  // the budget on Stats: its button reads "Change" once there is one
+  await addTyped(page, { date: "2026-01-01", amount: "1000", fuel: "9.43", odometer: "12000" });
+  await addTyped(page, { date: "2026-01-10", amount: "1000", fuel: "9.5", odometer: "12410" });
+  await page.goto("/stats");
+  await page.getByRole("radio", { name: "All" }).click();
+  const budget = page.getByRole("button", { name: "Set a monthly budget" });
+  await through(budget, escape);
+  await expect(budget).toBeFocused();
+  await through(budget, async () => {
+    await dialog.getByRole("textbox").fill("600");
+    await page.keyboard.press("Enter");
+  });
+  await expect(page.getByRole("button", { name: "Change" })).toBeFocused();
 });
 
 test("a style chosen on the Style page shows at once, is kept after a reload, and is gone after signing out", async ({ page }) => {
