@@ -2,7 +2,7 @@
  * Charts and facts for the current vehicle, all worked out on the device from its fill-ups
  * (src/lib/fuel.tsx), so they show offline too. Estimates are drawn lighter than exact figures.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, Scatter, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -119,6 +119,8 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
 export default function StatsPage() {
   const f = useFuel();
   const [budgeting, setBudgeting] = useState(false);
+  // what opens the budget dialog: focus goes back to it when the dialog closes, the page staying where it is
+  const budgetButton = useRef<HTMLButtonElement>(null);
   const [period, setPeriod] = useState<PeriodKey>("12m");
   const from = since(PERIODS.find((p) => p.key === period)!.months);
   const list = f.stretches.filter((s) => s.date >= from);
@@ -233,7 +235,7 @@ export default function StatsPage() {
               footer={(
                 <p className="mt-3 text-xs text-muted-foreground">
                   {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${moneyWhole(budget, f.currency)} budget, the dashed line. ` : null}
-                  <button type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
+                  <button ref={budgetButton} type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
                 </p>
               )}
             >
@@ -301,7 +303,7 @@ export default function StatsPage() {
       </Page>
       {/* the dialog stays mounted, so it fades out as the others do; its form is mounted anew each time it opens */}
       <Dialog open={budgeting} onOpenChange={setBudgeting}>
-        <DialogContent><BudgetForm onClose={() => setBudgeting(false)} /></DialogContent>
+        <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); budgetButton.current?.focus({ preventScroll: true }); }}><BudgetForm onClose={() => setBudgeting(false)} /></DialogContent>
       </Dialog>
     </>
   );
