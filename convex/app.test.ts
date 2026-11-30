@@ -392,6 +392,60 @@ test("style choices are kept with the account, start as the stock look, and take
   expect((await a.as.query(api.settings.get, {})).pattern).toBe("dots");
 });
 
+test("an account is in rupees until the rider says which currency they pay in, and the first answer is the one that counts", async () => {
+  const { user } = setup();
+  const a = await user("a@x");
+  // nobody has asked yet: rupees, and not chosen, with or without a settings row behind the answer
+  expect(await a.as.query(api.settings.get, {})).toMatchObject({ currency: "INR", currencyChosen: false });
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Activa", kind: "scooter", fuelType: "petrol" });
+  await a.as.mutation(api.settings.update, { theme: "dark", fullTankDefault: true });
+  expect(await a.as.query(api.settings.get, {})).toMatchObject({ currency: "INR", currencyChosen: false, currentVehicleId: bike });
+  // the answer to the question, and what is typed after it is in that currency, three decimals and all
+  await a.as.mutation(api.settings.chooseCurrency, { currency: "KWD" });
+  expect(await a.as.query(api.settings.get, {})).toMatchObject({ currency: "KWD", currencyChosen: true, theme: "dark" });
+  const fill = await a.as.mutation(api.fillUps.createManual, { ...typed, amountMinor: 1200, vehicleId: bike });
+  expect((await a.as.query(api.fillUps.get, { id: fill }))?.currency).toBe("KWD");
+  // a second answer, from a device that had not heard of the first, changes nothing: More is where a currency is changed
+  await a.as.mutation(api.settings.chooseCurrency, { currency: "JPY" });
+  expect((await a.as.query(api.settings.get, {})).currency).toBe("KWD");
+  await a.as.mutation(api.settings.update, { currency: "JPY" });
+  expect(await a.as.query(api.settings.get, {})).toMatchObject({ currency: "JPY", currencyChosen: true });
+
+  // a currency the app does not offer is refused, and leaves the account as it was
+  const b = await user("b@x");
+  await expect(b.as.mutation(api.settings.chooseCurrency, { currency: "XXX" })).rejects.toThrow(/currency/);
+  await expect(b.as.mutation(api.settings.update, { currency: "XXX" })).rejects.toThrow(/currency/);
+  expect(await b.as.query(api.settings.get, {})).toMatchObject({ currency: "INR", currencyChosen: false });
+  // a currency picked under More is an answer too, the rupees the account already had included
+  await b.as.mutation(api.settings.update, { currency: "INR" });
+  expect(await b.as.query(api.settings.get, {})).toMatchObject({ currency: "INR", currencyChosen: true });
+});
+
+test("an answer to the currency question that arrives after an amount was typed changes nothing", async () => {
+  const { user } = setup();
+  // each rider was never asked, and holds one amount in the rupees they were handed: a fill-up, an upkeep entry, a budget
+  const held: Record<string, (as: Awaited<ReturnType<typeof user>>["as"], vehicleId: Id<"vehicles">) => Promise<unknown>> = {
+    "fill-up": (as, vehicleId) => as.mutation(api.fillUps.createManual, { ...typed, vehicleId }),
+    upkeep: (as, vehicleId) => as.mutation(api.upkeep.create, { vehicleId, kind: "service", date: "2026-11-12", amountMinor: 180_000 }),
+    budget: (as, id) => as.mutation(api.vehicles.update, { id, budgetMinor: 300_000 }),
+  };
+  for (const [what, hold] of Object.entries(held)) {
+    const r = await user(`${what}@x`);
+    const bike = await r.as.mutation(api.vehicles.create, { name: "Activa", kind: "scooter", fuelType: "petrol" });
+    await hold(r.as, bike);
+    // the answer of a device that was offline while the amount was typed on another
+    await r.as.mutation(api.settings.chooseCurrency, { currency: "JPY" });
+    expect(await r.as.query(api.settings.get, {}), what).toMatchObject({ currency: "INR", currencyChosen: false });
+  }
+  // rows that hold no amount do not count: a fill-up deleted, an upkeep entry kept for its reminder alone
+  const r = await user("empty@x");
+  const bike = await r.as.mutation(api.vehicles.create, { name: "Activa", kind: "scooter", fuelType: "petrol" });
+  await r.as.mutation(api.fillUps.remove, { id: await r.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike }) });
+  await r.as.mutation(api.upkeep.create, { vehicleId: bike, kind: "insurance", date: "2026-11-12", nextDate: "2027-11-12" });
+  await r.as.mutation(api.settings.chooseCurrency, { currency: "JPY" });
+  expect(await r.as.query(api.settings.get, {})).toMatchObject({ currency: "JPY", currencyChosen: true });
+});
+
 test("what a rider changes after an AI read is recorded by field name", async () => {
   const { t, user, photo } = setup();
   const rider = await user("rider@x", { aiEnabled: true });

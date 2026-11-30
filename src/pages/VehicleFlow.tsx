@@ -2,7 +2,8 @@
  * Adding a vehicle, or changing one: a few short steps under its 3D model, which changes with each
  * answer. Only the first two steps ask for anything; the rest can be passed. A new account sees
  * this before anything else (components/shell/AppShell.tsx), since every figure in the app belongs
- * to a vehicle.
+ * to a vehicle, and ends it on one step more: the currency its amounts will be in, answered for it
+ * from where the device is (components/CurrencyAsk.tsx).
  */
 import { ChevronLeft, Plus, X } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
@@ -11,16 +12,18 @@ import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { normalizeDecimal } from "@convex/lib/money";
 import { BODIES, bodyOf, cleanPlate, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
-import { useGoBack } from "@/components/shell/PageHeader";
+import { useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { CURRENCY_QUESTION, CurrencyBox } from "@/components/CurrencyAsk";
 import { PaintDot } from "@/components/vehicle/VehicleMenu";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
 import { useMutation, useOffline } from "@/lib/convex";
 import { errorText, FUEL_NAMES, UNIT } from "@/lib/format";
 import { useFuel, type Vehicle } from "@/lib/fuel";
 import { useLeave } from "@/lib/leave";
+import { deviceCurrency } from "@/lib/firstCurrency";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Type", "Shape", "Name", "Colour", "Plate", "Details"] as const;
@@ -79,6 +82,15 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const shelved = first ? f.vehicles.filter((v) => v.deletedAt && v.body) : [];
   const create = useMutation(api.vehicles.create);
   const update = useMutation(api.vehicles.update);
+  const chooseCurrency = useMutation(api.settings.chooseCurrency);
+  /**
+   * An account nobody has asked yet ends its first vehicle on the currency: the device's guess, or nothing chosen when it has
+   * none. Settled when the flow opens: the answer itself closes the question, and the step must not go from under the rider.
+   */
+  const [asks] = useState(() => !!first && !!f.currencyOpen);
+  const steps = asks ? [...STEPS, "Currency"] : STEPS;
+  const [guess] = useState(deviceCurrency);
+  const [currency, setCurrency] = useState(guess ?? undefined);
   const [d, setD] = useState(() => draftOf(vehicle));
   const [step, setStep] = useState(0);
   const [from, setFrom] = useState(1);
@@ -122,11 +134,14 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   async function save() {
     if (busy) return;
     if (bad.cc || bad.tank || bad.year) { setChecked(true); go(STEPS.length - 1); return; }
+    if (asks && !currency) { setChecked(true); return; }
     const name = d.name.trim() || `My ${BODIES[d.body].noun}`;
     const fields = { name, kind: BODIES[d.body].kind, fuelType: d.fuelType, body: d.body };
     const tankMilli = tank === undefined ? undefined : Math.round(tank * 1000);
     setBusy(true);
     try {
+      // the currency first: should the vehicle then fail, pressing again sets it once more and nothing is half done
+      if (asks && currency) await chooseCurrency({ currency });
       if (vehicle) await update({ id: vehicle._id, ...fields, tankMilli: tankMilli ?? null, color: d.color ?? null, plate: plate || null, engineCc: cc ?? null, year: year ?? null });
       else await create({ ...fields, tankMilli, color: d.color, plate: plate || undefined, engineCc: cc, year });
       if (editing) return onClose();
@@ -142,11 +157,11 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (step < STEPS.length - 1) go(step + 1);
+    if (step < steps.length - 1) go(step + 1);
     else void save();
   }
 
-  const title = ["What do you want to track?", "Which shape is closest?", "What is it?", "What colour is it?", "What is on its number plate?", "A few details"][step];
+  const title = ["What do you want to track?", "Which shape is closest?", "What is it?", "What colour is it?", "What is on its number plate?", "A few details", CURRENCY_QUESTION][step];
   const big = "h-11 text-base md:text-base";
 
   return (
@@ -185,8 +200,8 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                 : editing ? <Button type="button" variant="ghost" size="sm" className="pointer-coarse:after:-top-[10px] pointer-coarse:after:-bottom-2" disabled={busy} onClick={() => void save()}>Save</Button> : null}
             </div>
             <nav aria-label="Steps" className="flex shrink-0 gap-1 px-6">
-              {STEPS.map((name, i) => (
-                <button key={name} type="button" disabled={i > reached} aria-label={`Step ${i + 1} of ${STEPS.length}: ${name}`} aria-current={i === step ? "step" : undefined} onClick={() => go(i)} className="group flex-1 py-3 outline-none disabled:cursor-default">
+              {steps.map((name, i) => (
+                <button key={name} type="button" disabled={i > reached} aria-label={`Step ${i + 1} of ${steps.length}: ${name}`} aria-current={i === step ? "step" : undefined} onClick={() => go(i)} className="group flex-1 py-3 outline-none disabled:cursor-default">
                   <span className={cn("block h-[3px] rounded-full transition-colors duration-200 group-focus-visible:ring-3 group-focus-visible:ring-ring/50", i === step ? "bg-foreground" : i <= reached ? "bg-foreground/35" : "bg-border")} />
                 </button>
               ))}
@@ -274,11 +289,13 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                     <p className="text-sm text-muted-foreground">All optional. Tank size lets Unfuel estimate your range.</p>
                   </div>
                 ) : null}
+
+                {step === STEPS.length ? <CurrencyBox value={currency} onChange={setCurrency} guess={guess} missing={checked && !currency} /> : null}
               </div>
             </div>
 
             <div className="shrink-0 px-6 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-              <Button type="submit" disabled={busy} className="mx-auto flex h-11 w-full max-w-md text-base">{step < STEPS.length - 1 ? "Continue" : editing ? "Save" : "Add vehicle"}</Button>
+              <Button type="submit" disabled={busy} className="mx-auto flex h-11 w-full max-w-md text-base">{step < steps.length - 1 ? "Continue" : editing ? "Save" : "Add vehicle"}</Button>
             </div>
           </>
         )}
@@ -293,8 +310,10 @@ export default function VehicleFlowPage() {
   const f = useFuel();
   const { store } = useOffline();
   const goBack = useGoBack();
+  const stillHere = useStillHere();
   // a vehicle made offline is opened by its temporary id; once it has synced, the list knows it by its real one
   const vehicle = id ? f.vehicles.find((v) => v._id === (store.idMap[id] ?? id)) : undefined;
   if (id && !vehicle) return f.loading ? null : <Navigate to="/vehicles" replace />;
-  return <VehicleFlow key={id ?? "new"} vehicle={vehicle} onClose={() => goBack("/vehicles")} />;
+  // a save closes the screen when it lands: not once the rider has closed it themself
+  return <VehicleFlow key={id ?? "new"} vehicle={vehicle} onClose={() => { if (stillHere()) goBack("/vehicles"); }} />;
 }

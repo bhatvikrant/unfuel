@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useAction, useMutation, useOfflineStatus } from "@/lib/convex";
+import { useFocusBack } from "@/lib/focus";
 import { errorText } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { currentPosition, locationGranted } from "@/lib/location";
@@ -36,6 +37,9 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
   const [device, setDevice] = useState<LatLng | null | undefined>(undefined);
   const [locating, setLocating] = useState(false);
   const session = useRef(token());
+  const back = useFocusBack(open);
+  /** A key opened the list, not a pointer: a click made by Enter or Space counts no presses. */
+  const byKey = useRef(false);
   const searchNearby = useAction(api.places.nearby);
   const search = useAction(api.places.search);
   const choose = useAction(api.places.choose);
@@ -141,14 +145,16 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
   return (
     <>
       <div className="flex min-w-0 items-center gap-1">
-        <Button type="button" variant="outline" className="h-9 min-w-0 flex-1 justify-start px-3 font-normal pointer-coarse:after:-right-[3px]" onClick={() => setOpen(true)}>
+        <Button type="button" variant="outline" className="h-9 min-w-0 flex-1 justify-start px-3 font-normal pointer-coarse:after:-right-[3px]" onClick={(e) => { byKey.current = e.detail === 0; setOpen(true); }}>
           <MapPin className="size-4 shrink-0 text-muted-foreground" />
           <span className={current ? "truncate" : "truncate text-muted-foreground"}>{current ? stationName(current) : "Choose the fuel station"}</span>
         </Button>
         {current ? <Button type="button" variant="ghost" size="icon-lg" className="pointer-coarse:after:-left-[2px]" aria-label="Clear the station" onClick={() => onChange(null)}><X /></Button> : null}
       </div>
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent className="md:mx-auto md:max-w-xl md:rounded-t-xl">
+        {/* vaul leaves focus on the page behind the drawer. It goes in: to the search box when a key opened it, so typing searches at once; else to the drawer itself, which draws nothing and raises no keyboard on a phone */}
+        <DrawerContent className="md:mx-auto md:max-w-xl md:rounded-t-xl" onCloseAutoFocus={back}
+          onOpenAutoFocus={(e) => { const drawer = e.currentTarget as HTMLElement; (byKey.current ? drawer.querySelector("input") : drawer)?.focus({ preventScroll: true }); }}>
           <DrawerHeader className="py-2">
             <DrawerTitle className="text-sm">Fuel station</DrawerTitle>
             <DrawerDescription className="sr-only">Pick one of your stations, one nearby, or search by name.</DrawerDescription>

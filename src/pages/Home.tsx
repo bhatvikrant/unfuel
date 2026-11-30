@@ -9,21 +9,34 @@ import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
 import { headline, MONTH_DAYS, running } from "@convex/lib/mileage";
 import { entryName } from "@convex/lib/upkeep";
-import { day, daysFromNow, dueText, mileage, moneyWhole, monthYear, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
+import { day, daysFromNow, dueText, mileage, moneyWhole, percent, perKm, pricePerUnit, sinceText, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
 
 /** How long before its day a reminder shows on Home. */
 const DUE_AHEAD_DAYS = 30;
 
-/** One headline figure. The unit is set smaller than the number it belongs to: "43.5 km/l" reads as 43.5, then km/l. */
+/**
+ * One headline figure. The unit is set smaller than the number it belongs to: "43.5 km/l" reads as 43.5, then km/l.
+ * The unit shows only where the line has room for it. The line is one line high and may break before the unit and
+ * nowhere else, so on a narrow phone the unit wraps out of sight (a screen reader still reads it) and the number
+ * stays whole where it used to end "43.5 k…". Only a number too long for its third of the screen ends in an ellipsis.
+ * A bracket after the label, "Mileage (estimate)", gives way the same way: an estimate still has its "≈".
+ */
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   const [, figure, unit] = /^(.*?\d)( [A-Za-z].*|\/.*)$/.exec(value) ?? [null, value, ""];
+  const [, name, aside] = /^(.*?)( \(.*\))$/.exec(label) ?? [null, label, ""];
   return (
-    <div className="min-w-0 px-3 py-4 first:pl-4 last:pr-4 sm:px-5 sm:first:pl-5 sm:last:pr-5">
-      <div className="truncate text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1.5 truncate text-[22px] leading-7 font-semibold tabular tracking-tight sm:text-[28px] sm:leading-8">
-        {figure}{unit ? <span className="text-xs font-medium tracking-normal text-muted-foreground sm:text-sm">{unit}</span> : null}
+    // under 360px the gaps between the three are 8px narrower: the room the price under the middle one needs to stay whole
+    <div className="min-w-0 px-2 py-4 first:pl-4 last:pr-4 min-[22.5rem]:px-3 sm:px-5 sm:first:pl-5 sm:last:pr-5">
+      <div className="h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground">
+        <span className="whitespace-nowrap">{name}</span>
+        {aside ? <><wbr /><span className="whitespace-nowrap">{aside}</span></> : null}
+      </div>
+      {/* sized so that a five-figure month fits a third of the screen: 18px under 360px, 20px under 375px, 22px from there */}
+      <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
+        <span className="whitespace-nowrap">{figure}</span>
+        {unit ? <><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></> : null}
       </div>
       {sub ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div> : null}
     </div>
@@ -111,9 +124,9 @@ export default function HomePage() {
       ) : (
         <>
           <section className="grid grid-cols-3 divide-x rounded-xl bg-card shadow-card" aria-label="Your figures">
-            <Stat label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? `last ${Math.min(5, f.stretches.length)} ${f.stretches.length === 1 ? "stretch" : "stretches"}` : "after one more fill-up"} />
+            <Stat label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? (f.stretches.length === 1 ? "last tank" : `last ${Math.min(5, f.stretches.length)} tanks`) : "next fill-up"} />
             <Stat label="Cost per km" value={cost ? perKm(cost, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
-            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `budget ${moneyWhole(budget, f.currency)}` : `since ${monthYear(run.since)}`) : f.paid.length ? "after one more fill-up" : undefined} />
+            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `of ${moneyWhole(budget, f.currency)}` : sinceText(run.since, yearAgo)) : f.paid.length ? "next fill-up" : undefined} />
           </section>
           {!f.stretches.length ? <p className="px-1 text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
           {leftOut ? <p className="px-1 text-sm text-muted-foreground">{leftOut}</p> : null}

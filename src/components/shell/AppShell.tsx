@@ -1,15 +1,17 @@
 import { BarChart3, ChevronsUpDown, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck, Wrench } from "lucide-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { hasVehicle } from "@convex/lib/vehicles";
-import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from "react-router";
 import { FuelProvider, useFuel } from "@/lib/fuel";
+import { deviceCurrency } from "@/lib/firstCurrency";
 import { applyTheme, storedTheme } from "@/lib/theme";
 import { useUsage } from "@/lib/usage";
+import { CurrencyAsk } from "@/components/CurrencyAsk";
 import { Button } from "@/components/ui/button";
 import { PaintDot, VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { cn } from "@/lib/utils";
 import { VehicleFlow } from "@/pages/VehicleFlow";
-import { FullPageLoader } from "./Gate";
+import { FullPageLoader, useAuthDecision } from "./Gate";
 import { Logo } from "./Logo";
 import { SyncStrip } from "./SyncStatus";
 
@@ -56,10 +58,16 @@ function Shell() {
   // Every figure belongs to a vehicle, so an account with none that has been set up (new, or still on the
   // "My vehicle" it used to be handed) is asked for one before anything else. Held open until the rider
   // leaves it, so saving the vehicle does not pull the last screen out from under them.
+  // It ends on the currency for an account nobody has asked yet (lib/firstCurrency.ts, currencyOpen), so it waits until that is known.
   const [welcome, setWelcome] = useState(false);
-  if (!fuel.loading && !welcome && !hasVehicle(fuel.vehicles)) setWelcome(true);
-  if (fuel.loading) return <FullPageLoader />;
+  const ready = !fuel.loading && fuel.currencyOpen !== undefined;
+  if (ready && !welcome && !hasVehicle(fuel.vehicles)) setWelcome(true);
+  const [guess] = useState(deviceCurrency);
+  if (!ready) return <FullPageLoader />;
   if (welcome) return <VehicleFlow first vehicle={fuel.vehicle ?? undefined} onClose={() => setWelcome(false)} />;
+  // An account from before the question existed, with its vehicle but no amount yet, is asked once: on a device that points
+  // to another currency than the rupees it was handed. One whose device agrees, or says nothing, is left as it is.
+  if (fuel.currencyOpen && guess && guess !== fuel.currency) return <CurrencyAsk guess={guess} />;
 
   const several = fuel.vehicles.filter((v) => !v.deletedAt).length > 1;
   // the add-a-vehicle flow (pages/VehicleFlow.tsx) covers the whole screen: what is under it takes no focus
@@ -121,10 +129,45 @@ function Shell() {
           {tabs.slice(2).map((t) => <Tab key={t.to} {...t} active={isActive(pathname, t.to)} badge={0} />)}
         </div>
       </nav>
-      {/* Back to a long list lands where it was left; a new page starts at the top. */}
-      <ScrollRestoration />
+      <Drawn />
     </div>
   );
+}
+
+/** What Frame hands the pages under it: who the app takes the rider for, and a way for the shell to say its pages are on screen. */
+type Framed = { state: ReturnType<typeof useAuthDecision>; drawn: (drawn: boolean) => void };
+export const useFramed = () => useOutletContext<Framed>();
+
+/** Rendered with the shell's pages: tells Frame whether they are on screen. */
+function Drawn() {
+  const { drawn } = useFramed();
+  useLayoutEffect(() => { drawn(true); return () => drawn(false); }, [drawn]);
+  return null;
+}
+
+/**
+ * Back to a long list lands where it was left; a new page starts at the top. One rule for the shell and for
+ * Privacy opened from it, a page outside the shell, held above both: Privacy opened from More starts at its top,
+ * and Back returns More to its place. Signed out, a page's place is the browser's to keep, as it was. So it is on
+ * Privacy opened by its address: React Router keeps every load's first page under one key ("default"), and would
+ * open it where the last one was left.
+ * The rule needs to know who is signed in, so the app's one answer to that is asked here and handed to Root:
+ * asked in both, whatever the asking does would be done twice.
+ */
+export function Frame() {
+  const { pathname, key } = useLocation();
+  const state = useAuthDecision();
+  const signedIn = state === "in";
+  const [drawn, setDrawn] = useState(false);
+  const [was, setWas] = useState(false);
+  // It starts when the shell's pages are drawn, as it did, or on Privacy after a reload there: a reload restores a
+  // page's place once, when the rule starts, and the page has to be on screen. Once on it is kept, from the shell
+  // to Privacy and back, and on Privacy while the app waits for the server's word again: made anew, it sends the
+  // page to its top and takes the places stored at the last reload over the ones kept since.
+  const on = pathname === "/privacy" ? key !== "default" && (was || signedIn) : signedIn && (was || drawn);
+  if (on !== was) setWas(on);
+  const framed = useMemo<Framed>(() => ({ state, drawn: setDrawn }), [state]);
+  return <><Outlet context={framed} />{on ? <ScrollRestoration /> : null}</>;
 }
 
 function Tab({ to, icon: Icon, label, active, badge }: { to: string; icon: typeof Home; label: string; active: boolean; badge: number }) {
