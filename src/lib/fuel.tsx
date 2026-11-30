@@ -51,6 +51,8 @@ function useCompute() {
       stations: stations ?? [],
       stationById,
       allFills: allFills ?? [],
+      /** Every vehicle's upkeep entries: whether one is still there at all, and what a change of currency asks about (`upkeep` below is the current vehicle's). */
+      allUpkeep: allUpkeep ?? [],
       /** The current vehicle's fill-ups, newest first, whatever their state. */
       fills,
       /** Those waiting to be read or needing a look: counted in no figure. */
@@ -74,8 +76,6 @@ function useCompute() {
       low: lowTank(list),
       /** The current vehicle's costs other than fuel, newest first, and what they bring due, soonest first. */
       upkeep,
-      /** Every vehicle's: a change of currency asks about them all (src/pages/More.tsx). */
-      allUpkeep: allUpkeep ?? [],
       dues: dues(upkeep, (odometerM) => reaches(done, list, odometerM)),
       /** The day the next fill-up is likely, "YYYY-MM-DD". */
       next: nextFill(done),

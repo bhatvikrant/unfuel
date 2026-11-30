@@ -1,7 +1,7 @@
 import { BarChart3, ChevronsUpDown, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck, Wrench } from "lucide-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { hasVehicle } from "@convex/lib/vehicles";
-import { NavLink, Outlet, ScrollRestoration, useLocation } from "react-router";
+import { NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from "react-router";
 import { FuelProvider, useFuel } from "@/lib/fuel";
 import { applyTheme, storedTheme } from "@/lib/theme";
 import { useUsage } from "@/lib/usage";
@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { PaintDot, VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { cn } from "@/lib/utils";
 import { VehicleFlow } from "@/pages/VehicleFlow";
-import { FullPageLoader } from "./Gate";
+import { FullPageLoader, useAuthDecision } from "./Gate";
 import { Logo } from "./Logo";
 import { SyncStrip } from "./SyncStatus";
 
@@ -121,10 +121,45 @@ function Shell() {
           {tabs.slice(2).map((t) => <Tab key={t.to} {...t} active={isActive(pathname, t.to)} badge={0} />)}
         </div>
       </nav>
-      {/* Back to a long list lands where it was left; a new page starts at the top. */}
-      <ScrollRestoration />
+      <Drawn />
     </div>
   );
+}
+
+/** What Frame hands the pages under it: who the app takes the rider for, and a way for the shell to say its pages are on screen. */
+type Framed = { state: ReturnType<typeof useAuthDecision>; drawn: (drawn: boolean) => void };
+export const useFramed = () => useOutletContext<Framed>();
+
+/** Rendered with the shell's pages: tells Frame whether they are on screen. */
+function Drawn() {
+  const { drawn } = useFramed();
+  useLayoutEffect(() => { drawn(true); return () => drawn(false); }, [drawn]);
+  return null;
+}
+
+/**
+ * Back to a long list lands where it was left; a new page starts at the top. One rule for the shell and for
+ * Privacy opened from it, a page outside the shell, held above both: Privacy opened from More starts at its top,
+ * and Back returns More to its place. Signed out, a page's place is the browser's to keep, as it was. So it is on
+ * Privacy opened by its address: React Router keeps every load's first page under one key ("default"), and would
+ * open it where the last one was left.
+ * The rule needs to know who is signed in, so the app's one answer to that is asked here and handed to Root:
+ * asked in both, whatever the asking does would be done twice.
+ */
+export function Frame() {
+  const { pathname, key } = useLocation();
+  const state = useAuthDecision();
+  const signedIn = state === "in";
+  const [drawn, setDrawn] = useState(false);
+  const [was, setWas] = useState(false);
+  // It starts when the shell's pages are drawn, as it did, or on Privacy after a reload there: a reload restores a
+  // page's place once, when the rule starts, and the page has to be on screen. Once on it is kept, from the shell
+  // to Privacy and back, and on Privacy while the app waits for the server's word again: made anew, it sends the
+  // page to its top and takes the places stored at the last reload over the ones kept since.
+  const on = pathname === "/privacy" ? key !== "default" && (was || signedIn) : signedIn && (was || drawn);
+  if (on !== was) setWas(on);
+  const framed = useMemo<Framed>(() => ({ state, drawn: setDrawn }), [state]);
+  return <><Outlet context={framed} />{on ? <ScrollRestoration /> : null}</>;
 }
 
 function Tab({ to, icon: Icon, label, active, badge }: { to: string; icon: typeof Home; label: string; active: boolean; badge: number }) {
