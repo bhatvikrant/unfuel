@@ -11,7 +11,7 @@ import type { ConvexReactClient } from "convex/react";
 import { toast } from "sonner";
 import { containsTempId, rewriteIds, tempId } from "./ids";
 import { bump } from "@/lib/counters";
-import { SPECS, type PrepareCtx } from "./specs";
+import { SPECS, withCurrency, type PrepareCtx } from "./specs";
 import type { OfflineStore } from "./store";
 import { OfflineError, type Op, type SyncStatus } from "./types";
 
@@ -178,7 +178,7 @@ export class SyncEngine {
       await this.store.hydrated;
       while (this.isConnected() && this.store.outbox.length > 0) {
         const op = this.store.outbox[0];
-        const args = rewriteIds(op.args, this.store.idMap);
+        const args = withCurrency(op, rewriteIds(op.args, this.store.idMap));
         if (containsTempId(args)) {
           await this.fail(op, "it depends on an earlier change that didn’t go through");
           continue;

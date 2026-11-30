@@ -70,7 +70,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
       const v = parsed.values;
       await update({
         id: fill._id, vehicleId: v.vehicleId as Id<"vehicles">, date: v.date, time: v.time ?? null, odometerM: v.odometerM ?? null,
-        amountMinor: v.amountMinor, quantityMilli: v.quantityMilli, fullTank: v.fullTank, missedBefore: v.missedBefore, note: v.note ?? null,
+        amountMinor: v.amountMinor, currency: v.currency, quantityMilli: v.quantityMilli, fullTank: v.fullTank, missedBefore: v.missedBefore, note: v.note ?? null,
         // only sent when the rider changed it: an untouched station stays the server's to detect
         ...(v.stationId !== (fill.stationId ?? null) ? { stationId: v.stationId as Id<"stations"> | null } : {}),
       });
