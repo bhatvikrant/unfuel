@@ -57,6 +57,9 @@ function focusAfterConfirm(to: () => HTMLElement | null, frames = 120) {
 /** RFC 4180: a field with a comma, a quote or a line break is quoted, and quotes inside it doubled. */
 const csvCell = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
+// The accounts whose delete is in flight: Delete asks nothing more for one until it has failed. Kept outside the page, which can be left and opened again before the answer lands; by account, so the next one signed in on this tab can be deleted too
+const deleting = new Set<string>();
+
 export default function MorePage() {
   const f = useFuel();
   const { signOut } = useAuthActions();
@@ -111,12 +114,16 @@ export default function MorePage() {
 
 
   async function deleteAccount() {
-    if (!(await confirm({ title: "Delete your account?", description: "Every fill-up, photo, vehicle and station is deleted for good. This cannot be undone.", action: "Delete everything" }))) return;
+    const me = f.me?.id;
+    // no account: its delete has landed, and the session is on its way out
+    if (!me || deleting.has(me) || !(await confirm({ title: "Delete your account?", description: "Every fill-up, photo, vehicle and station is deleted for good. This cannot be undone.", action: "Delete everything" }))) return;
+    deleting.add(me);
     try {
       requireOnline();
       await removeAccount({ confirm: "DELETE" });
       await signOut();
     } catch (e) {
+      deleting.delete(me); // only when it fails: once it lands the account is gone for good
       toast.error(errorText(e));
     }
   }
