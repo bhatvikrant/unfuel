@@ -7,7 +7,7 @@ import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, Scatter, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { currencySymbol } from "@convex/lib/currencies";
+import { currencySymbol } from "@/lib/format";
 import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, milestone, MONTH_DAYS, priceChange, reserve, running, stretchDays, total, years, type Stretch } from "@convex/lib/mileage";
 import { currencyDecimals, minorToDecimalString, parseMoney } from "@convex/lib/money";
 import { Field } from "@/components/fill/FillForm";
