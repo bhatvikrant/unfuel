@@ -4,16 +4,27 @@ import { expect, type Page } from "@playwright/test";
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 /**
- * Sign up a fresh account through the test-only password provider (convex/auth.ts: local
- * deployments with E2E_AUTH=1 only; src/pages/Landing.tsx exposes the hook in dev builds).
+ * A fresh account through the test-only password provider (convex/auth.ts: local deployments with
+ * E2E_AUTH=1 only; src/pages/Landing.tsx exposes the hook in dev builds), or the same one again
+ * on another device (`flow` "signIn"). Ends on whatever the app shows that rider first.
  */
-export async function signUp(page: Page, email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@unfuel.test`): Promise<string> {
+export async function signIn(page: Page, email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@unfuel.test`, flow: "signUp" | "signIn" = "signUp"): Promise<string> {
   await page.goto("/");
   await page.waitForFunction(() => typeof window.__e2eSignIn === "function");
-  await page.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signUp", name: "E2E Rider" }), email);
+  await page.evaluate(([e, f]) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: f, name: "E2E Rider" }), [email, flow]);
+  return email;
+}
+
+/**
+ * Sign up a fresh account and take it through its first vehicle. The suite's browser is in India
+ * (playwright.config.ts), so the step the vehicle ends on is already answered with rupees.
+ */
+export async function signUp(page: Page, email?: string): Promise<string> {
+  email = await signIn(page, email);
   // a new account is asked for its vehicle before anything else: take every step as it comes
   await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
-  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Continue" }).click();
+  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("combobox", { name: "Currency" })).toHaveText("INR · Indian Rupee");
   await page.getByRole("button", { name: "Add vehicle" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
