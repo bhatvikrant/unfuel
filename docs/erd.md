@@ -152,8 +152,8 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | `fillUps.pending` | q | fill-ups in `reading` or `review` across vehicles |
 | `fillUps.get` | q | one fill-up with photo URLs |
 | `fillUps.createFromPhotos` | m | inserts as `reading`, schedules the read; idempotent by `clientKey` |
-| `fillUps.createManual` | m | inserts as `done`, with optional photos and `source` `manual` or `device`; idempotent by `clientKey` |
-| `fillUps.update` | m | edits any field; completes a `review` |
+| `fillUps.createManual` | m | inserts as `done`, with optional photos and `source` `manual` or `device`, in the `currency` the form typed the amount in (a copy of the app that names none gets the account's); idempotent by `clientKey` |
+| `fillUps.update` | m | edits any field; an amount comes with the `currency` its form showed, and the fill-up takes it; completes a `review` |
 | `fillUps.remove` / `restore` | m | soft delete |
 | `fillUps.retryRead` | m | reschedules the read |
 | `fillUps.sendToUnmoney` | m | the Send to UnMoney button; schedules `unmoney.send` |
@@ -272,6 +272,7 @@ Ported from `unsplit/src/offline/`:
 - **Outbox**: every write goes through `useMutation` from `@/lib/convex` into a durable queue. Offline it returns at once with a temporary id.
 - **Overlay** (`overlay.ts`): lays queued writes over cached results, so a new fill-up shows in History, Home and Stats before it has synced. Unfuel's overlay covers fill-up create, update, remove and restore; vehicle create, update and archive; station rename; settings update. This file is rewritten for Unfuel's functions; the rest is copied.
 - **Sync**: drains the queue in order when the socket is up, maps temporary ids to real ones, reports a rejected write in a toast. Create mutations carry the op id as `clientKey` (`convex/lib/idempotency.ts`), so a replay after a reload cannot make a second fill-up.
+- **A typed amount carries its currency.** A write can reach the server long after it was typed, and the account's currency can change on another device meanwhile, so the form sends the currency it parsed the amount in (`fillUps.createManual`, `fillUps.update`) and the server keeps that one: ¥1,500 typed offline is never stored as 1500 paise. The overlay shows the same currency, so the row does not change when it syncs. A fill-up the server refused is kept with its op, and "Fix it" reads and saves its amount in the op's currency, not the rider's of the moment.
 
 New for Unfuel, since UnSplit's outbox cannot hold files (pattern from UnMoney's photo queue):
 
