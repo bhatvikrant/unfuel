@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useMutation } from "@/lib/convex";
+import { focusAgain } from "@/lib/focus";
 import { day, dueText, errorText, km, moneyShort, todayISO } from "@/lib/format";
 import { useFuel, type Fuel } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
@@ -85,7 +86,7 @@ export default function UpkeepPage() {
       kind: d.kind, title: d.title.trim() || undefined, date: d.date, amountMinor: amountMinor || undefined, odometerM,
       nextDate: d.nextDate || undefined, nextOdometerM, note: d.note.trim() || undefined,
     };
-    const mine = turn.current;
+    const mine = turn.current, by = document.activeElement;
     setBusy(true);
     try {
       if (d.id) await update({ id: d.id, ...fields });
@@ -93,6 +94,7 @@ export default function UpkeepPage() {
       if (turn.current === mine) setOpen(false);
     } catch (e) {
       toast.error(errorText(e));
+      focusAgain(by);
     } finally {
       setBusy(false);
     }

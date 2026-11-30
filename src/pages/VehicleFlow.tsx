@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { PaintDot } from "@/components/vehicle/VehicleMenu";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
 import { useMutation, useOffline } from "@/lib/convex";
+import { focusAgain } from "@/lib/focus";
 import { errorText, FUEL_NAMES, UNIT } from "@/lib/format";
 import { useFuel, type Vehicle } from "@/lib/fuel";
 import { useLeave } from "@/lib/leave";
@@ -125,6 +126,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
     const name = d.name.trim() || `My ${BODIES[d.body].noun}`;
     const fields = { name, kind: BODIES[d.body].kind, fuelType: d.fuelType, body: d.body };
     const tankMilli = tank === undefined ? undefined : Math.round(tank * 1000);
+    const by = document.activeElement;
     setBusy(true);
     try {
       if (vehicle) await update({ id: vehicle._id, ...fields, tankMilli: tankMilli ?? null, color: d.color ?? null, plate: plate || null, engineCc: cc ?? null, year: year ?? null });
@@ -135,6 +137,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
       setSpin((n) => n + 1);
     } catch (e) {
       toast.error(errorText(e));
+      focusAgain(by);
     } finally {
       setBusy(false);
     }
