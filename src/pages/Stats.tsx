@@ -2,12 +2,12 @@
  * Charts and facts for the current vehicle, all worked out on the device from its fill-ups
  * (src/lib/fuel.tsx), so they show offline too. Estimates are drawn lighter than exact figures.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, Scatter, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { currencySymbol } from "@convex/lib/currencies";
+import { currencySymbol } from "@/lib/format";
 import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, milestone, MONTH_DAYS, priceChange, reserve, running, stretchDays, total, years, type Stretch } from "@convex/lib/mileage";
 import { currencyDecimals, minorToDecimalString, parseMoney } from "@convex/lib/money";
 import { Field } from "@/components/fill/FillForm";
@@ -70,11 +70,14 @@ function Tip({ label, value }: { label: string; value: string }) {
   return <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-pop"><div className="text-muted-foreground">{label}</div><div className="font-medium tabular">{value}</div></div>;
 }
 
+/** A fact, its figure and a note on one line. Where a phone is too narrow for that, the note drops under the figure, and a figure with no room beside its label takes the line below whole: nothing is cut, and no figure is split. */
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 py-2">
-      <span className="min-w-0 truncate text-sm text-muted-foreground">{label}</span>
-      <span className="shrink-0 text-right text-sm font-medium tabular">{value}{sub ? <span className="ml-1.5 font-normal text-muted-foreground">{sub}</span> : null}</span>
+    <div className="flex flex-wrap items-baseline justify-end gap-x-3 py-2 text-sm">
+      <span className="mr-auto text-muted-foreground">{label}</span>
+      <span className="text-right font-medium tabular">{value}</span>
+      {/* half the gap: a note belongs to its figure */}
+      {sub ? <span className="-ml-1.5 tabular text-muted-foreground">{sub}</span> : null}
     </div>
   );
 }
@@ -85,6 +88,9 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
   const update = useMutation(api.vehicles.update);
   const [text, setText] = useState(f.vehicle?.budgetMinor ? minorToDecimalString(f.vehicle.budgetMinor, f.currency) : "");
   const [busy, setBusy] = useState(false);
+  // false once the dialog has closed and taken this form with it: a save that lands after that leaves a dialog opened since alone
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   async function save() {
     if (!f.vehicle || busy) return; // busy: a second Enter or tap, while it saves or while the dialog fades out
@@ -93,7 +99,7 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       await update({ id: f.vehicle._id, budgetMinor });
-      onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
+      if (mounted.current) onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
     } catch (e) {
       setBusy(false);
       toast.error(errorText(e));
@@ -119,6 +125,8 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
 export default function StatsPage() {
   const f = useFuel();
   const [budgeting, setBudgeting] = useState(false);
+  // what opens the budget dialog: focus goes back to it when the dialog closes, the page staying where it is
+  const budgetButton = useRef<HTMLButtonElement>(null);
   const [period, setPeriod] = useState<PeriodKey>("12m");
   const from = since(PERIODS.find((p) => p.key === period)!.months);
   const list = f.stretches.filter((s) => s.date >= from);
@@ -156,6 +164,7 @@ export default function StatsPage() {
   const litres = fills.reduce((n, x) => n + x.quantityMilli, 0);
   const best = [...list].sort((a, b) => kmPerUnit(b) - kmPerUnit(a))[0] as Stretch | undefined;
   const worst = [...list].sort((a, b) => kmPerUnit(a) - kmPerUnit(b))[0] as Stretch | undefined;
+  const days = points.map((p) => p.days);
 
   return (
     <>
@@ -198,7 +207,8 @@ export default function StatsPage() {
           <Chart title="Mileage by how long a tank lasted" hint="One dot per tank, by the days it took to use. Short trips and long gaps between rides tend to cost mileage.">
             <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="days" type="number" {...axis} tickMargin={8} domain={["auto", "auto"]} tickFormatter={(n: number) => `${n} d`} />
+              {/* whole days: tanks that lasted within a few days of each other get a tick a day, not quarters of one */}
+              <XAxis dataKey="days" type="number" {...axis} tickMargin={8} domain={["auto", "auto"]} allowDecimals={false} tickCount={Math.min(5, Math.max(...days) - Math.min(...days) + 1)} tickFormatter={(n: number) => `${n} d`} />
               <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
               <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={`${payload[0].payload.days} ${payload[0].payload.days === 1 ? "day" : "days"}, to ${payload[0].payload.label}`} value={`${payload[0].payload.s.exact ? "" : "≈ "}${mileage(payload[0].payload.s, f.unit, f.fuel)}`} /> : null)} />
               <Scatter dataKey="exact" fill="var(--brand)" {...draw} />
@@ -233,7 +243,7 @@ export default function StatsPage() {
               footer={(
                 <p className="mt-3 text-xs text-muted-foreground">
                   {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${moneyWhole(budget, f.currency)} budget, the dashed line. ` : null}
-                  <button type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
+                  <button ref={budgetButton} type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
                 </p>
               )}
             >
@@ -301,7 +311,7 @@ export default function StatsPage() {
       </Page>
       {/* the dialog stays mounted, so it fades out as the others do; its form is mounted anew each time it opens */}
       <Dialog open={budgeting} onOpenChange={setBudgeting}>
-        <DialogContent><BudgetForm onClose={() => setBudgeting(false)} /></DialogContent>
+        <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); budgetButton.current?.focus({ preventScroll: true }); }}><BudgetForm onClose={() => setBudgeting(false)} /></DialogContent>
       </Dialog>
     </>
   );

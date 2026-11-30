@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Link } from "react-router";
+import { useEffect, useLayoutEffect } from "react";
+import { Link, useNavigationType } from "react-router";
 import { Logo } from "@/components/shell/Logo";
 
 const sections: { title: string; body: string[] }[] = [
@@ -31,6 +31,9 @@ const sections: { title: string; body: string[] }[] = [
 
 export default function Privacy() {
   useEffect(() => { document.title = "Privacy · Unfuel"; }, []);
+  // Opened by a link, it starts at its top: the landing page, signed out, has no scroll rule to see to it (Frame). Back and Forward land where it was left.
+  const opened = useNavigationType();
+  useLayoutEffect(() => { if (opened === "PUSH") window.scrollTo(0, 0); }, [opened]);
   return (
     <div className="safe-x min-h-dvh bg-background">
       <header className="mx-auto flex max-w-3xl items-center px-5 py-5"><Link to="/" aria-label="Unfuel home" className="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring after:absolute after:-inset-x-2 after:-inset-y-1.5"><Logo size={28} /></Link></header>
