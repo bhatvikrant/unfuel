@@ -10,6 +10,7 @@ import { stationBrand } from "@convex/lib/stations";
 import { dues } from "@convex/lib/upkeep";
 import { useQuery } from "./convex";
 import type { LocalFill, Settings, Station, Vehicle } from "@/offline/overlay";
+import { currencyOpen } from "@/lib/firstCurrency";
 
 export type { LocalFill as Fill, Station, Vehicle, Settings };
 
@@ -44,6 +45,8 @@ function useCompute() {
       upkeepReady: allUpkeep !== undefined,
       me: me ?? null,
       settings,
+      /** The account is still to be asked its currency (components/CurrencyAsk.tsx). Undefined until that is known: the shell waits, so the question never arrives over a screen in use. */
+      currencyOpen: currencyOpen(settings, allFills ?? [], allUpkeep, vehicles ?? []),
       vehicles: vehicles ?? [],
       vehicle,
       stations: stations ?? [],
