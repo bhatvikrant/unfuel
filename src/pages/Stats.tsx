@@ -2,7 +2,7 @@
  * Charts and facts for the current vehicle, all worked out on the device from its fill-ups
  * (src/lib/fuel.tsx), so they show offline too. Estimates are drawn lighter than exact figures.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, Scatter, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
@@ -92,6 +92,9 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
   const update = useMutation(api.vehicles.update);
   const [text, setText] = useState(f.budget ? minorToDecimalString(f.budget, f.currency) : "");
   const [busy, setBusy] = useState(false);
+  // false once the dialog has closed and taken this form with it: a save that lands after that leaves a dialog opened since alone
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   async function save() {
     if (!f.vehicle || busy) return; // busy: a second Enter or tap, while it saves or while the dialog fades out
@@ -101,7 +104,7 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       await update({ id: f.vehicle._id, budgetMinor, budgetCurrency: f.currency });
-      onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
+      if (mounted.current) onClose(); // stays busy: the form is on its way out, and is mounted anew at the next opening
     } catch (e) {
       setBusy(false);
       toast.error(errorText(e));
@@ -127,6 +130,8 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
 export default function StatsPage() {
   const f = useFuel();
   const [budgeting, setBudgeting] = useState(false);
+  // what opens the budget dialog: focus goes back to it when the dialog closes, the page staying where it is
+  const budgetButton = useRef<HTMLButtonElement>(null);
   const [period, setPeriod] = useState<PeriodKey>("12m");
   const from = since(PERIODS.find((p) => p.key === period)!.months);
   const list = f.stretches.filter((s) => s.date >= from);
@@ -263,7 +268,7 @@ export default function StatsPage() {
               footer={(
                 <p className="mt-3 text-xs text-muted-foreground">
                   {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${moneyWhole(budget, f.currency)} budget, the dashed line. ` : null}
-                  <button type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
+                  <button ref={budgetButton} type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
                 </p>
               )}
             >
@@ -323,7 +328,7 @@ export default function StatsPage() {
       </Page>
       {/* the dialog stays mounted, so it fades out as the others do; its form is mounted anew each time it opens */}
       <Dialog open={budgeting} onOpenChange={setBudgeting}>
-        <DialogContent><BudgetForm onClose={() => setBudgeting(false)} /></DialogContent>
+        <DialogContent onCloseAutoFocus={(e) => { e.preventDefault(); budgetButton.current?.focus({ preventScroll: true }); }}><BudgetForm onClose={() => setBudgeting(false)} /></DialogContent>
       </Dialog>
     </>
   );
