@@ -263,6 +263,39 @@ test("Delete station and Delete account do nothing when pressed again while thei
   expect(sent).toEqual(["stations:remove", "account:remove"]);
 });
 
+test("Delete fill-up does nothing when pressed again while this device is still keeping the delete", async ({ page }) => {
+  // as iOS does to a connection it lost in the background (src/offline/db.ts): with `hang` set, the next write to the outbox never completes, and the app gives it up after 2.5 s
+  await page.addInitScript(() => {
+    const real = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (this: IDBDatabase, stores: string | string[], mode?: IDBTransactionMode, options?: IDBTransactionOptions) {
+      if (!sessionStorage.getItem("hang") || mode !== "readwrite" || ![stores].flat().includes("outbox")) return real.call(this, stores, mode, options);
+      sessionStorage.removeItem("hang");
+      return { objectStore: () => ({ put: () => ({}) }) } as unknown as IDBTransaction;
+    };
+  });
+  const sent: string[] = [];
+  page.on("websocket", (ws) => ws.on("framesent", ({ payload }) => { if (typeof payload === "string" && payload.includes('"fillUps:remove"')) sent.push(payload); }));
+  await signUp(page);
+  await addTyped(page, { date: "2026-01-01", amount: "1000", fuel: "9.43" });
+  await page.goto("/history");
+  await page.getByRole("link", { name: /1 Jan/ }).click();
+  const del = page.getByRole("button", { name: "Delete fill-up" });
+  const confirm = page.getByRole("alertdialog");
+  const box = (await del.boundingBox())!;
+  await page.evaluate(() => sessionStorage.setItem("hang", "1"));
+  await del.press("Enter");
+  await confirm.getByRole("button", { name: "Delete" }).press("Enter");
+  // the confirm has gone, and the button is still there with focus back on it: Enter again, and a click
+  await expect(confirm).toHaveCount(0);
+  await page.keyboard.press("Enter");
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // asked a second time, its confirm would still be open once the delete is through
+  await expect(page).toHaveURL("/history");
+  await expect(confirm).toHaveCount(0);
+  await expect(page.getByText("Fill-up deleted")).toHaveCount(1);
+  expect(sent).toHaveLength(1);
+});
+
 test("a style chosen on the Style page shows at once, is kept after a reload, and is gone after signing out", async ({ page }) => {
   await signUp(page);
   const html = page.locator("html");
