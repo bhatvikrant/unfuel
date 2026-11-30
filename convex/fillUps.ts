@@ -7,6 +7,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { aiAllowed, own, requireUser, requireUserId, type Ctx } from "./lib/access";
+import { CURRENCY_CODES } from "./lib/currencies";
 import { PHOTO_MAX_COUNT, isRealDate, parseAnswer, readHints, sameBill, validateRead, type ReadContext } from "./lib/fuelRead";
 import { idempotent } from "./lib/idempotency";
 import { MAX_VEHICLES, plateKey } from "./lib/vehicles";
@@ -43,6 +44,18 @@ function checkPlace(p: { lat?: number; lng?: number; accuracyM?: number; locatio
   if (p.lat === undefined || p.lng === undefined) return {};
   if (!(Math.abs(p.lat) <= 90) || !(Math.abs(p.lng) <= 180)) throw new ConvexError("That location does not look right");
   return { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM !== undefined && p.accuracyM >= 0 ? Math.round(p.accuracyM) : undefined, locationSource: p.locationSource ?? "device", locatedOn: p.locatedOn && /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(p.locatedOn) && isRealDate(p.locatedOn.slice(0, 10)) ? p.locatedOn : undefined };
+}
+
+/**
+ * The currency an amount was typed in: the form names it, because the account's can have changed by the time the server
+ * runs the mutation (it waits in the outbox while the device is offline). A copy of the app from before forms named
+ * it sends none, and means `fallback`. Any other must be one the app has; `fallback` itself is what the amount would
+ * have been given anyway, so an account whose own is not on the list (a bill set it, before bills were checked) can still save.
+ */
+function typedIn(currency: string | undefined, fallback: string): string {
+  if (currency === undefined || currency === fallback) return fallback;
+  if (!CURRENCY_CODES.has(currency)) throw new ConvexError("Unknown currency");
+  return currency;
 }
 
 /** Each photo must be one the caller uploaded and claimed (convex/files.ts). */
@@ -161,6 +174,8 @@ export const createManual = mutation({
     odometerM: v.optional(v.number()),
     quantityMilli: v.number(),
     amountMinor: v.number(),
+    /** The currency `amountMinor` was typed in. A copy of the app that does not say means the account's. */
+    currency: v.optional(v.string()),
     fullTank: v.boolean(),
     missedBefore: v.optional(v.boolean()),
     note: v.optional(v.string()),
@@ -188,7 +203,7 @@ export const createManual = mutation({
         date: args.date, time: args.time, odometerM,
         quantityMilli: whole(args.quantityMilli, 1_000_000, "fuel quantity")!,
         amountMinor: whole(args.amountMinor, 1_000_000_000, "amount")!,
-        currency: settings.currency, fullTank: args.fullTank, missedBefore: args.missedBefore ?? false,
+        currency: typedIn(args.currency, settings.currency), fullTank: args.fullTank, missedBefore: args.missedBefore ?? false,
         note: cut(args.note, 500), photoIds, ...checkPlace(args),
         stationId: args.stationId, stationSetBy: args.stationId ? "user" : undefined,
         billStation: args.billStation && { name: cut(args.billStation.name, 80), brand: cut(args.billStation.brand, 40), address: cut(args.billStation.address, 160) },
@@ -214,6 +229,8 @@ export const update = mutation({
     odometerM: v.optional(v.union(v.number(), v.null())),
     quantityMilli: v.optional(v.number()),
     amountMinor: v.optional(v.number()),
+    /** The currency `amountMinor` was typed in. A copy of the app that does not say means the fill-up's own. */
+    currency: v.optional(v.string()),
     fullTank: v.optional(v.boolean()),
     missedBefore: v.optional(v.boolean()),
     note: v.optional(v.union(v.string(), v.null())),
@@ -230,12 +247,15 @@ export const update = mutation({
     if (odometerM !== before.odometerM || date !== before.date || vehicleId !== before.vehicleId) await checkOdometer(ctx, userId, vehicleId, date, odometerM, id);
     const quantityMilli = args.quantityMilli === undefined ? before.quantityMilli : whole(args.quantityMilli, 1_000_000, "fuel quantity");
     const amountMinor = args.amountMinor === undefined ? before.amountMinor : whole(args.amountMinor, 1_000_000_000, "amount");
+    // an amount comes with the currency its form showed: the fill-up's can have changed since (a read gives it the bill's)
+    const typed = typedIn(args.currency, before.currency);
+    const currency = args.amountMinor === undefined ? before.currency : typed;
     if (args.stationId) await own(ctx, userId, args.stationId);
     const station = args.stationId === undefined ? {} : { stationId: args.stationId ?? undefined, stationSetBy: "user" as const };
     const complete = !!quantityMilli && !!amountMinor;
     if (before.status === "done" && !complete) throw new ConvexError("A fill-up needs an amount and a quantity");
     const after = {
-      vehicleId, date, time, odometerM, quantityMilli, amountMinor,
+      vehicleId, date, time, odometerM, quantityMilli, amountMinor, currency,
       fullTank: args.fullTank ?? before.fullTank,
       missedBefore: args.missedBefore ?? before.missedBefore,
       note: args.note === undefined ? before.note : cut(args.note ?? undefined, 500),
