@@ -1,0 +1,5 @@
+{
+  // The app, as the build checks it (tsconfig.app.json), plus the tests and their runners' configs, which share its settings and its types (window.__e2eSignIn). `bun run typecheck` runs this; the build keeps to tsconfig.app.json, so a mistake in a test cannot stop a release.
+  "extends": "./tsconfig.app.json",
+  "include": ["src", "convex", "tests", "playwright.config.ts", "vitest.config.ts"]
+}

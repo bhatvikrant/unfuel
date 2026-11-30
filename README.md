@@ -68,7 +68,7 @@ Without the Anthropic key nobody has AI reading: photos are kept and read on the
 
 ```bash
 bun run test          # unit (mileage, read checks, bill text, stations, offline overlay, metrics) and Convex functions
-bun run typecheck
+bun run typecheck     # the app, the Convex functions, the tests and the config files
 bun run lint
 bun run test:e2e      # Playwright, with `bun run dev:all` running and E2E_AUTH=1 set (above)
 bun run test:e2e:offline  # the offline test against the built app (below)
