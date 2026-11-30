@@ -1,7 +1,7 @@
 /** Everything that is not a fill-up: vehicles, stations, how figures are shown, UnMoney, installing, exporting, the account. */
 import { useAuthActions } from "@convex-dev/auth/react";
 import { ChevronRight, Download, LogOut, MapPin, Palette, ShieldCheck, Smartphone, Trash2, Truck, Wrench } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -44,6 +44,9 @@ export const Group = ({ title, children }: { title: string; children: ReactNode 
 /** RFC 4180: a field with a comma, a quote or a line break is quoted, and quotes inside it doubled. */
 const csvCell = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
+// The accounts whose delete is in flight: Delete asks nothing more for one until it has failed. Kept outside the page, which can be left and opened again before the answer lands; by account, so the next one signed in on this tab can be deleted too
+const deleting = new Set<string>();
+
 export default function MorePage() {
   const f = useFuel();
   const { signOut } = useAuthActions();
@@ -58,8 +61,6 @@ export default function MorePage() {
   const setUnmoney = useMutation(api.settings.setUnmoney);
   const removeAccount = useMutation(api.account.remove);
   const [link, setLink] = useState("");
-  // the account's delete is in flight: Delete asks nothing more until it has failed. A ref, so nothing is drawn from it
-  const deleting = useRef(false);
   const s = f.settings;
   const run = (work: () => Promise<unknown>, ok?: string) => void work().then(() => ok && toast.success(ok)).catch((e) => toast.error(errorText(e)));
 
@@ -81,14 +82,16 @@ export default function MorePage() {
 
 
   async function deleteAccount() {
-    if (deleting.current || !(await confirm({ title: "Delete your account?", description: "Every fill-up, photo, vehicle and station is deleted for good. This cannot be undone.", action: "Delete everything" }))) return;
-    deleting.current = true;
+    const me = f.me?.id;
+    // no account: its delete has landed, and the session is on its way out
+    if (!me || deleting.has(me) || !(await confirm({ title: "Delete your account?", description: "Every fill-up, photo, vehicle and station is deleted for good. This cannot be undone.", action: "Delete everything" }))) return;
+    deleting.add(me);
     try {
       requireOnline();
       await removeAccount({ confirm: "DELETE" });
       await signOut();
     } catch (e) {
-      deleting.current = false; // only when it fails: once it lands the account, and this page with it, is gone
+      deleting.delete(me); // only when it fails: once it lands the account is gone for good
       toast.error(errorText(e));
     }
   }

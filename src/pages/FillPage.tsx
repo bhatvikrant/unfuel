@@ -10,7 +10,7 @@ import { ISSUES } from "@convex/lib/fuelRead";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { FillFields, formOf, readForm, useFillForm, withRead } from "@/components/fill/FillForm";
 import { PhotoStrip, useLocalPhotos } from "@/components/fill/Photos";
-import { Card, Empty, Page, PageHeader, useGoBack } from "@/components/shell/PageHeader";
+import { Card, Empty, Page, PageHeader, useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { isTempId, useMutation, useOfflineStatus, useQuery } from "@/lib/convex";
 import { filledOf, marksOf, odometersAround, readOnDevice, vehicleByPlate } from "@/lib/deviceRead";
@@ -30,6 +30,7 @@ export default function FillPage() {
 function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   const nav = useNavigate();
   const goBack = useGoBack();
+  const stillHere = useStillHere();
   const confirm = useConfirm();
   const { connected } = useOfflineStatus();
   const local = isTempId(fill._id);
@@ -74,7 +75,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
         ...(v.stationId !== (fill.stationId ?? null) ? { stationId: v.stationId as Id<"stations"> | null } : {}),
       });
       toast.success(connected ? "Saved" : "Saved on this device. It syncs when you are back online.");
-      goBack("/history");
+      if (stillHere()) goBack("/history");
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -87,7 +88,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
     deleting.current = true;
     try {
       await remove({ id: fill._id });
-      nav("/history", { replace: true });
+      if (stillHere()) nav("/history", { replace: true });
       toast("Fill-up deleted", { duration: 6000, action: { label: "Undo", onClick: () => void restore({ id: fill._id, prev: fill } as never).catch((e) => toast.error(errorText(e))) } });
     } catch (e) {
       deleting.current = false; // only when it fails: once the outbox has it, the fill-up is off this page
