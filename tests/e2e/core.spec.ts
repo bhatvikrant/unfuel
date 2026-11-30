@@ -565,3 +565,33 @@ test("a style chosen on the Style page shows at once, is kept after a reload, an
   expect(await look()).toMatchObject({ pattern: "none", corners: "soft", primary: "" });
   await expect(html).not.toHaveAttribute("data-tint");
 });
+
+test("Privacy opens at its top from the landing page and from More, each scrolled down, and Back returns them to where they were left", async ({ page }) => {
+  const scrolled = () => page.evaluate(() => Math.round(window.scrollY));
+  const privacy = page.getByRole("heading", { name: "Privacy" });
+
+  // signed out: the link at the foot of the landing page
+  await page.goto("/");
+  await page.getByRole("link", { name: "Privacy" }).scrollIntoViewIfNeeded();
+  const foot = await scrolled();
+  expect(foot).toBeGreaterThan(0);
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(privacy).toBeVisible();
+  expect(await scrolled()).toBe(0);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "What you get" })).toBeVisible();
+  await expect.poll(scrolled).toBe(foot);
+
+  // signed in: the row among the last on More, a page inside the shell while Privacy is outside it
+  await signUp(page);
+  await page.getByRole("navigation", { name: "Tabs" }).getByRole("link", { name: "More" }).click();
+  await page.getByRole("button", { name: "Delete", exact: true }).scrollIntoViewIfNeeded();
+  const left = await scrolled();
+  expect(left).toBeGreaterThan(0);
+  await page.getByRole("link", { name: "Privacy" }).click();
+  await expect(privacy).toBeVisible();
+  expect(await scrolled()).toBe(0);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "More" })).toBeVisible();
+  await expect.poll(scrolled).toBe(left);
+});
