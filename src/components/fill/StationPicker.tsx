@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/components/ui/drawer";
 import { useAction, useMutation, useOfflineStatus } from "@/lib/convex";
+import { useFocusBack } from "@/lib/focus";
 import { errorText } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { currentPosition, locationGranted } from "@/lib/location";
@@ -36,6 +37,7 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
   const [device, setDevice] = useState<LatLng | null | undefined>(undefined);
   const [locating, setLocating] = useState(false);
   const session = useRef(token());
+  const back = useFocusBack(open);
   const searchNearby = useAction(api.places.nearby);
   const search = useAction(api.places.search);
   const choose = useAction(api.places.choose);
@@ -148,7 +150,7 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
         {current ? <Button type="button" variant="ghost" size="icon-lg" className="pointer-coarse:after:-left-[2px]" aria-label="Clear the station" onClick={() => onChange(null)}><X /></Button> : null}
       </div>
       <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent className="md:mx-auto md:max-w-xl md:rounded-t-xl">
+        <DrawerContent className="md:mx-auto md:max-w-xl md:rounded-t-xl" onCloseAutoFocus={back}>
           <DrawerHeader className="py-2">
             <DrawerTitle className="text-sm">Fuel station</DrawerTitle>
             <DrawerDescription className="sr-only">Pick one of your stations, one nearby, or search by name.</DrawerDescription>
