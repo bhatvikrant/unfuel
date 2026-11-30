@@ -1,6 +1,6 @@
 /** The rider's fuel stations: where they fill up, what it costs there, and how the tanks filled there ran. */
 import { ExternalLink, MapPin, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -101,6 +101,8 @@ export function StationPage() {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
   const back = useFocusBack(editing);
+  // the delete is in flight: Delete station asks nothing more until it has failed. A ref, so nothing is drawn from it
+  const deleting = useRef(false);
   if (f.loading || (!station && !f.stationsReady)) return <PageHeader title="Station" back="/stations" />;
   if (!station) return <><PageHeader title="Station" back="/stations" /><Empty title="This station is not here" /></>;
 
@@ -123,11 +125,13 @@ export function StationPage() {
   /** The station goes; its fill-ups stay, with no station. Counted across every vehicle, not only the one on screen. */
   async function del() {
     const n = f.allFills.filter((x) => x.stationId === id).length;
-    if (!(await confirm({ title: `Delete ${stationName(station!)}?`, description: n ? `Its ${n} ${n === 1 ? "fill-up stays" : "fill-ups stay"}, with no station.` : undefined, action: "Delete" }))) return;
+    if (deleting.current || !(await confirm({ title: `Delete ${stationName(station!)}?`, description: n ? `Its ${n} ${n === 1 ? "fill-up stays" : "fill-ups stay"}, with no station.` : undefined, action: "Delete" }))) return;
+    deleting.current = true;
     try {
       await remove({ id: station!._id as Id<"stations"> });
       goBack("/stations");
     } catch (e) {
+      deleting.current = false; // only when it fails: once it lands this page is left
       toast.error(errorText(e));
     }
   }

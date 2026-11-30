@@ -207,6 +207,62 @@ test("the photo viewer, the station drawer, Rename station and the confirm give 
   await expect(page.locator("main")).toBeFocused();
 });
 
+test("Delete station and Delete account do nothing when pressed again while their delete is still on its way to the server", async ({ page }) => {
+  // the two deletes wait on the socket, as a slow connection would hold them, until `land` lets the one held through
+  const sent: string[] = [];
+  let land = () => {};
+  await page.routeWebSocket(/\/sync$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((frame) => {
+      const path: unknown = typeof frame === "string" && frame.includes('"Mutation"') ? JSON.parse(frame).udfPath : null;
+      if (path !== "stations:remove" && path !== "account:remove") return server.send(frame);
+      sent.push(path);
+      land = () => server.send(frame);
+    });
+    server.onMessage((frame) => ws.send(frame));
+  });
+  await signUp(page);
+  const confirm = page.getByRole("alertdialog");
+  /** Confirmed by keyboard. Then, with its request held and focus back on the button: Enter again, and a click. */
+  const twice = async (button: Locator, action: string) => {
+    const before = sent.length;
+    await button.press("Enter");
+    await confirm.getByRole("button", { name: action }).press("Enter");
+    await expect.poll(() => sent.length).toBe(before + 1);
+    await expect(button).toBeFocused();
+    const box = (await button.boundingBox())!;
+    await page.keyboard.press("Enter");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    land();
+  };
+
+  // a station, from a fill-up that names it
+  await page.goto("/add");
+  await page.getByRole("button", { name: "Type it instead" }).click();
+  await page.locator('input[type="date"]').fill("2026-01-01");
+  await page.getByLabel("Amount paid").fill("1000");
+  await page.getByLabel("Fuel in L").fill("9.43");
+  await page.getByRole("button", { name: "Choose the fuel station" }).click();
+  await page.getByRole("combobox", { name: "Fuel station" }).fill("Corner Pump");
+  await page.getByRole("option", { name: "Use “Corner Pump”" }).click();
+  await expect(page.getByRole("button", { name: "Corner Pump" })).toBeVisible();
+  await page.getByRole("button", { name: "Save fill-up" }).click();
+  await expect(page).toHaveURL("/");
+  await page.goto("/stations");
+  await page.getByRole("link", { name: /Corner Pump/ }).click();
+  await twice(page.getByRole("button", { name: "Delete station" }), "Delete");
+  // asked a second time, its confirm would still be open, over the page shown once the first has landed
+  await expect(page).toHaveURL("/stations");
+  await expect(confirm).toHaveCount(0);
+
+  await page.goto("/more");
+  const account = page.getByRole("button", { name: "Delete", exact: true });
+  await twice(account, "Delete everything");
+  await expect(account).toHaveCount(0);
+  await expect(confirm).toHaveCount(0);
+  expect(sent).toEqual(["stations:remove", "account:remove"]);
+});
+
 test("a style chosen on the Style page shows at once, is kept after a reload, and is gone after signing out", async ({ page }) => {
   await signUp(page);
   const html = page.locator("html");
