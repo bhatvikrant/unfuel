@@ -59,7 +59,7 @@ test("changing the currency asks what becomes of the earlier amounts: kept, they
   await pick(page, "INR");
   await ridesIn(page, "INR");
 
-  // two fill-ups, a service and a monthly budget, typed under the rupees a new account starts in
+  // two fill-ups, a service and a monthly budget, typed under rupees, which the suite's device points to (playwright.config.ts)
   await addTyped(page, { date: "2026-10-01", amount: "1000", fuel: "9.43", odometer: "12000" });
   await addTyped(page, { date: "2026-11-10", amount: "1500.50", fuel: "14.2", odometer: "12410" });
   await addEntry(page, "Service", "1800");

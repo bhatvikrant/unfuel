@@ -1,8 +1,8 @@
 /**
- * A change of currency that takes the account's earlier amounts with it. A new account starts in rupees, so a rider elsewhere
- * types under ₹ until they find the setting: those amounts were never rupees. The app asks at the change whether to keep them
- * (settings.update, as for a rider who moved country) or to change them, which is this (src/pages/More.tsx). Not queued
- * offline (src/offline/specs.ts): it needs a connection.
+ * A change of currency that takes the account's earlier amounts with it. An account can hold amounts under a currency that was
+ * never the rider's: one from before the app asked was handed rupees, and what a new one is offered is a guess from its device
+ * (src/lib/firstCurrency.ts). The app asks at the change whether to keep them (settings.update, as for a rider who moved
+ * country) or to change them, which is this (src/pages/More.tsx). Not queued offline (src/offline/specs.ts): it needs a connection.
  */
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -69,6 +69,8 @@ export const restate = mutation({
     await restateFills(ctx, userId, from, to, null);
     // last: it marks a budget that still has no currency (one that stays) as one of the old
     await changeCurrency(ctx, settings, to);
+    // a currency picked under More is the rider's own word for it, as in settings.update: the app has nothing left to ask (schema.ts)
+    if (!settings.currencyChosen) await ctx.db.patch("settings", settings._id, { currencyChosen: true });
     return null;
   },
 });

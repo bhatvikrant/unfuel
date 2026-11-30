@@ -1,7 +1,7 @@
 /**
  * Restating: the amounts an account holds in one currency given another's code, as the same figures. For a rider whose
- * amounts were in that currency all along: a new account starts in rupees, and a rider elsewhere types under ₹ until they
- * find the setting. Never a conversion: ₹1,500.00 becomes ¥1,500, not what 1,500 rupees buy in yen. Pure, so the server
+ * amounts were in that currency all along: an account from before the app asked was handed rupees, and a rider elsewhere
+ * typed under ₹ until they found the setting. Never a conversion: ₹1,500.00 becomes ¥1,500, not what 1,500 rupees buy in yen. Pure, so the server
  * changes exactly what the app counted for the question it asks first (convex/currency.ts, src/pages/More.tsx).
  */
 import { currencyDecimals } from "./money";

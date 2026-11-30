@@ -81,7 +81,7 @@ export default function MorePage() {
 
   /**
    * A change of currency asks first what becomes of the amounts the account holds in the old one, when it holds any: changed to the same
-   * figures in the new one (they were never in the old: a new account starts in rupees), or kept (the rider moved). Closed unanswered, the currency stays.
+   * figures in the new one (they were never in the old: the account was handed rupees before the app asked, or the guess from its device was wrong), or kept (the rider moved). Closed unanswered, the currency stays.
    */
   async function changeCurrency(to: string) {
     const from = f.currency;

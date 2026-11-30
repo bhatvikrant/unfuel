@@ -38,6 +38,12 @@ export default defineSchema({
   settings: defineTable({
     userId: v.id("users"),
     currency: v.string(),
+    /**
+     * The rider has said which currency they pay in: at the question (settings.chooseCurrency), or under More.
+     * Until then, and while the account holds no amount, the app asks (src/components/CurrencyAsk.tsx). An account
+     * from before the question has none: it was handed rupees.
+     */
+    currencyChosen: v.optional(v.boolean()),
     efficiencyUnit: v.union(v.literal("km/l"), v.literal("l/100km")),
     theme: v.union(v.literal("system"), v.literal("light"), v.literal("dark")),
     currentVehicleId: v.optional(v.id("vehicles")),

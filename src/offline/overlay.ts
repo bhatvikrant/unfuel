@@ -107,7 +107,10 @@ function stations(op: Op, list: Station[]): Station[] {
 
 function settings(op: Op, s: Settings): Settings {
   const a = op.args as Record<string, never>;
-  if (op.fn === "settings:update") return { ...s, ...drop({ currency: a.currency, efficiencyUnit: a.efficiencyUnit, theme: a.theme, fullTankDefault: a.fullTankDefault, currentVehicleId: a.currentVehicleId, accent: a.accent, tint: a.tint, pattern: a.pattern, corners: a.corners, trueBlack: a.trueBlack }) };
+  // a currency sent is the rider's answer (convex/settings.ts): the app stops asking at once, not when the server has it.
+  // The answer to the question itself counts only once, as on the server.
+  if (op.fn === "settings:chooseCurrency") return s.currencyChosen ? s : { ...s, currency: a.currency, currencyChosen: true };
+  if (op.fn === "settings:update") return { ...s, ...drop({ currency: a.currency, efficiencyUnit: a.efficiencyUnit, theme: a.theme, fullTankDefault: a.fullTankDefault, currentVehicleId: a.currentVehicleId, accent: a.accent, tint: a.tint, pattern: a.pattern, corners: a.corners, trueBlack: a.trueBlack }), ...(a.currency === undefined ? {} : { currencyChosen: true }) };
   if (op.fn === "vehicles:create" && op.tempId) return { ...s, currentVehicleId: op.tempId as Settings["currentVehicleId"] };
   if (op.fn === "vehicles:remove" && s.currentVehicleId === a.id) return { ...s, currentVehicleId: null };
   return s;
