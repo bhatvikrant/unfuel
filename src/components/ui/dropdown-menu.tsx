@@ -51,6 +51,14 @@ function DropdownMenuContent({
         align={align}
         className={cn("z-50 max-h-(--radix-dropdown-menu-content-available-height) w-(--radix-dropdown-menu-trigger-width) min-w-32 origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-150 ease-out-quint data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95", className )}
         {...props}
+        onPointerDownOutside={(e) => {
+          props.onPointerDownOutside?.(e)
+          // While open, a menu keeps presses from the page, so one outside it lands on the root element. Radix closes the menu at that press and unblocks the page at once, and the click a touch sends on lifting would land on whatever is under the finger: cancel the end of that touch, which is what sends the click
+          // shortcut: fingers only. A pen (Apple Pencil, S Pen) reports "pen" and is untested: add it to this check if it taps through
+          if (e.detail.originalEvent.pointerType !== "touch" || e.target !== document.documentElement) return
+          const ac = new AbortController()
+          for (const type of ["touchend", "touchcancel"]) document.addEventListener(type, (t) => { if (t.cancelable) t.preventDefault(); ac.abort() }, { capture: true, signal: ac.signal })
+        }}
       />
     </DropdownMenuPrimitive.Portal>
   )
