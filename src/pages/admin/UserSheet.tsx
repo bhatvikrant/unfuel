@@ -6,6 +6,7 @@ import type { Id } from "@convex/_generated/dataModel";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "@/lib/convex";
+import { useFocusBack } from "@/lib/focus";
 import { BarList, DayChart, SLOT, Tile } from "./charts";
 import { addDays, aiTotals, daySeries, fmtBytes, fmtDuration, fmtNum, fmtPct, fmtUsd, inRange, photoBytes, readQuality, storageOf, streaks, totals, usageGap, type Overview } from "./metrics";
 
@@ -16,9 +17,10 @@ const FEATURE_LABELS: Record<string, string> = {
 
 export function UserSheet({ userId, onClose, data, today, days }: { userId: string | null; onClose: () => void; data: Overview; today: string; days: number }) {
   const user = data.users.find((u) => u.id === userId);
+  const back = useFocusBack(!!user);
   return (
     <Sheet open={!!user} onOpenChange={(open) => { if (!open) onClose(); }}>
-      <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
+      <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl" onCloseAutoFocus={back}>
         {user ? <Body user={user} data={data} today={today} days={days} /> : null}
       </SheetContent>
     </Sheet>
