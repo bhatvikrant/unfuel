@@ -68,7 +68,7 @@ docs/              prd.md, erd.md
 - **Fuel quantity**: integer thousandths (`quantityMilli: 9430` is 9.43 L, or kg for CNG). Sums never touch floats.
 - **Odometer**: integer metres (`odometerM`). Whole kilometres are what people type; metres leave room for tenths and for miles later.
 - **Price per litre** is not stored. It is `amountMinor / quantityMilli`. The printed rate is used once, to check the read.
-- **How a currency is written**: by the browser (`Intl`), in the browser's language; rupees always as en-IN (`src/lib/format.ts`). A form's label takes its unit from that same formatter (`currencySymbol` there), so a label and the amounts beside it cannot differ: "Cost (MOP)" beside "MOP 1,240", "Cost ($)" on a phone set to Canadian English. The symbols in `convex/lib/currencies.ts` are not shown anywhere.
+- **How a currency is written**: by the browser (`Intl`), in the browser's language; rupees always as en-IN (`src/lib/format.ts`). A form's label takes its unit from that same formatter (`currencySymbol` there), so a label and the amounts beside it cannot differ: "Cost (MOP)" beside "MOP 1,240", "Cost ($)" on a phone set to Canadian English. The app keeps no symbols of its own: `convex/lib/currencies.ts` lists codes and names.
 - **Dates**: local calendar date `"YYYY-MM-DD"` plus optional `"HH:mm"`, as in UnMoney. A fill-up on the 12th is on the 12th everywhere.
 - **Derived values are never stored**: mileage, cost per km, averages, insights and station figures are computed from the fill-ups by pure functions. A rider with ten years of weekly fill-ups has about 500 rows per vehicle.
 - **Soft delete** (`deletedAt`) on fill-ups, vehicles and stations, so Undo and restore are cheap.
