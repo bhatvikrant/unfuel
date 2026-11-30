@@ -495,8 +495,9 @@ function AiAccess({ users, reload, onPick }: { users: Overview["users"]; reload:
         </div>
         {picked.size ? (
           <>
-            <Button size="sm" onClick={() => void apply([...picked], true)}>Turn on for {picked.size}</Button>
-            <Button size="sm" variant="outline" onClick={() => void apply([...picked], false)}>Turn off</Button>
+            {/* on a phone these wrap to 8px under the search box: on touch they reach 7px up and 9 down, and each gives up the side that faces the other */}
+            <Button size="sm" className="pointer-coarse:after:-top-2 pointer-coarse:after:-right-[5px] pointer-coarse:after:-bottom-[10px]" onClick={() => void apply([...picked], true)}>Turn on for {picked.size}</Button>
+            <Button size="sm" variant="outline" className="pointer-coarse:after:-top-2 pointer-coarse:after:-bottom-[10px] pointer-coarse:after:-left-[4px]" onClick={() => void apply([...picked], false)}>Turn off</Button>
           </>
         ) : null}
       </div>

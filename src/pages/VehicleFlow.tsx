@@ -49,7 +49,7 @@ function Choice({ on, onPick, children, className }: { on: boolean; onPick: () =
   return (
     <button
       type="button" aria-pressed={on} onClick={onPick}
-      className={cn("rounded-xl bg-card px-4 py-3 text-left text-sm font-medium outline-none transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", on ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
+      className={cn("scroll-my-1.5 rounded-xl bg-card px-4 py-3 text-left text-sm font-medium transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", on ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
     >
       {children}
     </button>
@@ -168,19 +168,21 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
             <div className="enter flex flex-col gap-2 px-6 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" style={{ "--i": 7 } as CSSProperties}>
               {first ? (
                 <>
-                  <Button type="button" className="h-11 text-base" onClick={() => { void nav("/add"); onClose(); }}>Add your first fill-up</Button>
-                  <Button type="button" variant="ghost" className="h-11 text-base" onClick={() => { void nav("/"); onClose(); }}>Not now</Button>
+                  {/* 44px tall already and 8px apart: on touch they reach 3px up and down, not 7 */}
+                  <Button type="button" className="h-11 text-base pointer-coarse:after:-inset-y-1" onClick={() => { void nav("/add"); onClose(); }}>Add your first fill-up</Button>
+                  <Button type="button" variant="ghost" className="h-11 text-base pointer-coarse:after:-inset-y-1" onClick={() => { void nav("/"); onClose(); }}>Not now</Button>
                 </>
               ) : <Button type="button" className="h-11 text-base" onClick={onClose}>Done</Button>}
             </div>
           </>
         ) : (
           <>
+            {/* the step markers start right under this row: on touch its buttons stop 1px short of them, and the two small ones reach further up instead */}
             <div className="flex h-12 shrink-0 items-center justify-between px-2 pt-1 md:absolute md:inset-x-0 md:top-0">
-              {step > 0 ? <Button type="button" variant="ghost" size="icon" aria-label="Back" onClick={() => go(step - 1)}><ChevronLeft className="size-5" /></Button>
-                : first ? <span /> : <Button type="button" variant="ghost" size="icon" aria-label="Close" onClick={onClose}><X className="size-5" /></Button>}
-              {first ? <Button type="button" variant="ghost" size="sm" className="text-muted-foreground" onClick={() => void leave()}>Sign out</Button>
-                : editing ? <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void save()}>Save</Button> : null}
+              {step > 0 ? <Button type="button" variant="ghost" size="icon" className="pointer-coarse:after:-bottom-[6px]" aria-label="Back" onClick={() => go(step - 1)}><ChevronLeft className="size-5" /></Button>
+                : first ? <span /> : <Button type="button" variant="ghost" size="icon" className="pointer-coarse:after:-bottom-[6px]" aria-label="Close" onClick={onClose}><X className="size-5" /></Button>}
+              {first ? <Button type="button" variant="ghost" size="sm" className="text-muted-foreground pointer-coarse:after:-top-[10px] pointer-coarse:after:-bottom-2" onClick={() => void leave()}>Sign out</Button>
+                : editing ? <Button type="button" variant="ghost" size="sm" className="pointer-coarse:after:-top-[10px] pointer-coarse:after:-bottom-2" disabled={busy} onClick={() => void save()}>Save</Button> : null}
             </div>
             <nav aria-label="Steps" className="flex shrink-0 gap-1 px-6">
               {STEPS.map((name, i) => (
@@ -209,7 +211,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                   <div className="space-y-2">
                     <p className="text-sm text-muted-foreground">Or bring back one you archived</p>
                     {shelved.map((v) => (
-                      <Button key={v._id} type="button" variant="outline" className="h-11 w-full justify-start gap-2.5 px-3.5" onClick={() => void setArchived({ id: v._id, archived: false }).then(onClose, (e) => toast.error(errorText(e)))}>
+                      <Button key={v._id} type="button" variant="outline" className="h-11 w-full scroll-my-1.5 justify-start gap-2.5 px-3.5 pointer-coarse:after:-inset-y-1" onClick={() => void setArchived({ id: v._id, archived: false }).then(onClose, (e) => toast.error(errorText(e)))}>
                         <PaintDot color={v.color} /><span className="min-w-0 truncate">{v.name}</span>
                       </Button>
                     ))}

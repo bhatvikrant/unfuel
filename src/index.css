@@ -48,6 +48,11 @@
     --shadow-pop: var(--shadow-pop);
     /* things entering the screen: a fast start and a long settle (ease-out-quint) */
     --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+    /* things leaving it (a closing dialog, menu or sheet): tw-animate-css's exit without its filter. A blur in the
+       keyframes, even of 0, keeps the fade off the compositor, and a page busy redrawing (Stats after a save) then
+       spends the 150ms before a frame is drawn */
+    --animate-out: exit-flat var(--tw-animation-duration, var(--tw-duration, .15s)) var(--tw-ease, ease) var(--tw-animation-delay, 0s) var(--tw-animation-iteration-count, 1) var(--tw-animation-direction, normal) var(--tw-animation-fill-mode, none);
+    @keyframes exit-flat { to { opacity: var(--tw-exit-opacity, 1); transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0) scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1)) rotate(var(--tw-exit-rotate, 0)); } }
 }
 
 /*

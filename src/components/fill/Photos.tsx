@@ -18,8 +18,9 @@ export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRe
             <button type="button" onClick={() => setOpen(url)} className="block size-20 overflow-hidden rounded-lg border bg-muted" aria-label={`Photo ${i + 1}, open full size`}>
               <img src={url} alt="" className="size-full object-cover" />
             </button>
+            {/* on touch the cross answers over its own photo, and stops 1px short of the next photo and of the row above */}
             {onRemove ? (
-              <button type="button" onClick={() => onRemove(i)} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 flex size-6 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 items-center justify-center rounded-full border bg-background shadow-card">
+              <button type="button" onClick={() => onRemove(i)} aria-label={`Remove photo ${i + 1}`} className="absolute -top-1.5 -right-1.5 flex size-6 pointer-coarse:after:absolute pointer-coarse:after:-inset-2.5 pointer-coarse:after:-top-[2px] pointer-coarse:after:-right-[2px] items-center justify-center rounded-full border bg-background shadow-card">
                 <X className="size-3.5" />
               </button>
             ) : null}
@@ -51,8 +52,8 @@ export function PhotoButtons({ count, onFiles, busy, quiet }: { count: number; o
     <div className="grid grid-cols-2 gap-3">
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={take} data-testid="camera-input" />
       <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={take} data-testid="gallery-input" />
-      <Button type="button" size="lg" variant={quiet ? "outline" : "default"} className="h-12 gap-2" disabled={full || busy} onClick={() => camera.current?.click()}><Camera className="size-5" />{count ? "Take another" : "Take photo"}</Button>
-      <Button type="button" size="lg" variant="outline" className="h-12 gap-2" disabled={full || busy} onClick={() => gallery.current?.click()}><ImagePlus className="size-5" />From gallery</Button>
+      <Button type="button" size="lg" variant={quiet ? "outline" : "default"} className="h-12 gap-2 pointer-coarse:after:-right-[7px]" disabled={full || busy} onClick={() => camera.current?.click()}><Camera className="size-5" />{count ? "Take another" : "Take photo"}</Button>
+      <Button type="button" size="lg" variant="outline" className="h-12 gap-2 pointer-coarse:after:-left-[6px]" disabled={full || busy} onClick={() => gallery.current?.click()}><ImagePlus className="size-5" />From gallery</Button>
     </div>
   );
 }
