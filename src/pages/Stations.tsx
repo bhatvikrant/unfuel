@@ -9,11 +9,12 @@ import { STATION_MIN_FILLS } from "@convex/lib/mileage";
 import { GOOGLE_NAME_TTL_MS, stationAddress, stationName } from "@convex/lib/stations";
 import { FillRow } from "@/components/fill/FillRow";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { Card, Empty, Page, PageHeader, useGoBack } from "@/components/shell/PageHeader";
+import { Card, Empty, Page, PageHeader, useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { isTempId, useAction, useMutation, useOfflineStatus } from "@/lib/convex";
+import { useFocusBack } from "@/lib/focus";
 import { errorText, mileage, money, percent, UNIT } from "@/lib/format";
 import { useFuel, type Station } from "@/lib/fuel";
 
@@ -87,6 +88,9 @@ export function StationsPage() {
   );
 }
 
+// The stations whose delete is in flight: Delete station asks nothing more for one until it has failed. Kept outside the page, which can be left and opened again before the answer lands
+const deleting = new Set<string>();
+
 export function StationPage() {
   const { id = "" } = useParams();
   const f = useFuel();
@@ -97,8 +101,10 @@ export function StationPage() {
   const remove = useMutation(api.stations.remove);
   const confirm = useConfirm();
   const goBack = useGoBack();
+  const stillHere = useStillHere();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
+  const back = useFocusBack(editing);
   if (f.loading || (!station && !f.stationsReady)) return <PageHeader title="Station" back="/stations" />;
   if (!station) return <><PageHeader title="Station" back="/stations" /><Empty title="This station is not here" /></>;
 
@@ -121,11 +127,13 @@ export function StationPage() {
   /** The station goes; its fill-ups stay, with no station. Counted across every vehicle, not only the one on screen. */
   async function del() {
     const n = f.allFills.filter((x) => x.stationId === id).length;
-    if (!(await confirm({ title: `Delete ${stationName(station!)}?`, description: n ? `Its ${n} ${n === 1 ? "fill-up stays" : "fill-ups stay"}, with no station.` : undefined, action: "Delete" }))) return;
+    if (deleting.has(id) || !(await confirm({ title: `Delete ${stationName(station!)}?`, description: n ? `Its ${n} ${n === 1 ? "fill-up stays" : "fill-ups stay"}, with no station.` : undefined, action: "Delete" }))) return;
+    deleting.add(id);
     try {
       await remove({ id: station!._id as Id<"stations"> });
-      goBack("/stations");
+      if (stillHere()) goBack("/stations");
     } catch (e) {
+      deleting.delete(id); // only when it fails: once it lands the station is gone for good
       toast.error(errorText(e));
     }
   }
@@ -155,7 +163,7 @@ export function StationPage() {
         {fills.length ? <Card className="p-0"><h2 className="px-4 pt-3 text-sm font-medium">Fill-ups here</h2><div className="divide-y">{fills.map((x) => <FillRow key={x._id} fill={x} />)}</div></Card> : null}
       </Page>
       <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={back}>
           <DialogHeader>
             <DialogTitle>Rename station</DialogTitle>
             <DialogDescription>Your own name for it, on every fill-up here. Leave it empty to go back to the name from Google Maps or the bill.</DialogDescription>

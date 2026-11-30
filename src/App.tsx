@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useLayoutEffect, type ReactNode } from "react";
 import { createBrowserRouter, Navigate, useLocation, useRouteError } from "react-router";
 import { isSuperadmin } from "@convex/lib/admin";
 import AppShell, { Frame, useFramed } from "@/components/shell/AppShell";
@@ -31,6 +31,8 @@ const screen = (node: ReactNode) => <Suspense fallback={<div className="p-8 text
 function Root() {
   const { state } = useFramed();
   const { pathname } = useLocation();
+  // The shell's <ScrollRestoration /> goes with the shell: without this the landing page can keep the place of the page it follows (More, scrolled to its last row).
+  useLayoutEffect(() => { if (state === "out" && pathname !== "/") window.scrollTo(0, 0); }, [state, pathname]);
   if (state === "loading") return <FullPageLoader />;
   if (state === "out") return pathname === "/" ? <Landing /> : <Navigate to="/" replace />;
   return <AppShell />;
