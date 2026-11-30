@@ -39,6 +39,13 @@ export function moneyWhole(minor: number, currency: string): string {
   return moneyShort(Math.round(minor / one) * one, currency);
 }
 
+/** A total of amounts that may be in more than one currency: a figure for each, "₹1,800 · ¥5,000", never yen added to rupees. */
+export function moneyTotals(rows: { amountMinor?: number; currency: string }[]): string {
+  const by = new Map<string, number>();
+  for (const r of rows) if (r.amountMinor) by.set(r.currency, (by.get(r.currency) ?? 0) + r.amountMinor);
+  return [...by].map(([currency, minor]) => moneyShort(minor, currency)).join(" · ");
+}
+
 export const km = (m: number) => `${number(Math.round(m / 1000), 0, "en-IN")} km`;
 export const UNIT = { petrol: "L", diesel: "L", cng: "kg" } as const;
 export const FUEL_NAMES = { petrol: "Petrol", diesel: "Diesel", cng: "CNG" } as const;

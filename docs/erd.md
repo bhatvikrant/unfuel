@@ -148,7 +148,7 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | `users.me` | q | current user, with `ai` (may use photo reading) and `superadmin` |
 | `settings.get` / `update` | q / m | creates defaults on first read |
 | `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | `update` also sets or clears the monthly fuel budget |
-| `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field; not queued offline |
+| `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field and keeps the entry's currency, so the page reads and writes its cost in that one, not the rider's; not queued offline |
 | `fillUps.list` | q | every live fill-up of one vehicle, newest first |
 | `fillUps.pending` | q | fill-ups in `reading` or `review` across vehicles |
 | `fillUps.get` | q | one fill-up with photo URLs |
