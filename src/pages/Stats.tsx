@@ -70,11 +70,14 @@ function Tip({ label, value }: { label: string; value: string }) {
   return <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-pop"><div className="text-muted-foreground">{label}</div><div className="font-medium tabular">{value}</div></div>;
 }
 
+/** A fact, its figure and a note on one line. Where a phone is too narrow for that, the note drops under the figure, and a figure with no room beside its label takes the line below whole: nothing is cut, and no figure is split. */
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="flex min-w-0 items-baseline justify-between gap-3 py-2">
-      <span className="min-w-0 truncate text-sm text-muted-foreground">{label}</span>
-      <span className="shrink-0 text-right text-sm font-medium tabular">{value}{sub ? <span className="ml-1.5 font-normal text-muted-foreground">{sub}</span> : null}</span>
+    <div className="flex flex-wrap items-baseline justify-end gap-x-3 py-2 text-sm">
+      <span className="mr-auto text-muted-foreground">{label}</span>
+      <span className="text-right font-medium tabular">{value}</span>
+      {/* half the gap: a note belongs to its figure */}
+      {sub ? <span className="-ml-1.5 tabular text-muted-foreground">{sub}</span> : null}
     </div>
   );
 }
@@ -179,6 +182,7 @@ export default function StatsPage() {
   ) : null;
   const best = [...list].sort((a, b) => kmPerUnit(b) - kmPerUnit(a))[0] as Stretch | undefined;
   const worst = [...list].sort((a, b) => kmPerUnit(a) - kmPerUnit(b))[0] as Stretch | undefined;
+  const days = points.map((p) => p.days);
 
   return (
     <>
@@ -223,7 +227,8 @@ export default function StatsPage() {
           <Chart title="Mileage by how long a tank lasted" hint="One dot per tank, by the days it took to use. Short trips and long gaps between rides tend to cost mileage.">
             <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid vertical={false} />
-              <XAxis dataKey="days" type="number" {...axis} tickMargin={8} domain={["auto", "auto"]} tickFormatter={(n: number) => `${n} d`} />
+              {/* whole days: tanks that lasted within a few days of each other get a tick a day, not quarters of one */}
+              <XAxis dataKey="days" type="number" {...axis} tickMargin={8} domain={["auto", "auto"]} allowDecimals={false} tickCount={Math.min(5, Math.max(...days) - Math.min(...days) + 1)} tickFormatter={(n: number) => `${n} d`} />
               <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
               <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={`${payload[0].payload.days} ${payload[0].payload.days === 1 ? "day" : "days"}, to ${payload[0].payload.label}`} value={`${payload[0].payload.s.exact ? "" : "≈ "}${mileage(payload[0].payload.s, f.unit, f.fuel)}`} /> : null)} />
               <Scatter dataKey="exact" fill="var(--brand)" {...draw} />

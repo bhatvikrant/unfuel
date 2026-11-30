@@ -67,7 +67,7 @@ test("changing the currency asks what becomes of the earlier amounts: kept, they
   await tab(page, "Home");
   await expect(figures(page)).toContainText("₹2.44/km");
   await expect(figures(page)).toContainText("₹1,141");
-  await expect(figures(page)).toContainText("budget ₹3,000");
+  await expect(figures(page)).toContainText("of ₹3,000");
 
   // the question says what is in rupees and what one of them would become. Closed unanswered, nothing has changed, the currency neither
   await pick(page, "USD");
@@ -105,7 +105,7 @@ test("changing the currency asks what becomes of the earlier amounts: kept, they
   await tab(page, "Home");
   await expect(leftOut(page)).toHaveText("2 fill-ups in ₹ are not in the cost figures.");
   await expect(figures(page)).not.toContainText("2.44/km");
-  await expect(figures(page)).not.toContainText("budget");
+  await expect(figures(page)).not.toContainText(/of [₹$]/);
   await expect(fill(page, "10 Nov")).toContainText("₹1,500.50");
 
   // back to rupees there is nothing in dollars to ask about; then to dollars again, and this time they are changed
@@ -121,7 +121,7 @@ test("changing the currency asks what becomes of the earlier amounts: kept, they
   await tab(page, "Home");
   await expect(figures(page)).toContainText("$2.44/km");
   await expect(figures(page)).toContainText("$1,141");
-  await expect(figures(page)).toContainText("budget $3,000");
+  await expect(figures(page)).toContainText("of $3,000");
   await expect(leftOut(page)).toHaveCount(0);
   await expect(fill(page, "10 Nov")).toContainText("$1,500.50");
   await expect(fill(page, "1 Oct")).toContainText("$1,000");
@@ -148,7 +148,7 @@ test("changing the currency asks what becomes of the earlier amounts: kept, they
   await ridesIn(page, "INR");
   await tab(page, "Home");
   await expect(figures(page)).toContainText("₹2.44/km");
-  await expect(figures(page)).toContainText("budget ₹3,000");
+  await expect(figures(page)).toContainText("of ₹3,000");
   await expect(fill(page, "10 Nov")).toContainText("₹1,500.50");
 });
 
