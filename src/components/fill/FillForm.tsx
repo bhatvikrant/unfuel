@@ -108,7 +108,8 @@ export function Field({ label, hint, from, children, className }: { label: strin
     <div className={cn("min-w-0 space-y-1.5", className)}>
       {/* the row measures itself: under 14rem (half a row on a phone) the sentence would cut the label, so the mark is one word */}
       <div className="@container flex items-baseline justify-between gap-2">
-        <Label className="truncate">{label}</Label>
+        {/* a label breaks only before a bracket: a unit with no room beside the hint goes to a second line, which the one-line box hides, so "Amount (CHF)" reads "Amount" and never "Amount (CHI". The empty box before the text, two lines tall, makes that line start a line lower: no tip of it shows under the first. The label may take a pixel of the gap, so one that is a hair too long keeps its unit */}
+        <Label className="-me-px block h-lh overflow-hidden before:align-top before:leading-[2]">{label.replace(/ (?!\()/g, "\u00A0")}</Label>
         {from ? <span className="shrink-0 text-xs text-warn"><span className="@[14rem]:hidden">check</span><span className="hidden @[14rem]:inline">from photo, check it</span></span> : hint ? <span className="shrink-0 text-xs text-muted-foreground">{hint}</span> : null}
       </div>
       {children}
