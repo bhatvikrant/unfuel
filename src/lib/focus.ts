@@ -48,3 +48,20 @@ export function useFocusBack(open: boolean) {
     give(back.current.splice(0));
   };
 }
+
+/**
+ * For a save that was refused. Its button is disabled while the request is in flight, which takes keyboard focus off it,
+ * to <body>, and being enabled again does not bring it back: the rider's next Enter pressed nothing. `by` is what had
+ * focus at the press. Once it is enabled it takes focus again, unless focus has gone somewhere else meanwhile, or its
+ * dialog is closing (a save refused because its entry is gone).
+ */
+export function focusAgain(by: Element | null) {
+  // focus was somewhere else at the press (Enter in a field; in WebKit a click does not focus a button), and is still there
+  if (!(by instanceof HTMLButtonElement) || !by.disabled) return;
+  const watch = new MutationObserver(() => {
+    if (by.disabled) return;
+    watch.disconnect();
+    if (document.activeElement === document.body && !by.closest('[data-state="closed"]')) by.focus({ preventScroll: true });
+  });
+  watch.observe(by, { attributes: true, attributeFilter: ["disabled"] });
+}

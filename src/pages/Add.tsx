@@ -20,6 +20,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useOffline, useOfflineStatus } from "@/lib/convex";
 import { bump } from "@/lib/counters";
 import { filledOf, marksOf, odometersAround, readOnDevice, vehicleByPlate, type DeviceRead } from "@/lib/deviceRead";
+import { focusAgain } from "@/lib/focus";
 import { errorText, pricePerUnit, timeHHmm, todayISO } from "@/lib/format";
 import { useFuel, type Fuel } from "@/lib/fuel";
 import { currentPosition } from "@/lib/location";
@@ -132,14 +133,16 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
   };
 
   async function saveForAi() {
+    const by = document.activeElement;
     setSaving(true);
     try {
       const photoKeys = await keepPhotos();
-      if (!photoKeys) return;
+      if (!photoKeys) return focusAgain(by);
       await createFromPhotos({ date: form.form.date, time: form.form.time || undefined, fullTank: form.form.fullTank, vehicleId: form.form.vehicleId, photoIds: [], photoKeys, ...placeArgs } as never);
       await finish(connected ? "Saved. Reading your photos…" : "Kept on this device. It is read as soon as you are back online.");
     } catch (e) {
       toast.error(errorText(e));
+      focusAgain(by);
     } finally {
       setSaving(false);
     }
@@ -159,10 +162,11 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
   async function saveTyped() {
     const parsed = readForm(form.form, fuel.currency);
     if ("error" in parsed) { toast.error(parsed.error); return; }
+    const by = document.activeElement;
     setSaving(true);
     try {
       const photoKeys = await keepPhotos();
-      if (!photoKeys) return;
+      if (!photoKeys) return focusAgain(by);
       const v = parsed.values;
       const printed: Record<string, string> = {};
       if (read) for (const [k, x] of Object.entries(read)) if (x !== undefined) printed[k] = String(x);
@@ -177,6 +181,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
       await finish(connected ? "Fill-up saved" : "Saved on this device. It syncs when you are back online.");
     } catch (e) {
       toast.error(errorText(e));
+      focusAgain(by);
     } finally {
       setSaving(false);
     }

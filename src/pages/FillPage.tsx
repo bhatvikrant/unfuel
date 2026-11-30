@@ -14,6 +14,7 @@ import { Card, Empty, Page, PageHeader, useGoBack, useStillHere } from "@/compon
 import { Button } from "@/components/ui/button";
 import { isTempId, useMutation, useOfflineStatus, useQuery } from "@/lib/convex";
 import { filledOf, marksOf, odometersAround, readOnDevice, vehicleByPlate } from "@/lib/deviceRead";
+import { focusAgain } from "@/lib/focus";
 import { day, errorText, km, mileage, perKm, quantity, todayISO } from "@/lib/format";
 import { useFuel, type Fill, type Fuel } from "@/lib/fuel";
 
@@ -65,6 +66,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   async function save() {
     const parsed = readForm(form.form, fill.currency);
     if ("error" in parsed) { toast.error(parsed.error); return; }
+    const by = document.activeElement;
     setBusy("save");
     try {
       const v = parsed.values;
@@ -78,6 +80,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
       if (stillHere()) goBack("/history");
     } catch (e) {
       toast.error(errorText(e));
+      focusAgain(by);
     } finally {
       setBusy(null);
     }
