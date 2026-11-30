@@ -51,6 +51,8 @@ function useCompute() {
       stations: stations ?? [],
       stationById,
       allFills: allFills ?? [],
+      /** Every vehicle's upkeep entries: whether one is still there at all (`upkeep` below is the current vehicle's). */
+      allUpkeep: allUpkeep ?? [],
       /** The current vehicle's fill-ups, newest first, whatever their state. */
       fills,
       /** Those waiting to be read or needing a look: counted in no figure. */
