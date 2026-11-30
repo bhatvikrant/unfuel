@@ -71,7 +71,7 @@ export default function UpkeepPage() {
     };
     setBusy(true);
     try {
-      if (d.id) await update({ id: d.id, ...fields });
+      if (d.id) await update({ id: d.id, currency, ...fields });
       else await create({ vehicleId: f.vehicle._id, ...fields });
       setOpen(false);
     } catch (e) {

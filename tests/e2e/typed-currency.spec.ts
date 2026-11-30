@@ -1,11 +1,13 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { addTyped, idbCount, signUp } from "./helpers";
+import { addTyped, idbCount, keepAmounts, signUp } from "./helpers";
 
 /** The rider's currency, changed where a rider changes it (More, "Currency"), and taken by the server. */
 async function ridesIn(page: Page, code: string) {
   await page.goto("/more");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
+  // what was typed in the currency left behind stays in it: that is what these tests are about
+  await keepAmounts(page, code);
   // the box shows it once the change is queued, and the queue is empty once the server has it
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText(code);
   await expect.poll(() => idbCount(page, "outbox")).toBe(0);

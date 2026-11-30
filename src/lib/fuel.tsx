@@ -74,6 +74,8 @@ function useCompute() {
       low: lowTank(list),
       /** The current vehicle's costs other than fuel, newest first, and what they bring due, soonest first. */
       upkeep,
+      /** Every vehicle's: a change of currency asks about them all (src/pages/More.tsx). */
+      allUpkeep: allUpkeep ?? [],
       dues: dues(upkeep, (odometerM) => reaches(done, list, odometerM)),
       /** The day the next fill-up is likely, "YYYY-MM-DD". */
       next: nextFill(done),

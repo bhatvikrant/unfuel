@@ -1061,3 +1061,175 @@ test("a budget set before budgets carried a currency is marked as the account's 
   expect((await b.as.query(api.vehicles.list, {}))[0]).toMatchObject({ budgetMinor: 200_000, budgetCurrency: "INR" });
   vi.useRealTimers();
 });
+
+test("a change of currency that takes the earlier amounts with it: fill-ups, upkeep entries and budgets of every vehicle become the same figures, and what the new currency cannot hold stays as it is", async () => {
+  const { t, user } = setup();
+  const a = await user("a@x"), b = await user("b@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const car = await a.as.mutation(api.vehicles.create, { name: "Car", kind: "car", fuelType: "petrol", body: "sedan" });
+  const van = await a.as.mutation(api.vehicles.create, { name: "Van", kind: "car", fuelType: "diesel", body: "suv" });
+  // all typed under the rupees a new account starts in: ₹1,000 and ₹1,500.50 for the bike, ₹4,000 for the car and ₹2,000 since deleted
+  const round = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike });
+  const paise = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike, date: "2026-11-10", amountMinor: 150_050 });
+  const cars = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: car, amountMinor: 400_000 });
+  const deleted = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: car, date: "2026-11-12", amountMinor: 200_000 });
+  await a.as.mutation(api.fillUps.remove, { id: deleted });
+  // a service of ₹1,800, and an insurance kept for its reminder alone
+  await a.as.mutation(api.upkeep.create, { vehicleId: bike, kind: "service", date: "2026-11-12", amountMinor: 180_000 });
+  await a.as.mutation(api.upkeep.create, { vehicleId: car, kind: "insurance", date: "2026-01-12", nextDate: "2027-01-12" });
+  // budgets: ₹3,000 for the bike; ₹2,500.75 and ₹2,000 set before budgets carried a currency
+  await a.as.mutation(api.vehicles.update, { id: bike, budgetMinor: 300_000 });
+  await t.run(async (ctx) => { await ctx.db.patch(car, { budgetMinor: 250_075 }); await ctx.db.patch(van, { budgetMinor: 200_000 }); });
+  const theirs = await b.as.mutation(api.fillUps.createManual, typed);
+
+  const fills = async () => Promise.all([round, paise, cars, deleted, theirs].map(async (id) => { const f = (await t.run((ctx) => ctx.db.get(id)))!; return `${f.amountMinor} ${f.currency}`; }));
+  const upkeep = async () => (await a.as.query(api.upkeep.list, {})).map((u) => `${u.amountMinor} ${u.currency}`);
+  const budgets = async () => (await a.as.query(api.vehicles.list, {})).map((x) => `${x.budgetMinor} ${x.budgetCurrency}`);
+  const start = { fills: await fills(), upkeep: await upkeep() };
+  expect(start).toEqual({ fills: ["100000 INR", "150050 INR", "400000 INR", "200000 INR", "100000 INR"], upkeep: ["180000 INR", "undefined INR"] });
+
+  // to yen, which has no decimals: 100000 paise are ¥1,000, and ₹1,500.50 and ₹2,500.75 are no yen figure
+  await a.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
+  expect((await a.as.query(api.settings.get, {})).currency).toBe("JPY");
+  expect(await fills()).toEqual(["1000 JPY", "150050 INR", "4000 JPY", "2000 JPY", "100000 INR"]);
+  expect(await upkeep()).toEqual(["1800 JPY", "undefined JPY"]);
+  expect(await budgets()).toEqual(["3000 JPY", "250075 INR", "2000 JPY"]);
+  expect((await b.as.query(api.settings.get, {})).currency).toBe("INR");
+  // the fill-up is the one it was: only its amount and currency moved
+  expect(await a.as.query(api.fillUps.get, { id: round })).toMatchObject({ status: "done", date: "2026-11-01", quantityMilli: 9430, vehicleId: bike });
+
+  // on to dinars, which have three: ¥1,000 is 1,000,000 fils. What stayed in rupees is not in yen, so it stays again
+  await a.as.mutation(api.currency.restate, { from: "JPY", to: "KWD" });
+  expect(await fills()).toEqual(["1000000 KWD", "150050 INR", "4000000 KWD", "2000000 KWD", "100000 INR"]);
+  expect(await upkeep()).toEqual(["1800000 KWD", "undefined KWD"]);
+  expect(await budgets()).toEqual(["3000000 KWD", "250075 INR", "2000000 KWD"]);
+
+  // and back to rupees: every figure is the one that was typed
+  await a.as.mutation(api.currency.restate, { from: "KWD", to: "INR" });
+  expect({ fills: await fills(), upkeep: await upkeep() }).toEqual(start);
+  expect(await budgets()).toEqual(["300000 INR", "250075 INR", "200000 INR"]);
+});
+
+test("a fill-up in the currency its bill names is the bill's and stays, waiting or saved; one waiting in the account's changes; one sent to UnMoney changes here and stays sent", async () => {
+  vi.useFakeTimers(); // no read is made behind the test: each is handed over below
+  const { t, user, photo } = setup();
+  const rider = await user("rider@x", { aiEnabled: true });
+  const typedOne = await rider.as.mutation(api.fillUps.createManual, typed);
+  await t.run((ctx) => ctx.db.patch(typedOne, { unmoneySentAt: 1_700_000_000_000 }));
+  const make = async (date: string) => rider.as.mutation(api.fillUps.createFromPhotos, { date, photoIds: [await photo(rider.as)] });
+  const apply = (fillUpId: Id<"fillUps">, fields: { amountMinor: number; quantityMilli?: number; currency?: string }, issues: string[] = []) => t.mutation(internal.fillUps.applyRead, { fillUpId, kinds: { bill: 1 }, printed: {}, issues, fields });
+  // two bills that name dollars: one still waiting, one the rider has saved as it stands
+  const held = await make("2026-11-02"), saved = await make("2026-11-03");
+  await apply(held, { amountMinor: 4000, quantityMilli: 12_000, currency: "USD" });
+  await apply(saved, { amountMinor: 5000, quantityMilli: 13_000, currency: "USD" });
+  await rider.as.mutation(api.fillUps.update, { id: saved });
+  // a bill that names no currency, its litres unread; and photos nobody has read yet: both waiting in the account's rupees
+  const waiting = await make("2026-11-04"), unread = await make("2026-11-05");
+  await apply(waiting, { amountMinor: 90_000 }, ["quantity"]);
+  const rows = async (...ids: Id<"fillUps">[]) => Promise.all(ids.map(async (id) => { const f = (await rider.as.query(api.fillUps.get, { id }))!; return `${f.status} ${f.amountMinor} ${f.currency}`; }));
+  expect(await rows(typedOne, held, saved, waiting, unread)).toEqual(["done 100000 INR", "review 4000 USD", "done 5000 USD", "review 90000 INR", "reading undefined INR"]);
+
+  await rider.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
+  expect(await rows(typedOne, held, saved, waiting, unread)).toEqual(["done 1000 JPY", "review 4000 USD", "done 5000 USD", "review 900 JPY", "reading undefined JPY"]);
+  // UnMoney has it as ₹1,000 and takes a fill-up once: it is still marked sent
+  expect((await rider.as.query(api.fillUps.get, { id: typedOne }))?.unmoneySentAt).toBe(1_700_000_000_000);
+
+  // the rider moves to dollars and keeps: the dollar bills are now in the account's currency, and are the bills' still
+  await rider.as.mutation(api.settings.update, { currency: "USD" });
+  const dollars = await rider.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-20", amountMinor: 4500 });
+  await rider.as.mutation(api.currency.restate, { from: "USD", to: "EUR" });
+  expect(await rows(dollars, held, saved, typedOne)).toEqual(["done 4500 EUR", "review 4000 USD", "done 5000 USD", "done 1000 JPY"]);
+  vi.useRealTimers();
+});
+
+test("the change with its amounts answers the account's owner, takes only a currency the app has, and does nothing a second time; an account that has moved elsewhere since is asked again", async () => {
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const id = await a.as.mutation(api.fillUps.createManual, typed);
+  const now = async () => `${(await a.as.query(api.fillUps.get, { id }))?.amountMinor} ${(await a.as.query(api.fillUps.get, { id }))?.currency}, account ${(await a.as.query(api.settings.get, {})).currency}`;
+  await expect(t.mutation(api.currency.restate, { from: "INR", to: "JPY" })).rejects.toThrow(/signed in/);
+  await expect(a.as.mutation(api.currency.restate, { from: "INR", to: "XYZ" })).rejects.toThrow(/Unknown currency/);
+  await a.as.mutation(api.currency.restate, { from: "INR", to: "INR" });
+  expect(await now()).toBe("100000 INR, account INR");
+
+  // another device moved the account to yen and kept the amounts, while this one was being asked: its answer still changes them
+  await a.as.mutation(api.settings.update, { currency: "JPY" });
+  await a.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
+  expect(await now()).toBe("1000 JPY, account JPY");
+  // a second tap finds nothing in rupees
+  await a.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
+  expect(await now()).toBe("1000 JPY, account JPY");
+
+  // the rider was asked about yen to euros, and the account has moved to dollars since: nothing is changed
+  await a.as.mutation(api.settings.update, { currency: "USD" });
+  await expect(a.as.mutation(api.currency.restate, { from: "JPY", to: "EUR" })).rejects.toThrow(/changed since/);
+  expect(await now()).toBe("1000 JPY, account USD");
+});
+
+test("a long log is changed a batch at a time: the account, its upkeep and its first fill-ups together, the rest right after, and a fill-up added meanwhile is left alone", async () => {
+  vi.useFakeTimers(); // the later batches are scheduled: they run when the test lets them
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  await a.as.mutation(api.upkeep.create, { vehicleId: bike, kind: "service", date: "2026-11-12", amountMinor: 180_000 });
+  // 1,050 fill-ups in rupees, ₹1,000 and up; every seventh has paise, which yen cannot hold
+  const amount = (i: number) => 100_000 + i * 100 + (i % 7 === 0 ? 50 : 0);
+  await t.run(async (ctx) => {
+    for (let i = 0; i < 1050; i++) await ctx.db.insert("fillUps", { userId: a.id, vehicleId: bike, status: "done", source: "manual", date: "2026-11-01", quantityMilli: 9430, amountMinor: amount(i), currency: "INR", fullTank: false, missedBefore: false, photoIds: [] });
+  });
+  const tally = async () => {
+    const rows = await t.run((ctx) => ctx.db.query("fillUps").withIndex("by_userId", (q) => q.eq("userId", a.id)).collect());
+    return { yen: rows.filter((f) => f.currency === "JPY").length, rupees: rows.filter((f) => f.currency === "INR").length, wrong: rows.filter((f, i) => i < 1050 && f.amountMinor !== (f.currency === "JPY" ? amount(i) / 100 : amount(i))).length };
+  };
+
+  await a.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
+  // the first transaction: the account is in yen, its upkeep entry too, and the first 500 fill-ups that yen can hold (72 of them it cannot)
+  expect((await a.as.query(api.settings.get, {})).currency).toBe("JPY");
+  expect((await a.as.query(api.upkeep.list, {}))[0]).toMatchObject({ amountMinor: 1800, currency: "JPY" });
+  expect(await tally()).toEqual({ yen: 428, rupees: 622, wrong: 0 });
+  // typed now, in yen, while the rest are on their way
+  const now = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike, date: "2026-11-20", amountMinor: 2400 });
+
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  // every figure yen can hold is in yen, each the figure it was; the 150 with paise stay rupees; the new one is as typed
+  expect(await tally()).toEqual({ yen: 901, rupees: 150, wrong: 0 });
+  expect(await a.as.query(api.fillUps.get, { id: now })).toMatchObject({ amountMinor: 2400, currency: "JPY" });
+  vi.useRealTimers();
+});
+
+test("an edit typed before a change of currency and sent after it is never read as the new currency's: a fill-up's lands in the currency it was typed in, an upkeep entry's cost is the same figure in the entry's own", async () => {
+  const { user } = setup();
+  const a = await user("a@x");
+  const bike = await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const id = await a.as.mutation(api.fillUps.createManual, { ...typed, vehicleId: bike });
+  const service = { kind: "service" as const, date: "2026-11-12" };
+  const entry = await a.as.mutation(api.upkeep.create, { vehicleId: bike, ...service, amountMinor: 180_000 });
+  const fill = async () => { const f = (await a.as.query(api.fillUps.get, { id }))!; return `${f.amountMinor} ${f.currency}`; };
+  const cost = async () => { const [u] = await a.as.query(api.upkeep.list, {}); return `${u.amountMinor} ${u.currency}`; };
+  await a.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
+  expect([await fill(), await cost()]).toEqual(["1000 JPY", "1800 JPY"]);
+
+  // A fill-up edit typed as ₹1,100.00 on a phone that was offline, and sent once the fill-up is in yen: stored as it was typed (fillUps.update),
+  // ₹1,100 and not the ¥110,000 its 110000 would read as. It is in rupees again: one more amount for the question, which changes it when asked
+  await a.as.mutation(api.fillUps.update, { id, amountMinor: 110_000, currency: "INR" });
+  expect(await fill()).toBe("110000 INR");
+  await a.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
+  expect(await fill()).toBe("1100 JPY");
+  // an edit of anything else leaves the amount in yen
+  await a.as.mutation(api.fillUps.update, { id, note: "Highway" });
+  expect(await fill()).toBe("1100 JPY");
+
+  // An upkeep entry's currency changes in no other way, so its cost typed as ₹1,900.00 in a dialog left open is ¥1,900
+  await a.as.mutation(api.upkeep.update, { id: entry, ...service, amountMinor: 190_000, currency: "INR" });
+  expect(await cost()).toBe("1900 JPY");
+  // ₹1,900.50 is no yen figure: the edit is refused, and nothing changes
+  await expect(a.as.mutation(api.upkeep.update, { id: entry, ...service, amountMinor: 190_050, currency: "INR" })).rejects.toThrow(/another currency now/);
+  expect(await cost()).toBe("1900 JPY");
+  // typed in yen, or sent by a copy of the app that does not say: taken as it is
+  await a.as.mutation(api.upkeep.update, { id: entry, ...service, amountMinor: 2100, currency: "JPY" });
+  await a.as.mutation(api.upkeep.update, { id: entry, ...service, amountMinor: 2000 });
+  expect(await cost()).toBe("2000 JPY");
+  // saved with no cost, it has none, and stays in yen for when it gets one
+  await a.as.mutation(api.upkeep.update, { id: entry, ...service, currency: "INR" });
+  expect(await cost()).toBe("undefined JPY");
+});

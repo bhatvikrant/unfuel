@@ -36,6 +36,27 @@ export async function addTyped(page: Page, f: Typed) {
   await expect(page).toHaveURL("/");
 }
 
+/** The rider's currency as the server last told this device (src/offline/store.ts keeps each query's answer). */
+export const keptCurrency = (page: Page) => page.evaluate(() => new Promise<string | undefined>((resolve) => {
+  const open = indexedDB.open("unfuel-offline");
+  open.onerror = () => resolve(undefined);
+  open.onsuccess = () => {
+    const all = open.result.transaction("queries", "readonly").objectStore("queries").getAll();
+    all.onsuccess = () => { resolve((all.result as { name: string; value?: { currency?: string } }[]).find((q) => q.name === "settings:get")?.value?.currency); open.result.close(); };
+    all.onerror = () => { resolve(undefined); open.result.close(); };
+  };
+}));
+
+/**
+ * After a currency is picked under More. With amounts in the one left behind, the app asks what becomes of them
+ * (tests/e2e/currency-change.spec.ts): here they are kept as they are. With none it asks nothing, and the box shows `code`.
+ */
+export async function keepAmounts(page: Page, code: string) {
+  const keep = page.getByRole("alertdialog").getByRole("button", { name: /^Keep (it|them) in / });
+  await expect(page.getByRole("combobox", { name: "Currency" }).filter({ hasText: code }).or(keep)).toBeVisible();
+  if (await keep.isVisible()) await keep.click();
+}
+
 /** Rows of a table in the device's offline store (src/offline/db.ts). */
 export const idbCount = (page: Page, store: "outbox" | "blobs") => page.evaluate((s) => new Promise<number>((resolve) => {
   const open = indexedDB.open("unfuel-offline");
