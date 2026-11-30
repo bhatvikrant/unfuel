@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { blankForm, formOf, readForm, withRead, withSum } from "@/components/fill/FillForm";
+import { parseMoney } from "@convex/lib/money";
+// the form's pure half: FillForm.tsx itself draws the form, and its station picker needs a page to load
+import { blankForm, formOf, withSum } from "@/components/fill/form";
 import type { Fill } from "@/lib/fuel";
 
 const blank = blankForm("v1", "2026-11-01", "", false);
@@ -22,7 +24,8 @@ test("an amount worked out from fuel and price is rounded to the nearest unit it
   expect(typed("JPY", [["quantity", "9.43"], ["price", "159"], ["quantity", "10"]]).amount).toBe("1590");
 });
 
-test("Save takes every amount the form works out, as the number the box shows", () => {
+// `readForm` reads the Amount box with parseMoney in the form's currency, and answers "Type the amount paid" when that gives nothing
+test("every amount the form works out can be read in its currency, as the number the box shows", () => {
   const sums: [string, string, string, number][] = [
     ["JPY", "9.43", "159", 1499], ["JPY", "9.434", "158.9", 1499], ["KRW", "31.07", "1689", 52477],
     ["KWD", "35.2", "0.105", 3696], ["BHD", "40", "0.2355", 9420],
@@ -30,7 +33,7 @@ test("Save takes every amount the form works out, as the number the box shows", 
   ];
   for (const [currency, fuel, price, minor] of sums) {
     const form = typed(currency, [["quantity", fuel], ["price", price]]);
-    expect(readForm(form, currency), `${fuel} × ${price} in ${currency} read "${form.amount}"`).toMatchObject({ values: { amountMinor: minor, currency } });
+    expect(parseMoney(form.amount, currency), `${fuel} × ${price} in ${currency} read "${form.amount}"`).toBe(minor);
   }
 });
 
@@ -39,10 +42,9 @@ test("a worked-out price keeps two decimals, and three in a currency that has th
   expect(typed("INR", [["amount", "1000"], ["quantity", "9.43"]]).price).toBe("106.04");
   // 3.696 / 35.2 is 0.105, the pump's price: with two decimals the box read "0.1"
   expect(typed("KWD", [["amount", "3.696"], ["quantity", "35.2"]]).price).toBe("0.105");
-  // the same on a saved fill-up's own form, and on one a photo read filled in
+  // the same on a saved fill-up's own form
   const fill = { vehicleId: "v1", date: "2026-11-02", amountMinor: 3696, quantityMilli: 35200, currency: "KWD", fullTank: false, missedBefore: false } as Fill;
   expect(formOf(fill)).toMatchObject({ amount: "3.696", quantity: "35.2", price: "0.105" });
-  expect(withRead(blank, { amountMinor: 3696, quantityMilli: 35200 }, "KWD", []).price).toBe("0.105");
   expect(formOf({ ...fill, amountMinor: 1500, quantityMilli: 9430, currency: "JPY" })).toMatchObject({ amount: "1500", price: "159.07" });
 });
 

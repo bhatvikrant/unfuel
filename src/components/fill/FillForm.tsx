@@ -4,7 +4,7 @@
  * per litre are three views of two numbers: type any two and the third is worked out.
  */
 import { useCallback, useState, type ReactNode } from "react";
-import { currencyDecimals, normalizeDecimal, parseMoney, minorToDecimalString } from "@convex/lib/money";
+import { parseMoney, minorToDecimalString } from "@convex/lib/money";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,60 +12,13 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { vehicleByPlate, type DeviceRead } from "@/lib/deviceRead";
 import { UNIT, type Fuel } from "@/lib/format";
-import type { Fill, Vehicle } from "@/lib/fuel";
+import type { Vehicle } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
+import { num, priceDigits, trim, withSum, type FormState, type Sum } from "./form";
 import { StationPicker } from "./StationPicker";
 
-type Sum = "amount" | "quantity" | "price";
-export type FormState = {
-  vehicleId: string;
-  date: string;
-  time: string;
-  odometer: string;
-  amount: string;
-  quantity: string;
-  price: string;
-  /** Which of the three was worked out from the other two, and so follows them. */
-  derived: Sum | null;
-  fullTank: boolean;
-  missedBefore: boolean;
-  note: string;
-  stationId: string | null;
-};
-
-const num = (text: string) => { const n = Number(normalizeDecimal(text).replace(/[,\s]/g, "")); return text.trim() && Number.isFinite(n) && n > 0 ? n : null; };
-const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
-/** A worked-out price keeps two decimals, and three in a currency that has three: a dinar's 0.105 read "0.1". */
-const priceDigits = (currency: string) => Math.max(2, currencyDecimals(currency));
-
-export function blankForm(vehicleId: string, date: string, time: string, fullTank: boolean): FormState {
-  return { vehicleId, date, time, odometer: "", amount: "", quantity: "", price: "", derived: "price", fullTank, missedBefore: false, note: "", stationId: null };
-}
-
-export function formOf(f: Fill): FormState {
-  const amount = f.amountMinor ? minorToDecimalString(f.amountMinor, f.currency) : "";
-  const quantity = f.quantityMilli ? trim(f.quantityMilli / 1000, 3) : "";
-  return {
-    vehicleId: f.vehicleId, date: f.date, time: f.time ?? "", odometer: f.odometerM === undefined ? "" : trim(f.odometerM / 1000, 1),
-    amount, quantity, price: amount && quantity ? trim(Number(amount) / Number(quantity), priceDigits(f.currency)) : "", derived: "price",
-    fullTank: f.fullTank, missedBefore: f.missedBefore, note: f.note ?? "", stationId: f.stationId ?? null,
-  };
-}
-
-/**
- * One of the three numbers typed: the one that was worked out (or, failing that, the emptiest) follows the other two.
- * A worked-out amount is rounded to the nearest unit `currency` has, the currency `readForm` reads it in: with two
- * decimals for every currency, yen's "1499.37" was refused and a dinar's 3.696 read "3.7".
- */
-export function withSum(s: FormState, field: Sum, text: string, currency: string): FormState {
-  const next = { ...s, [field]: text };
-  const others = (["amount", "quantity", "price"] as const).filter((k) => k !== field);
-  const target = s.derived && s.derived !== field ? s.derived : others.find((k) => !next[k].trim()) ?? null;
-  if (!target) return { ...next, derived: s.derived === field ? null : s.derived };
-  const a = num(next.amount), q = num(next.quantity), p = num(next.price);
-  const value = target === "price" ? (a && q ? trim(a / q, priceDigits(currency)) : "") : target === "quantity" ? (a && p ? trim(a / p, 3) : "") : q && p ? trim(q * p, currencyDecimals(currency)) : "";
-  return { ...next, [target]: value, derived: target };
-}
+// the form's state and its sum are in form.ts, which loads with no page: the pages take them from here as before
+export { blankForm, formOf, type FormState } from "./form";
 
 /** The form with what the device read off the photos put in: the rider checks it before anything is saved. */
 export function withRead(s: FormState, r: DeviceRead, currency: string, vehicles: Vehicle[]): FormState {
