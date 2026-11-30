@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type Page } from "@playwright/test";
-import { addTyped, idbCount, keepAmounts, signUp } from "./helpers";
+import { expect, test, type Page } from "@playwright/test";
+import { addTyped, idbCount, keepAmounts, otherDevice, signUp } from "./helpers";
 
 /** The rider's currency, changed where a rider changes it (More, "Currency"), and taken by the server. */
 async function ridesIn(page: Page, code: string) {
@@ -11,16 +11,6 @@ async function ridesIn(page: Page, code: string) {
   // the box shows it once the change is queued, and the queue is empty once the server has it
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText(code);
   await expect.poll(() => idbCount(page, "outbox")).toBe(0);
-}
-
-/** Another of the rider's devices: a browser window of its own, signed in to the same account. */
-async function otherDevice(browser: Browser, email: string): Promise<Page> {
-  const page = await (await browser.newContext()).newPage();
-  await page.goto("/");
-  await page.waitForFunction(() => typeof window.__e2eSignIn === "function");
-  await page.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signIn" }), email);
-  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
-  return page;
 }
 
 /** The writes waiting on the device to be sent (src/offline/db.ts). */
