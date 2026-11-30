@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
-import { addTyped, signUp } from "./helpers";
+import { addTyped, PNG, signUp } from "./helpers";
 
 test("two fill-ups give a mileage and a cost per km; a fill-up can be edited, deleted and brought back", async ({ page }) => {
   await signUp(page);
@@ -150,6 +150,58 @@ test("a dialog that closes gives keyboard focus back to what opened it, or to th
     await page.keyboard.press("Enter");
   });
   await expect(page.getByRole("button", { name: "Change" })).toBeFocused();
+});
+
+test("the photo viewer, the station drawer, Rename station and the confirm give keyboard focus back to what opened them, or to the page shown once that is gone", async ({ page }) => {
+  await signUp(page);
+  const dialog = page.getByRole("dialog");
+  const confirm = page.getByRole("alertdialog");
+
+  // the photo viewer and the station drawer, on a fill-up being added
+  await page.goto("/add");
+  await page.getByTestId("gallery-input").setInputFiles({ name: "bill.png", mimeType: "image/png", buffer: PNG });
+  const photo = page.getByRole("button", { name: "Photo 1, open full size" });
+  await photo.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(photo).toBeFocused();
+  await page.getByRole("button", { name: "Type it instead" }).click();
+  await page.locator('input[type="date"]').fill("2026-01-01");
+  await page.getByLabel("Amount paid").fill("1000");
+  await page.getByLabel("Fuel in L").fill("9.43");
+  await page.getByRole("button", { name: "Choose the fuel station" }).press("Enter");
+  await page.getByRole("combobox", { name: "Fuel station" }).fill("Corner Pump");
+  await page.getByRole("option", { name: "Use “Corner Pump”" }).click();
+  await expect(page.getByRole("button", { name: "Corner Pump" })).toBeFocused();
+  await page.getByRole("button", { name: "Save fill-up" }).click();
+  await expect(page).toHaveURL("/");
+
+  // a vehicle's menu: the item that asked is gone with its menu, so the menu's button stands in for it
+  await page.goto("/vehicles");
+  const more = page.getByRole("button", { name: "More for My bike" });
+  await more.press("Enter");
+  await page.getByRole("menuitem", { name: "Delete…" }).press("Enter");
+  await confirm.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(more).toBeFocused();
+
+  // Rename station and the confirm, on the station's page
+  await page.goto("/stations");
+  await page.getByRole("link", { name: /Corner Pump/ }).click();
+  const rename = page.getByRole("button", { name: "Rename station" });
+  const del = page.getByRole("button", { name: "Delete station" });
+  await rename.press("Enter");
+  await dialog.getByLabel("Station name").fill("Corner");
+  await page.keyboard.press("Enter");
+  await expect(rename).toBeFocused();
+  await del.press("Enter");
+  await expect(confirm).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(del).toBeFocused();
+  // deleted: its page is left with the button that asked, and focus is on the content of the page shown
+  await del.press("Enter");
+  await confirm.getByRole("button", { name: "Delete" }).press("Enter");
+  await expect(page).toHaveURL("/stations");
+  await expect(page.locator("main")).toBeFocused();
 });
 
 test("a style chosen on the Style page shows at once, is kept after a reload, and is gone after signing out", async ({ page }) => {
