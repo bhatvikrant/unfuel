@@ -37,7 +37,7 @@ export async function addTyped(page: Page, f: Typed) {
 }
 
 /** Rows of a table in the device's offline store (src/offline/db.ts). */
-export const idbCount = (page: Page, store: "outbox" | "blobs") => page.evaluate((s) => new Promise<number>((resolve) => {
+export const idbCount = (page: Page, store: "queries" | "outbox" | "blobs") => page.evaluate((s) => new Promise<number>((resolve) => {
   const open = indexedDB.open("unfuel-offline");
   open.onsuccess = () => {
     const count = open.result.transaction(s, "readonly").objectStore(s).count();

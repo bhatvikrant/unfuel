@@ -1,4 +1,4 @@
-import { useConvexAuth as useTokenAuth } from "@convex-dev/auth/react";
+import { useAuthActions, useAuthToken, useConvexAuth as useTokenAuth } from "@convex-dev/auth/react";
 import { useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "@convex/_generated/api";
@@ -38,8 +38,46 @@ export function useAuthDecision(): "loading" | "in" | "out" {
   const { offline } = useOfflineStatus();
   // convex/react's own useQuery: the server's word, not the last answer the offline layer keeps
   const gone = useQuery(api.users.me, server.isAuthenticated ? {} : "skip") === null;
+  useLeaveWhenGone(gone, server.isAuthenticated);
   if (server.isAuthenticated) return gone ? "out" : "in";
   if (!token.isLoading && !token.isAuthenticated) return "out";
   if (token.isAuthenticated && offline) return "in";
   return "loading";
+}
+
+/** The session a token is for: its subject, which a renewed token keeps and a new sign-in changes. */
+function sessionOf(jwt: string | null): string | null {
+  try {
+    return jwt ? ((JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: string }).sub ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The account was deleted on another device: this one signs out too. (The device that deleted it does so itself,
+ * on More.) Otherwise it keeps the session, and the account's log kept here, until the token runs out or the app
+ * is next loaded.
+ * Signing out ends, a round trip later, by removing whatever session the browser stores by then. So two checks first:
+ * - The rider is on this page (it has the focus). A page behind another can finish late, after the rider has
+ *   signed in again in the tab they are in; it signs out once it is the one in use.
+ * - The session held is the one the socket was opened with, which is the one the server calls gone. A page frozen
+ *   while another tab signed in again is handed the new session without its socket being told.
+ */
+function useLeaveWhenGone(gone: boolean, authed: boolean) {
+  const { signOut } = useAuthActions();
+  const held = sessionOf(useAuthToken());
+  const [opened, setOpened] = useState<string | null>(null);
+  if (!authed && opened) setOpened(null);
+  if (authed && !opened && held) setOpened(held);
+  useEffect(() => {
+    if (!gone) return;
+    let asked = false;
+    const leave = () => { if (!asked && document.hasFocus() && opened && held === opened) { asked = true; void signOut(); } };
+    leave();
+    // back in front: either event, as main.tsx listens for both (a browser fires both, so it asks once)
+    window.addEventListener("focus", leave);
+    document.addEventListener("visibilitychange", leave);
+    return () => { window.removeEventListener("focus", leave); document.removeEventListener("visibilitychange", leave); };
+  }, [gone, held, opened, signOut]);
 }
