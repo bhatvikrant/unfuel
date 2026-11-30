@@ -23,12 +23,20 @@ test("a fill-up and its photo made with no connection wait on the device and arr
   await page.getByRole("button", { name: "Save fill-up" }).click();
 
   // shown at once, counted in the figures, and kept in the device's own store
+  const waiting = async () => {
+    await expect(page.getByRole("link", { name: /10 Jan/ })).toBeVisible();
+    await expect(page.getByText("≈ 43.5 km/l").first()).toBeVisible();
+    await expect(page.getByRole("status")).toContainText("1 waiting");
+    expect(await idbCount(page, "outbox")).toBe(1);
+    expect(await idbCount(page, "blobs")).toBe(1);
+  };
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("link", { name: /10 Jan/ })).toBeVisible();
-  await expect(page.getByText("≈ 43.5 km/l").first()).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("1 waiting");
-  expect(await idbCount(page, "outbox")).toBe(1);
-  expect(await idbCount(page, "blobs")).toBe(1);
+  await waiting();
+  // where a service worker serves the app (bun run test:e2e:offline), it opens again with no network and nothing is lost
+  if (process.env.E2E_SW) {
+    await page.reload();
+    await waiting();
+  }
 
   await context.setOffline(false);
   await expect(page.getByRole("status")).toHaveCount(0, { timeout: 20_000 });
