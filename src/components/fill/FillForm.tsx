@@ -107,9 +107,10 @@ export function useFillForm(initial: FormState) {
 export function Field({ label, hint, from, children, className }: { label: string; hint?: string; from?: boolean; children: ReactNode; className?: string }) {
   return (
     <div className={cn("min-w-0 space-y-1.5", className)}>
-      <div className="flex items-baseline justify-between gap-2">
+      {/* the row measures itself: under 14rem (half a row on a phone) the sentence would cut the label, so the mark is one word */}
+      <div className="@container flex items-baseline justify-between gap-2">
         <Label className="truncate">{label}</Label>
-        {from ? <span className="shrink-0 text-xs text-warn">from photo, check it</span> : hint ? <span className="shrink-0 text-xs text-muted-foreground">{hint}</span> : null}
+        {from ? <span className="shrink-0 text-xs text-warn"><span className="@[14rem]:hidden">check</span><span className="hidden @[14rem]:inline">from photo, check it</span></span> : hint ? <span className="shrink-0 text-xs text-muted-foreground">{hint}</span> : null}
       </div>
       {children}
     </div>
