@@ -24,13 +24,14 @@ import { useFuel, type Fuel } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
 
 type Entry = Fuel["upkeep"][number];
-type Draft = { id?: Entry["_id"]; kind: Kind; title: string; date: string; amount: string; odometer: string; nextDate: string; nextKm: string; note: string };
+/** `id` and `currency` are an existing entry's: its cost is typed in the currency it was saved in, a new entry's in the rider's. */
+type Draft = { id?: Entry["_id"]; currency?: string; kind: Kind; title: string; date: string; amount: string; odometer: string; nextDate: string; nextKm: string; note: string };
 
 const EXAMPLES: Record<Kind, string> = { service: "Second free service", insurance: "Third-party, one year", emission: "PUC certificate", tyres: "Rear tyre", repair: "Clutch cable", other: "Road tax" };
 const inKm = (m: number | undefined) => (m === undefined ? "" : String(m / 1000));
 const blank = (): Draft => ({ kind: "service", title: "", date: todayISO(), amount: "", odometer: "", nextDate: "", nextKm: "", note: "" });
 const draftOf = (u: Entry): Draft => ({
-  id: u._id, kind: u.kind, title: u.title ?? "", date: u.date, amount: u.amountMinor ? minorToDecimalString(u.amountMinor, u.currency) : "",
+  id: u._id, currency: u.currency, kind: u.kind, title: u.title ?? "", date: u.date, amount: u.amountMinor ? minorToDecimalString(u.amountMinor, u.currency) : "",
   odometer: inKm(u.odometerM), nextDate: u.nextDate ?? "", nextKm: inKm(u.nextOdometerM), note: u.note ?? "",
 });
 /** Kilometres as typed, in metres: nothing for an empty box, NaN for one that is not a distance. */
@@ -55,10 +56,12 @@ export default function UpkeepPage() {
   const today = todayISO();
   const spent = f.upkeep.reduce((n, u) => n + (u.amountMinor ?? 0), 0);
   const decimal = { inputMode: "decimal" as const, autoComplete: "off", className: "tabular" };
+  // an edit keeps the entry's currency (convex/upkeep.ts), whatever the rider's is by now
+  const currency = d?.currency ?? f.currency;
 
   async function save() {
     if (!d || !open || !f.vehicle || busy) return; // not open: a second tap that lands while it fades out
-    const amountMinor = d.amount.trim() ? parseMoney(d.amount, f.currency) : undefined;
+    const amountMinor = d.amount.trim() ? parseMoney(d.amount, currency) : undefined;
     const odometerM = metres(d.odometer), nextOdometerM = metres(d.nextKm);
     if (amountMinor === null) return void toast.error("That amount does not look right");
     if (Number.isNaN(odometerM) || Number.isNaN(nextOdometerM)) return void toast.error("That odometer reading does not look right");
@@ -158,7 +161,7 @@ export default function UpkeepPage() {
               </div>
               <Field label="Name" hint="optional"><Input value={d.title} maxLength={60} autoComplete="off" placeholder={EXAMPLES[d.kind]} onChange={(e) => set({ title: e.target.value })} aria-label="Name" /></Field>
               <div className="grid grid-cols-2 gap-3">
-                <Field label={`Cost (${currencySymbol(f.currency)})`} hint="optional"><Input {...decimal} value={d.amount} placeholder="1800" onChange={(e) => set({ amount: e.target.value })} aria-label="Cost" /></Field>
+                <Field label={`Cost (${currencySymbol(currency)})`} hint="optional"><Input {...decimal} value={d.amount} placeholder="1800" onChange={(e) => set({ amount: e.target.value })} aria-label="Cost" /></Field>
                 <Field label="Odometer (km)" hint="optional"><Input {...decimal} value={d.odometer} placeholder="5360" onChange={(e) => set({ odometer: e.target.value })} aria-label="Odometer in km" /></Field>
               </div>
               <div className="space-y-3 rounded-lg border p-3">
