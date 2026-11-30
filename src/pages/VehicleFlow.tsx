@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { normalizeDecimal } from "@convex/lib/money";
 import { BODIES, bodyOf, cleanPlate, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
-import { useGoBack } from "@/components/shell/PageHeader";
+import { useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -293,8 +293,10 @@ export default function VehicleFlowPage() {
   const f = useFuel();
   const { store } = useOffline();
   const goBack = useGoBack();
+  const stillHere = useStillHere();
   // a vehicle made offline is opened by its temporary id; once it has synced, the list knows it by its real one
   const vehicle = id ? f.vehicles.find((v) => v._id === (store.idMap[id] ?? id)) : undefined;
   if (id && !vehicle) return f.loading ? null : <Navigate to="/vehicles" replace />;
-  return <VehicleFlow key={id ?? "new"} vehicle={vehicle} onClose={() => goBack("/vehicles")} />;
+  // a save closes the screen when it lands: not once the rider has closed it themself
+  return <VehicleFlow key={id ?? "new"} vehicle={vehicle} onClose={() => { if (stillHere()) goBack("/vehicles"); }} />;
 }
