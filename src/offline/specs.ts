@@ -90,4 +90,5 @@ export const SPECS: Record<string, Spec> = {
     mapResult: idResult,
   },
   "settings:update": plain("Settings"),
+  "settings:chooseCurrency": plain("Currency"),
 };

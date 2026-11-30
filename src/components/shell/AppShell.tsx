@@ -3,8 +3,10 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { hasVehicle } from "@convex/lib/vehicles";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from "react-router";
 import { FuelProvider, useFuel } from "@/lib/fuel";
+import { deviceCurrency } from "@/lib/firstCurrency";
 import { applyTheme, storedTheme } from "@/lib/theme";
 import { useUsage } from "@/lib/usage";
+import { CurrencyAsk } from "@/components/CurrencyAsk";
 import { Button } from "@/components/ui/button";
 import { PaintDot, VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { cn } from "@/lib/utils";
@@ -56,10 +58,16 @@ function Shell() {
   // Every figure belongs to a vehicle, so an account with none that has been set up (new, or still on the
   // "My vehicle" it used to be handed) is asked for one before anything else. Held open until the rider
   // leaves it, so saving the vehicle does not pull the last screen out from under them.
+  // It ends on the currency for an account nobody has asked yet (lib/firstCurrency.ts, currencyOpen), so it waits until that is known.
   const [welcome, setWelcome] = useState(false);
-  if (!fuel.loading && !welcome && !hasVehicle(fuel.vehicles)) setWelcome(true);
-  if (fuel.loading) return <FullPageLoader />;
+  const ready = !fuel.loading && fuel.currencyOpen !== undefined;
+  if (ready && !welcome && !hasVehicle(fuel.vehicles)) setWelcome(true);
+  const [guess] = useState(deviceCurrency);
+  if (!ready) return <FullPageLoader />;
   if (welcome) return <VehicleFlow first vehicle={fuel.vehicle ?? undefined} onClose={() => setWelcome(false)} />;
+  // An account from before the question existed, with its vehicle but no amount yet, is asked once: on a device that points
+  // to another currency than the rupees it was handed. One whose device agrees, or says nothing, is left as it is.
+  if (fuel.currencyOpen && guess && guess !== fuel.currency) return <CurrencyAsk guess={guess} />;
 
   const several = fuel.vehicles.filter((v) => !v.deletedAt).length > 1;
   // the add-a-vehicle flow (pages/VehicleFlow.tsx) covers the whole screen: what is under it takes no focus
