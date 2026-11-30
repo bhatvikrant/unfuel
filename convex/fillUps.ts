@@ -9,10 +9,10 @@ import { env, internalMutation, internalQuery, mutation, query, type MutationCtx
 import { aiAllowed, own, requireUser, requireUserId, type Ctx } from "./lib/access";
 import { PHOTO_MAX_COUNT, isRealDate, parseAnswer, readHints, sameBill, validateRead, type ReadContext } from "./lib/fuelRead";
 import { idempotent } from "./lib/idempotency";
-import { plateKey } from "./lib/vehicles";
+import { MAX_VEHICLES, plateKey } from "./lib/vehicles";
 import { fillSource, locationSource } from "./schema";
-import { ensureSettings, settingsOf } from "./settings";
-import { MAX_VEHICLES, vehicleFor } from "./vehicles";
+import { changeCurrency, ensureSettings, settingsOf } from "./settings";
+import { vehicleFor } from "./vehicles";
 
 /**
  * shortcut: one query returns every fill-up of the account (about 1 KB each), so the app can work
@@ -336,10 +336,13 @@ export const purgeDeleted = internalMutation({
 
 // ---- for the AI read (convex/ai.ts) ----
 
-/** What a read of `f` is checked against, were it a fill-up of `vehicle` on `date`. */
+/**
+ * What a read of `f` is checked against, were it a fill-up of `vehicle` on `date`. The currency is the account's as it is
+ * now, not the one the fill-up was given when it was added: a bill is in another currency when it is not in the rider's.
+ */
 async function contextOf(ctx: Ctx, f: Doc<"fillUps">, vehicle: Doc<"vehicles">, today: string, date = f.date): Promise<ReadContext> {
   return {
-    today, captureDate: f.date, captureTime: f.time, currency: f.currency, fuelType: vehicle.fuelType, tankMilli: vehicle.tankMilli,
+    today, captureDate: f.date, captureTime: f.time, currency: (await settingsOf(ctx, f.userId))?.currency ?? f.currency, fuelType: vehicle.fuelType, tankMilli: vehicle.tankMilli,
     ...(await neighbours(ctx, f.userId, vehicle._id, date, f._id)),
   };
 }
@@ -374,25 +377,31 @@ type Read = { model?: string; vehicleId?: Id<"vehicles">; fields: typeof readFie
 
 /**
  * Write what a read made of the photos. Saved as complete when nothing needs a look; otherwise left
- * for the rider with the reasons.
+ * for the rider with the reasons, which are returned with the outcome.
+ *
+ * The amount a read gives is in the bill's currency, or in the account's when the bill names none
+ * (lib/fuelRead.ts), and the fill-up is kept in that currency: an amount is never given another's code.
+ * The first bill of an account sets the account's currency, so nobody is asked for it up front. A later
+ * bill in another currency is the rider's to confirm: it waits as "Needs a look", in the bill's currency.
  */
-async function writeRead(ctx: MutationCtx, f: Doc<"fillUps">, { model, vehicleId, fields, kinds, printed, issues }: Read): Promise<"done" | "review"> {
+async function writeRead(ctx: MutationCtx, f: Doc<"fillUps">, { model, vehicleId, fields, kinds, printed, issues }: Read): Promise<{ status: "done" | "review"; issues: string[] }> {
   const { stationName, stationBrand, stationAddress, currency, ...values } = fields;
-  const done = issues.length === 0 && !!values.amountMinor && !!values.quantityMilli;
-  // the first bill sets the account's currency: nobody is asked for it up front
-  let cur = f.currency;
-  if (currency && currency !== f.currency) {
+  const settings = await ensureSettings(ctx, f.userId);
+  // an amount the rider typed before this read, which the read did not replace, stays in the currency it was typed in
+  const typed = !values.amountMinor && !!f.amountMinor;
+  if (!typed && currency && currency !== settings.currency) {
     const others = await ctx.db.query("fillUps").withIndex("by_userId_and_status", (q) => q.eq("userId", f.userId).eq("status", "done")).first();
-    const settings = await ensureSettings(ctx, f.userId);
-    if (!others) { cur = currency; await ctx.db.patch("settings", settings._id, { currency }); }
+    if (others) issues = [...issues, "currency"];
+    else await changeCurrency(ctx, settings, currency);
   }
+  const done = issues.length === 0 && !!values.amountMinor && !!values.quantityMilli;
   await ctx.db.patch("fillUps", f._id, {
-    ...values, vehicleId: vehicleId ?? f.vehicleId, currency: cur, status: done ? "done" : "review",
+    ...values, vehicleId: vehicleId ?? f.vehicleId, currency: typed ? f.currency : currency ?? settings.currency, status: done ? "done" : "review",
     billStation: stationName || stationBrand ? { name: stationName, brand: stationBrand, address: stationAddress } : f.billStation,
     read: { model, kinds, printed, issues },
   });
   await afterDone(ctx, f._id);
-  return done ? "done" : "review";
+  return { status: done ? "done" : "review", issues };
 }
 
 /** A read that gave nothing (AI off, the cap, an error). A fill-up the rider completed while it was being read is left alone. */
@@ -401,7 +410,7 @@ export const applyRead = internalMutation({
   handler: async (ctx, { fillUpId, ...read }): Promise<"done" | "review" | null> => {
     const f = await ctx.db.get(fillUpId);
     if (!f || f.deletedAt || f.status !== "reading") return null;
-    return await writeRead(ctx, f, read);
+    return (await writeRead(ctx, f, read)).status;
   },
 });
 
@@ -421,10 +430,12 @@ export const applyAnswer = internalMutation({
     const named = hints.plate ? (await ctx.db.query("vehicles").withIndex("by_userId", (q) => q.eq("userId", f.userId)).take(MAX_VEHICLES)).find((x) => !x.deletedAt && x.plate && plateKey(x.plate) === hints.plate) : undefined;
     const vehicle = named ?? (await ctx.db.get(f.vehicleId));
     if (!vehicle) return null;
-    const read = validateRead(raw, await contextOf(ctx, f, vehicle, today, hints.date));
+    const context = await contextOf(ctx, f, vehicle, today, hints.date);
+    const read = validateRead(raw, context);
     const sameDay = await ctx.db.query("fillUps").withIndex("by_userId_and_vehicleId_and_date", (q) => q.eq("userId", f.userId).eq("vehicleId", vehicle._id).eq("date", read.fields.date)).take(50);
-    if (sameDay.some((x) => x._id !== f._id && !x.deletedAt && x.status === "done" && sameBill(x, read.fields))) read.issues.push("duplicate");
-    const status = await writeRead(ctx, f, { model, vehicleId: vehicle._id, ...read });
-    return { status, issues: read.issues, kinds: read.kinds };
+    // the same figures in another currency are another bill
+    if (sameDay.some((x) => x._id !== f._id && !x.deletedAt && x.status === "done" && x.currency === (read.fields.currency ?? context.currency) && sameBill(x, read.fields))) read.issues.push("duplicate");
+    const written = await writeRead(ctx, f, { model, vehicleId: vehicle._id, ...read });
+    return { ...written, kinds: read.kinds };
   },
 });

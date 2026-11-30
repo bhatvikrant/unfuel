@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
-import { MONTH_DAYS, running } from "@convex/lib/mileage";
+import { headline, MONTH_DAYS, running } from "@convex/lib/mileage";
 import { entryName } from "@convex/lib/upkeep";
 import { day, daysFromNow, dueText, mileage, moneyWhole, monthYear, percent, perKm, pricePerUnit, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
@@ -64,11 +64,14 @@ export default function HomePage() {
 
   // what fuel costs a month over the past year (a month's own fill-ups say little for a rider who fills up rarely)
   const today = todayISO(), yearAgo = `${+today.slice(0, 4) - 1}${today.slice(4)}`;
-  const run = running(f.done.filter((x) => x.date >= yearAgo)) ?? running(f.done);
+  // money is counted in the rider's currency alone: a fill-up paid in another is in no cost figure here, and the line under the figures says so
+  const run = running(f.paid.filter((x) => x.date >= yearAgo)) ?? running(f.paid);
+  const cost = headline(f.costed);
+  const leftOut = f.leftOut(f.done);
   const next = f.next && f.next >= today ? f.next : null;
   // the soonest thing due, from a month before its day
   const due = f.dues[0] && f.dues[0].date <= daysFromNow(DUE_AHEAD_DAYS) ? f.dues[0] : null;
-  const budget = f.vehicle?.budgetMinor;
+  const budget = f.budget;
   const latest = f.fills.filter((x) => x.status === "done")[0];
   const priceMove = f.facts.price && f.facts.prevPrice ? f.facts.price / f.facts.prevPrice - 1 : 0;
   const add = <Button size="lg" className="h-11 gap-2 px-5 text-[15px]" asChild><Link to="/add"><Camera className="size-4.5" /> Add fill-up</Link></Button>;
@@ -109,10 +112,11 @@ export default function HomePage() {
         <>
           <section className="grid grid-cols-3 divide-x rounded-xl bg-card shadow-card" aria-label="Your figures">
             <Stat label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? `last ${Math.min(5, f.stretches.length)} ${f.stretches.length === 1 ? "stretch" : "stretches"}` : "after one more fill-up"} />
-            <Stat label="Cost per km" value={f.headline ? perKm(f.headline, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
-            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `budget ${moneyWhole(budget, f.currency)}` : `since ${monthYear(run.since)}`) : "after one more fill-up"} />
+            <Stat label="Cost per km" value={cost ? perKm(cost, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
+            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `budget ${moneyWhole(budget, f.currency)}` : `since ${monthYear(run.since)}`) : f.paid.length ? "after one more fill-up" : undefined} />
           </section>
           {!f.stretches.length ? <p className="px-1 text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
+          {leftOut ? <p className="px-1 text-sm text-muted-foreground">{leftOut}</p> : null}
 
           {due ? (
             <Link to="/upkeep" className="block rounded-xl outline-none *:transition-colors *:duration-150 focus-visible:ring-3 focus-visible:ring-ring/50 active:*:bg-muted">

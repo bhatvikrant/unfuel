@@ -39,6 +39,8 @@ export function StationsPage() {
   const list = f.stations.filter((s) => figures.get(s._id)?.visits).sort((a, b) => figures.get(b._id)!.visits - figures.get(a._id)!.visits || stationName(a).localeCompare(stationName(b)));
   // by oil company, once there are two to set side by side: one station rarely has enough fill-ups, a company does sooner
   const brands = [...f.brandFigures].sort((a, b) => b.visits - a.visits || a.brand.localeCompare(b.brand));
+  // a price is of the fill-ups paid in the rider's currency (src/lib/fuel.tsx): the page says which it could not count
+  const leftOut = f.leftOut(f.done);
   return (
     <>
       <PageHeader title="Stations" back="/more" />
@@ -82,6 +84,7 @@ export function StationsPage() {
           </Card>
         )}
         <p className="text-xs text-muted-foreground">Figures are for {f.vehicle?.name ?? "the current vehicle"}. Mileage by station is a hint, not proof: a tank mixes fuel from more than one station.</p>
+        {leftOut ? <p className="text-xs text-muted-foreground">{leftOut}</p> : null}
       </Page>
     </>
   );
@@ -105,6 +108,7 @@ export function StationPage() {
   const fig = f.stationFigures.find((x) => x.stationId === id);
   const fills = f.fills.filter((x) => x.stationId === id);
   const address = stationAddress(station);
+  const leftOut = f.leftOut(fills.filter((x) => x.status === "done"));
   const maps = station.placeId
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stationName(station))}&query_place_id=${station.placeId}`
     : station.lat !== undefined && station.lng !== undefined ? `https://www.google.com/maps/search/?api=1&query=${station.lat},${station.lng}` : null;
@@ -152,6 +156,7 @@ export function StationPage() {
             <><span className="font-medium">{mileage(fig.rate, f.unit, f.fuel)} on tanks filled here, </span><span className="text-muted-foreground">{versus(fig.versus)}. A hint, not proof: a tank mixes fuel from more than one station.</span></>
           ) : <span className="text-muted-foreground">Mileage for this station shows from {STATION_MIN_FILLS} fill-ups here with odometer readings.</span>}
         </Card>
+        {leftOut ? <p className="px-1 text-xs text-muted-foreground">{leftOut}</p> : null}
         {fills.length ? <Card className="p-0"><h2 className="px-4 pt-3 text-sm font-medium">Fill-ups here</h2><div className="divide-y">{fills.map((x) => <FillRow key={x._id} fill={x} />)}</div></Card> : null}
       </Page>
       <Dialog open={editing} onOpenChange={setEditing}>
