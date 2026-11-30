@@ -40,6 +40,9 @@ function metres(text: string): number | undefined {
   return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : NaN;
 }
 
+// A delete in flight: as `busy` is for a save, but nothing is drawn from it. Kept outside the page, which can be left and opened again before the answer lands
+const deleting = { current: false };
+
 export default function UpkeepPage() {
   const f = useFuel();
   const create = useMutation(api.upkeep.create);
@@ -50,8 +53,6 @@ export default function UpkeepPage() {
   // the draft stays while the dialog fades out, so its title and form do not change on the way
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  // a delete in flight: as `busy` is for a save, but nothing is drawn from it
-  const deleting = useRef(false);
   // where focus goes when the dialog closes, the page staying where it is: what opened it, else a row that was beside it, else the + in the header
   const from = useRef<HTMLElement[]>([]);
   const add = useRef<HTMLButtonElement>(null);
