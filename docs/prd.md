@@ -101,6 +101,8 @@ Each fill-up has a **Full tank** switch (off by default until the rider turns it
 
 Cost per km uses the same stretches: money spent on the fuel burnt divided by the distance.
 
+Money is never added across currencies. A fill-up keeps the currency it was paid in, and an account can hold more than one: the rider changed theirs under More, or a bill was in another. A sum (what was spent, a month's total in History, other costs) gives a figure for each currency. A rate or an average (cost per km, cost per month, the price chart, the usual fill-up, a station's price) is one figure, so it counts only what was paid in the rider's current currency, and Home, Stats and Stations say in one line what was left out: "2 fill-ups in ₹ are not in the cost figures." Mileage, distance and litres count every fill-up. Decided on 2026-11-30.
+
 After the first fill-up there is no mileage yet. The home screen says so plainly ("One more fill-up and you will see your mileage") and shows what is known: price per litre, litres, station.
 
 ## 8. Screens
@@ -133,7 +135,7 @@ Charts (Stats screen, per vehicle, for 3 months, 12 months or all time):
 - Cost per km over time
 - Mileage against the days each tank lasted, one dot per tank, from five tanks
 - Price per litre over time, drawn as steps, with what the latest change adds to a usual fill-up
-- Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share. With a monthly fuel budget set for the vehicle (from this chart), a dashed line marks it and the months over it are counted
+- Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share. With a monthly fuel budget set for the vehicle (from this chart), a dashed line marks it and the months over it are counted. The budget is kept with the currency it was set in: while the rider is in another it is not shown or compared, and it is there again when they are back
 - Distance per month: each tank's distance spread over the days it lasted
 
 Facts:
@@ -323,7 +325,7 @@ Confirmed on 2026-11-27. These now stand as decisions alongside section 17.
 
 1. **Save without asking** when the checks pass, with Edit and Undo, instead of a confirm step every time.
 2. **"The UI SDK from Vercel"** is taken to mean shadcn/ui with the Geist typeface, which is what UnMoney and UnSplit already use.
-3. **Kilometres and litres only** in version 1 (km/l, with l/100 km as a display option); currency picked from the first bill, rupees by default.
+3. **Kilometres and litres only** in version 1 (km/l, with l/100 km as a display option); currency picked from the first bill, rupees by default. A later bill in another currency is not saved unasked: it waits as "Needs a look" in the bill's own currency, for the rider to confirm (decided on 2026-11-30).
 4. **Anyone with a Google account can sign up.** AI reading is off until the superadmin turns it on for the account (changed on 2026-11-27; it was on for everyone), and capped at 60 fill-ups a month for accounts that have it.
 5. **Photos are kept** with the fill-up so the rider can check a reading later. They are deleted with the fill-up or the account.
 6. **Stations are private** to each account, even though each is now tied to a Google place.

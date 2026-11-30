@@ -4,13 +4,11 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, mutation, query, type MutationCtx } from "./_generated/server";
 import { own, requireUserId } from "./lib/access";
 import { idempotent } from "./lib/idempotency";
-import { BODIES, cleanPlate, isHexColor } from "./lib/vehicles";
+import { CURRENCY_CODES } from "./lib/currencies";
+import { BODIES, cleanPlate, isHexColor, MAX_VEHICLES } from "./lib/vehicles";
 import { fuelType, vehicleBody, vehicleKind } from "./schema";
 import { ensureSettings } from "./settings";
 import { MAX_UPKEEP } from "./upkeep";
-
-/** A rider has a handful of vehicles; this is far more than anyone keeps. */
-export const MAX_VEHICLES = 50;
 
 const cleanName = (name: string) => {
   const n = name.replace(/\s+/g, " ").trim().slice(0, 40);
@@ -96,19 +94,23 @@ export const update = mutation({
     fuelType: v.optional(fuelType),
     tankMilli: v.optional(v.union(v.number(), v.null())),
     budgetMinor: v.optional(v.union(v.number(), v.null())),
+    /** The currency `budgetMinor` was typed in. A copy of the app that does not say means the account's. */
+    budgetCurrency: v.optional(v.string()),
     body: v.optional(vehicleBody),
     ...details,
     clientKey: v.optional(v.string()),
   },
-  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, budgetMinor, color, plate, engineCc, year, ...rest }) => {
+  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, budgetMinor, budgetCurrency, color, plate, engineCc, year, ...rest }) => {
     const userId = await requireUserId(ctx);
     await own(ctx, userId, id);
+    if (budgetCurrency !== undefined && !CURRENCY_CODES.has(budgetCurrency)) throw new ConvexError("Unknown currency");
     await ctx.db.patch("vehicles", id, {
       ...rest,
       ...(rest.body ? { kind: BODIES[rest.body].kind } : {}),
       ...(name !== undefined ? { name: cleanName(name) } : {}),
       ...(tankMilli !== undefined ? { tankMilli: cleanTank(tankMilli) } : {}),
-      ...(budgetMinor !== undefined ? { budgetMinor: cleanBudget(budgetMinor) } : {}),
+      // a budget is kept with its currency, and cleared with it
+      ...(budgetMinor !== undefined ? { budgetMinor: cleanBudget(budgetMinor), budgetCurrency: budgetMinor === null ? undefined : budgetCurrency ?? (await ensureSettings(ctx, userId)).currency } : {}),
       ...cleanDetails({ color, plate, engineCc, year }),
     });
     return null;

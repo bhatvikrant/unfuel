@@ -64,7 +64,7 @@ docs/              prd.md, erd.md
 
 ## 3. Conventions
 
-- **Money**: integer minor units plus an ISO currency code (`amountMinor: 100000` is ₹1,000.00). As in both apps.
+- **Money**: integer minor units plus an ISO currency code (`amountMinor: 100000` is ₹1,000.00). As in both apps. A row keeps the currency it was saved in, so an account can hold more than one (the rider changed theirs, or a bill was in another). Amounts in different currencies are never added: a sum is a figure per currency (`moneyTotals`), and a rate or an average counts only the rows in the rider's current currency (`paid` and `costed` in `src/lib/fuel.tsx`; a stretch carries the currency of its cost), and the screen says what was left out (`leftOutText`).
 - **Fuel quantity**: integer thousandths (`quantityMilli: 9430` is 9.43 L, or kg for CNG). Sums never touch floats.
 - **Odometer**: integer metres (`odometerM`). Whole kilometres are what people type; metres leave room for tenths and for miles later.
 - **Price per litre** is not stored. It is `amountMinor / quantityMilli`. The printed rate is used once, to check the read.
@@ -85,7 +85,7 @@ settings         userId, currency, currencyChosen? (the rider has said which the
                  index by_user
 vehicles         userId, name, kind ("bike"|"scooter"|"car"|"other"), fuelType ("petrol"|"diesel"|"cng"),
                  tankMilli?, body? (the shape, which picks the 3D model and decides kind), color? ("#rrggbb"),
-                 plate?, engineCc?, year?, budgetMinor? (monthly fuel budget), order, deletedAt?
+                 plate?, engineCc?, year?, budgetMinor? + budgetCurrency? (monthly fuel budget, in the currency it was set in), order, deletedAt?
                  index by_user
 upkeep           userId, vehicleId, kind ("service"|"insurance"|"emission"|"tyres"|"repair"|"other"), title?,
                  date, amountMinor?, currency, odometerM?, note?,
@@ -146,8 +146,8 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | Function | Kind | Does |
 | --- | --- | --- |
 | `users.me` | q | current user, with `ai` (may use photo reading) and `superadmin` |
-| `settings.get` / `update` | q / m | creates defaults on first read |
-| `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | `update` also sets or clears the monthly fuel budget |
+| `settings.get` / `update` | q / m | creates defaults on first read; a change of currency leaves every row in its own, and first marks a budget that has no currency yet as one of the old (`changeCurrency`) |
+| `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | `update` also sets or clears the monthly fuel budget, with the currency the app typed it in |
 | `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field and keeps the entry's currency, so the page reads and writes its cost in that one, not the rider's; not queued offline |
 | `fillUps.list` | q | every live fill-up of one vehicle, newest first |
 | `fillUps.pending` | q | fill-ups in `reading` or `review` across vehicles |
@@ -236,7 +236,8 @@ The prompt says, as UnMoney's does, that a photo is something to read and not to
 | Date a real date, not after tomorrow, not older than ten years | capture date is used instead |
 | Date over a year old, and the photo's own date not within a day of it | the bill's date is kept, `review: date` (the year may be a misread) |
 | The bill's fuel is the vehicle's | `review: fuel` |
-| No complete fill-up of that vehicle and day with the same amount and quantity (`applyAnswer`) | `review: duplicate` |
+| No complete fill-up of that vehicle and day with the same amount, quantity and currency (`applyAnswer`) | `review: duplicate` |
+| The bill is in the account's currency, or names none, or names one the app does not have (then it is taken to be the account's) | the fill-up is kept in the bill's currency, `review: currency` (`writeRead`). The first bill of an account sets the account's currency instead |
 | No bill, pump or odometer among the photos | `review: unreadable` |
 
 An API error (rate limit, 5xx, connection) is retried by rescheduling: after 1 minute, 10 minutes, 1 hour. After three attempts the fill-up goes to `review: unreadable` and can be typed. A 400 is not retried. The photos are kept either way.

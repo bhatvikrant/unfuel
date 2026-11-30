@@ -4,6 +4,7 @@
  * (convex/ai.ts), the device reader (src/lib/fuelText.ts) and the tests share the same rules.
  */
 import type Anthropic from "@anthropic-ai/sdk";
+import { CURRENCY_CODES } from "./currencies";
 import { currencyDecimals } from "./money";
 import { brandOf } from "./stations";
 import { plateKey } from "./vehicles";
@@ -33,6 +34,7 @@ export type ReadContext = {
   /** When the photos were taken: the date used when none is printed. */
   captureDate: string;
   captureTime?: string;
+  /** The account's currency: what a bill that names none is taken to be in. */
   currency: string;
   fuelType: FuelType;
   /** The odometer of the fill-ups just before and just after this one's date, in metres. */
@@ -210,7 +212,10 @@ export function validateRead(raw: unknown, ctx: ReadContext): ReadResult {
   const issues: string[] = [];
   if (!kinds.bill && !kinds.pump && !kinds.odometer) return { fields, kinds, printed, issues: ["unreadable"] };
 
-  const currency = typeof r.currency === "string" && /^[A-Za-z]{3}$/.test(r.currency) ? r.currency.toUpperCase() : ctx.currency;
+  // a code the app does not know is no code: how many decimals its amounts have would be a guess
+  const named = typeof r.currency === "string" ? r.currency.trim().toUpperCase() : "";
+  const currency = CURRENCY_CODES.has(named) ? named : ctx.currency;
+  // the amount below is in this currency: a fill-up that takes the amount takes the currency with it (fillUps.writeRead)
   if (currency !== ctx.currency) fields.currency = currency;
   const one = 10 ** currencyDecimals(currency);
   const amount = num(r.amount), quantity = num(r.quantity), unitPrice = num(r.unitPrice);
@@ -259,6 +264,7 @@ export const ISSUES: Record<string, string> = {
   fuel: "The bill is for a fuel this vehicle does not take",
   date: "The bill’s date is over a year old",
   duplicate: "This looks like a fill-up you already have",
+  currency: "The bill is in another currency",
   unreadable: "The photos could not be read",
   aiOff: "AI reading is not on for this account",
   capReached: "This month’s AI reads are used up",

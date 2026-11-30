@@ -5,10 +5,12 @@ import { stationBrand } from "@convex/lib/stations";
 let n = 0;
 /** A fill-up: km on the clock, litres, rupees. */
 const fill = (date: string, km: number | undefined, litres: number, rupees: number, more: Partial<Fill> = {}): Fill => ({
-  id: `f${++n}`, date, odometerM: km === undefined ? undefined : km * 1000, quantityMilli: Math.round(litres * 1000), amountMinor: rupees * 100,
+  id: `f${++n}`, date, odometerM: km === undefined ? undefined : km * 1000, quantityMilli: Math.round(litres * 1000), amountMinor: rupees * 100, currency: "INR",
   fullTank: false, missedBefore: false, ...more,
 });
 const full = { fullTank: true };
+/** A fill-up paid in yen, which has no decimals: 1500 is ¥1,500. */
+const yen = (date: string, km: number | undefined, litres: number, amount: number, more: Partial<Fill> = {}): Fill => ({ ...fill(date, km, litres, 0, more), amountMinor: amount, currency: "JPY" });
 
 test("one fill-up has no mileage yet", () => {
   expect(stretches([fill("2026-01-01", 12000, 9.43, 1000)])).toEqual([]);
@@ -214,4 +216,50 @@ test("what is left in the tank at a refuel: its size less the usual full fill-up
   expect(reserve(fills, 15_000)).toBe(5000);
   expect(reserve(fills, 8000)).toBeNull();
   expect(reserve(fills.slice(0, 3), 15_000)).toBeNull();
+});
+
+test("a stretch's cost is in the currency its fuel was paid in; fuel paid for in two currencies has no cost to give", () => {
+  // estimates: the fuel burnt on a stretch is what was added at the fill-up it began at
+  const s = stretches([yen("2026-10-01", 12000, 9.43, 1500), fill("2026-11-10", 12410, 9.5, 1000), fill("2026-11-24", 12830, 9.9, 1050)]);
+  expect(s.map((x) => [x.currency, x.costMinor])).toEqual([["JPY", 1500], ["INR", 100_000]]);
+  // one tank, full to full, topped up abroad on the way
+  const mixed = stretches([fill("2026-01-01", 1000, 10, 1000, full), yen("2026-01-05", 1200, 3, 480), fill("2026-01-12", 1500, 7, 700, full)]);
+  expect(mixed).toHaveLength(1);
+  expect(mixed[0]).toMatchObject({ exact: true, fuelMilli: 10_000, distanceM: 500_000 });
+  expect(mixed[0].currency).toBeUndefined();
+});
+
+test("money is counted in one currency: the months, the years, the usual fill-up and a station's price leave out what was paid in another", () => {
+  const A = { stationId: "A" };
+  const fills = [yen("2026-10-01", 12000, 9.43, 1500, A), fill("2026-11-10", 12410, 9.5, 1000, A), fill("2026-11-24", 12830, 9.9, 1050, A)];
+  const s = stretches(fills);
+  // in rupees October has no spend, and its share of the fill-up of 10 November: 31 of the 40 days since the one before
+  expect(months(fills, s, "INR").map((m) => [m.month, m.spendMinor, m.costMinor, m.fills])).toEqual([["2026-10", 0, 77_500, 1], ["2026-11", 205_000, 127_500, 2]]);
+  expect(months(fills, s, "JPY").map((m) => [m.month, m.spendMinor, m.costMinor])).toEqual([["2026-10", 1500, 0], ["2026-11", 0, 0]]);
+  expect(years(fills, s, "INR")).toEqual([expect.objectContaining({ year: "2026", distanceM: 830_000, costMinor: 205_000 })]);
+  // the fuel, the count and the days between fill-ups are not money: they count all three
+  expect(facts(fills, s, "INR")).toMatchObject({ spendMinor: 205_000, avgFillMinor: 102_500, fills: 3, fuelMilli: 28_830, avgDays: 27 });
+  expect(facts(fills, s, "JPY")).toMatchObject({ spendMinor: 1500, avgFillMinor: 1500, fills: 3 });
+  expect(facts(fills, s, "USD").avgFillMinor).toBeNull();
+  // a station's price is of the fill-ups paid in the currency; its visits count them all
+  expect(stationFigures(fills, s, "INR")[0]).toMatchObject({ visits: 3, pricePerUnit: expect.closeTo(205_000 / 19.4, 6) });
+  expect(stationFigures(fills, s, "JPY")[0].pricePerUnit).toBeCloseTo(1500 / 9.43, 6);
+  expect(stationFigures(fills, s, "USD")[0]).toMatchObject({ visits: 3, pricePerUnit: null });
+  // with no currency named every amount counts: an account that has only ever had one
+  expect(facts(fills, s).spendMinor).toBe(206_500);
+});
+
+test("a fill-up paid in another currency still marks the days the next one covers", () => {
+  // the rupee fill-up of 9 February pays for the ten days since the yen one, not for the twenty since the last rupee one
+  const fills = [fill("2026-01-20", 1000, 5, 500), yen("2026-01-30", 1200, 5, 900), fill("2026-02-09", 1400, 5, 600)];
+  expect(months(fills, stretches(fills), "INR").map((m) => [m.month, m.costMinor])).toEqual([["2026-01", 12_000], ["2026-02", 48_000]]);
+});
+
+test("the price before is one to compare with only when it was paid in the same currency", () => {
+  const fills = [yen("2026-10-01", 12000, 9.43, 1500), fill("2026-11-10", 12410, 9.5, 1000), fill("2026-11-24", 12830, 9.9, 1050)];
+  // the newest two are both in rupees
+  expect(facts(fills, stretches(fills)).prevPrice).toBeCloseTo(100_000 / 9.5, 6);
+  // yen a litre against rupees a litre is no price change
+  const two = fills.slice(0, 2);
+  expect(facts(two, stretches(two))).toMatchObject({ price: expect.closeTo(100_000 / 9.5, 6), prevPrice: null });
 });
