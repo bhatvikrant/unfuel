@@ -1,6 +1,7 @@
 import { useConvexAuth as useTokenAuth } from "@convex-dev/auth/react";
-import { useConvexAuth } from "convex/react";
+import { useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
+import { api } from "@convex/_generated/api";
 import { useOfflineStatus } from "@/offline/context";
 import { Logo } from "./Logo";
 
@@ -28,12 +29,16 @@ export function FullPageLoader() {
  * Online we wait for the server. Offline the stored token is all there is, so it decides; if it
  * turns out to be stale, the refresh on reconnect fails, the token is cleared and the app shows the
  * landing page. (UnSplit's rule.)
+ * A deleted account's token is still accepted until it expires, while the server answers users.me
+ * with null and refuses every other read: that null is "out", before the shell's reads can throw.
  */
 export function useAuthDecision(): "loading" | "in" | "out" {
   const token = useTokenAuth();
   const server = useConvexAuth();
   const { offline } = useOfflineStatus();
-  if (server.isAuthenticated) return "in";
+  // convex/react's own useQuery: the server's word, not the last answer the offline layer keeps
+  const gone = useQuery(api.users.me, server.isAuthenticated ? {} : "skip") === null;
+  if (server.isAuthenticated) return gone ? "out" : "in";
   if (!token.isLoading && !token.isAuthenticated) return "out";
   if (token.isAuthenticated && offline) return "in";
   return "loading";

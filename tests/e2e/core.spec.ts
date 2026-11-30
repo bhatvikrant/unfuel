@@ -257,10 +257,30 @@ test("Delete station and Delete account do nothing when pressed again while thei
 
   await page.goto("/more");
   const account = page.getByRole("button", { name: "Delete", exact: true });
+  // every state of the page from here on is looked at: the screen for a page that failed must not show, even for a frame
+  await page.evaluate(() => new MutationObserver(() => { if (document.body.innerText.includes("This screen could not be shown")) document.documentElement.dataset.failed = ""; }).observe(document.body, { childList: true, subtree: true }));
   await twice(account, "Delete everything");
+  // the account is gone, and the app with it: the landing page
+  await expect(page.getByRole("heading", { name: "Know what your vehicle really costs to run." })).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(page.locator("html")).not.toHaveAttribute("data-failed");
   await expect(account).toHaveCount(0);
   await expect(confirm).toHaveCount(0);
   expect(sent).toEqual(["stations:remove", "account:remove"]);
+});
+
+test("deleting the account shows the landing page from its top, and the same tab can sign up again", async ({ page }) => {
+  await signUp(page);
+  await page.goto("/more");
+  // Delete account is More's last row: the click scrolls the page down to it
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete everything" }).click();
+  // answered at once, the landing page comes while the confirm is still closing: it must not keep More's place (in Chromium it did)
+  await expect(page.getByRole("heading", { name: "Know what your vehicle really costs to run." })).toBeInViewport();
+  await expect(page).toHaveURL("/");
+  // nothing of the old session stands in the way: a new account, with no reload
+  await page.evaluate(() => window.__e2eSignIn!({ email: `e2e-again-${Date.now()}@unfuel.test`, password: "e2e-password-1", flow: "signUp", name: "E2E Rider" }));
+  await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
 });
 
 test("Delete fill-up does nothing when pressed again while this device is still keeping the delete", async ({ page }) => {
