@@ -74,7 +74,7 @@ bun run test:e2e      # Playwright, with `bun run dev:all` running and E2E_AUTH=
 bun run test:e2e:offline  # the offline test against the built app (below)
 ```
 
-The e2e suite signs up accounts of its own through the test-only sign-in. It covers the core flow, a fill-up and photo made offline arriving once, access to the dashboard, that no screen scrolls sideways from 320 px to 1440 px, and that on a touch screen a tap outside an open menu only closes it.
+The e2e suite signs up accounts of its own through the test-only sign-in. It covers the core flow, a fill-up and photo made offline arriving once, access to the dashboard, that no screen scrolls sideways from 320 px to 1440 px, that on a touch screen a tap outside an open menu only closes it, and that on a 320 px phone a form label leaves out a unit it has no room for and is never cut.
 
 `bun run test:e2e:offline` runs the offline test against the production build, which has the service worker the dev server lacks, and there the test also reloads with no network: the app has to open again with the waiting fill-up still on it. It needs `VITE_E2E_AUTH=1 bun run build`, then `bun run dev:backend` (with E2E_AUTH=1 set, as above) and `bun run preview` running on port 4173 (Vite moves to 4174, and says so, when another project's preview holds 4173; the script only looks at 4173).
 
