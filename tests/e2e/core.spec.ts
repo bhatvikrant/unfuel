@@ -152,7 +152,7 @@ test("a dialog that closes gives keyboard focus back to what opened it, or to th
   await expect(page.getByRole("button", { name: "Change" })).toBeFocused();
 });
 
-test("the photo viewer, the station drawer, Rename station and the confirm give keyboard focus back to what opened them, or to the page shown once that is gone", async ({ page }) => {
+test("the photo viewer, the station drawer, Rename station and the confirm give keyboard focus back to what opened them, or to the page shown once that is gone; the drawer takes it when a key opens it", async ({ page }) => {
   await signUp(page);
   const dialog = page.getByRole("dialog");
   const confirm = page.getByRole("alertdialog");
@@ -169,9 +169,12 @@ test("the photo viewer, the station drawer, Rename station and the confirm give 
   await page.locator('input[type="date"]').fill("2026-01-01");
   await page.getByLabel("Amount paid").fill("1000");
   await page.getByLabel("Fuel in L").fill("9.43");
+  // by keyboard all the way: Enter opens the drawer with focus in its search box, and Enter picks
   await page.getByRole("button", { name: "Choose the fuel station" }).press("Enter");
-  await page.getByRole("combobox", { name: "Fuel station" }).fill("Corner Pump");
-  await page.getByRole("option", { name: "Use “Corner Pump”" }).click();
+  await expect(page.getByRole("combobox", { name: "Fuel station" })).toBeFocused();
+  await page.keyboard.type("Corner Pump");
+  await expect(page.getByRole("option", { name: "Use “Corner Pump”" })).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Corner Pump" })).toBeFocused();
   await page.getByRole("button", { name: "Save fill-up" }).click();
   await expect(page).toHaveURL("/");
