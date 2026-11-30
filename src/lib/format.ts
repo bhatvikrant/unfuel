@@ -99,6 +99,16 @@ export const monthYear = (iso: string) => asDate(iso).toLocaleDateString("en-GB"
 export const dayMonth = (iso: string) => asDate(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 export const monthShort = (month: string) => asDate(`${month}-01`).toLocaleDateString("en-GB", { month: "short" });
 
+/**
+ * Since when an average has run, in words short enough for a third of a small phone. A month's name
+ * places a start within the past year ("since Mar"), a whole year is said as one ("past year": the
+ * month it began in comes round again), and a record that began before that gives its year ("since 2024").
+ */
+export function sinceText(since: string, yearAgo: string): string {
+  if (since < yearAgo) return `since ${since.slice(0, 4)}`;
+  return since.slice(0, 7) === yearAgo.slice(0, 7) ? "past year" : `since ${monthShort(since.slice(0, 7))}`;
+}
+
 /** When an upkeep reminder falls (convex/lib/upkeep.ts): "due 12 Jan 2027", "due around 5 Sep, at 10,360 km", or "was due …" once it has passed. */
 export function dueText(d: { date: string; by: "date" | "distance"; entry: { nextOdometerM?: number } }, today = todayISO()): string {
   const late = d.date < today;

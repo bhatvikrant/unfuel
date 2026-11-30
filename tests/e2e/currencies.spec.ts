@@ -91,7 +91,7 @@ test("with fill-ups in two currencies a sum gives a figure for each, a cost figu
   await ridesIn(page, "JPY");
   await page.goto("/");
   await expect(figures(page)).toContainText("¥4/km");
-  await expect(figures(page)).toContainText("after one more fill-up");
+  await expect(figures(page)).toContainText("next fill-up");
   await expect(figures(page)).not.toContainText("₹2,281");
   await expect(page.getByText("2 fill-ups in ₹ are not in the cost figures.")).toBeVisible();
   await page.getByRole("link", { name: "History", exact: true }).click();
@@ -124,12 +124,12 @@ test("a monthly fuel budget keeps the currency it was set in: it is not shown as
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(budget).toContainText("0 of 2 months over your ₹3,000 budget");
   await page.goto("/");
-  await expect(figures(page)).toContainText("budget ₹3,000");
+  await expect(figures(page)).toContainText("of ₹3,000");
 
-  // in yen it read "budget ¥300,000". The rupee fill-ups are in no yen figure either
+  // in yen it read "of ¥300,000". The rupee fill-ups are in no yen figure either
   await ridesIn(page, "JPY");
   await page.goto("/");
-  await expect(figures(page)).not.toContainText("budget");
+  await expect(figures(page)).not.toContainText("of ¥");
   await expect(figures(page)).not.toContainText("300,000");
   await expect(page.getByText("2 fill-ups in ₹ are not in the cost figures.")).toBeVisible();
   // with fuel paid in yen there is a monthly cost again, and a budget to set for it: the box does not offer the rupee figure
@@ -147,7 +147,7 @@ test("a monthly fuel budget keeps the currency it was set in: it is not shown as
 
   await ridesIn(page, "INR");
   await page.goto("/");
-  await expect(figures(page)).toContainText("budget ₹3,000");
+  await expect(figures(page)).toContainText("of ₹3,000");
   await page.goto("/stats");
   await expect(budget).toContainText("your ₹3,000 budget");
 
@@ -159,5 +159,5 @@ test("a monthly fuel budget keeps the currency it was set in: it is not shown as
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(budget).toContainText("your ¥30,000 budget");
   await page.goto("/");
-  await expect(figures(page)).toContainText("budget ¥30,000");
+  await expect(figures(page)).toContainText("of ¥30,000");
 });
