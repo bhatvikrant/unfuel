@@ -1,7 +1,7 @@
 /** Everything that is not a fill-up: vehicles, stations, how figures are shown, UnMoney, installing, exporting, the account. */
 import { useAuthActions } from "@convex-dev/auth/react";
 import { ChevronRight, Download, LogOut, MapPin, Palette, ShieldCheck, Smartphone, Trash2, Truck, Wrench } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -58,6 +58,8 @@ export default function MorePage() {
   const setUnmoney = useMutation(api.settings.setUnmoney);
   const removeAccount = useMutation(api.account.remove);
   const [link, setLink] = useState("");
+  // the account's delete is in flight: Delete asks nothing more until it has failed. A ref, so nothing is drawn from it
+  const deleting = useRef(false);
   const s = f.settings;
   const run = (work: () => Promise<unknown>, ok?: string) => void work().then(() => ok && toast.success(ok)).catch((e) => toast.error(errorText(e)));
 
@@ -79,12 +81,14 @@ export default function MorePage() {
 
 
   async function deleteAccount() {
-    if (!(await confirm({ title: "Delete your account?", description: "Every fill-up, photo, vehicle and station is deleted for good. This cannot be undone.", action: "Delete everything" }))) return;
+    if (deleting.current || !(await confirm({ title: "Delete your account?", description: "Every fill-up, photo, vehicle and station is deleted for good. This cannot be undone.", action: "Delete everything" }))) return;
+    deleting.current = true;
     try {
       requireOnline();
       await removeAccount({ confirm: "DELETE" });
       await signOut();
     } catch (e) {
+      deleting.current = false; // only when it fails: once it lands the account, and this page with it, is gone
       toast.error(errorText(e));
     }
   }
