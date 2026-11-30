@@ -21,13 +21,18 @@ const DUE_AHEAD_DAYS = 30;
  * The unit shows only where the line has room for it. The line is one line high and may break before the unit and
  * nowhere else, so on a narrow phone the unit wraps out of sight (a screen reader still reads it) and the number
  * stays whole where it used to end "43.5 k…". Only a number too long for its third of the screen ends in an ellipsis.
+ * A bracket after the label, "Mileage (estimate)", gives way the same way: an estimate still has its "≈".
  */
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   const [, figure, unit] = /^(.*?\d)( [A-Za-z].*|\/.*)$/.exec(value) ?? [null, value, ""];
+  const [, name, aside] = /^(.*?)( \(.*\))$/.exec(label) ?? [null, label, ""];
   return (
     // under 360px the gaps between the three are 8px narrower: the room the price under the middle one needs to stay whole
     <div className="min-w-0 px-2 py-4 first:pl-4 last:pr-4 min-[22.5rem]:px-3 sm:px-5 sm:first:pl-5 sm:last:pr-5">
-      <div className="truncate text-xs text-muted-foreground">{label}</div>
+      <div className="h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground">
+        <span className="whitespace-nowrap">{name}</span>
+        {aside ? <><wbr /><span className="whitespace-nowrap">{aside}</span></> : null}
+      </div>
       {/* 18px under 360px: at 22px a five-figure month does not fit a third of a 320px screen, nor do the three figures with their units */}
       <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
         <span className="whitespace-nowrap">{figure}</span>
