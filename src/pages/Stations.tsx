@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { isTempId, useAction, useMutation, useOfflineStatus } from "@/lib/convex";
+import { useFocusBack } from "@/lib/focus";
 import { errorText, mileage, money, percent, UNIT } from "@/lib/format";
 import { useFuel, type Station } from "@/lib/fuel";
 
@@ -99,6 +100,7 @@ export function StationPage() {
   const goBack = useGoBack();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState("");
+  const back = useFocusBack(editing);
   if (f.loading || (!station && !f.stationsReady)) return <PageHeader title="Station" back="/stations" />;
   if (!station) return <><PageHeader title="Station" back="/stations" /><Empty title="This station is not here" /></>;
 
@@ -155,7 +157,7 @@ export function StationPage() {
         {fills.length ? <Card className="p-0"><h2 className="px-4 pt-3 text-sm font-medium">Fill-ups here</h2><div className="divide-y">{fills.map((x) => <FillRow key={x._id} fill={x} />)}</div></Card> : null}
       </Page>
       <Dialog open={editing} onOpenChange={setEditing}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={back}>
           <DialogHeader>
             <DialogTitle>Rename station</DialogTitle>
             <DialogDescription>Your own name for it, on every fill-up here. Leave it empty to go back to the name from Google Maps or the bill.</DialogDescription>
