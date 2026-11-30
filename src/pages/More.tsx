@@ -1,11 +1,12 @@
 /** Everything that is not a fill-up: vehicles, stations, how figures are shown, UnMoney, installing, exporting, the account. */
 import { useAuthActions } from "@convex-dev/auth/react";
 import { ChevronRight, Download, LogOut, MapPin, Palette, ShieldCheck, Smartphone, Trash2, Truck, Wrench } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { CURRENCIES } from "@convex/lib/currencies";
+import { restatePlan } from "@convex/lib/restate";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Card, Chip, Page, PageHeader } from "@/components/shell/PageHeader";
 import { useSyncText } from "@/components/shell/SyncStatus";
@@ -14,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useConvex, useMutation, useOfflineStatus, useRequireOnline } from "@/lib/convex";
-import { dueText, errorText } from "@/lib/format";
+import { currencySign, dueText, errorText, restateAsk } from "@/lib/format";
 import { entryName } from "@convex/lib/upkeep";
 import { useFuel } from "@/lib/fuel";
 import { useInstall } from "@/lib/install";
@@ -41,6 +42,18 @@ export const Group = ({ title, children }: { title: string; children: ReactNode 
   <section><h2 className="px-1 pb-1.5 text-xs font-medium text-muted-foreground">{title}</h2><Card className="divide-y p-0">{children}</Card></section>
 );
 
+/**
+ * Focus for a confirm that was opened from a list which has closed (the currencies): it has nothing to give focus back to, so focus
+ * is left on the page and the next Tab starts from the top. `to` takes it once the confirm has left the page: it fades out first,
+ * and lets go of focus a moment after it is gone.
+ */
+function focusAfterConfirm(to: () => HTMLElement | null, frames = 120) {
+  requestAnimationFrame(() => {
+    if (document.querySelector('[role="alertdialog"]') && frames) focusAfterConfirm(to, frames - 1);
+    else requestAnimationFrame(() => to()?.focus({ preventScroll: true }));
+  });
+}
+
 /** RFC 4180: a field with a comma, a quote or a line break is quoted, and quotes inside it doubled. */
 const csvCell = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
@@ -58,11 +71,30 @@ export default function MorePage() {
   const requireOnline = useRequireOnline();
   const install = useInstall();
   const update = useMutation(api.settings.update);
+  const restate = useMutation(api.currency.restate);
+  const currencyBox = useRef<HTMLButtonElement>(null);
   const setUnmoney = useMutation(api.settings.setUnmoney);
   const removeAccount = useMutation(api.account.remove);
   const [link, setLink] = useState("");
   const s = f.settings;
   const run = (work: () => Promise<unknown>, ok?: string) => void work().then(() => ok && toast.success(ok)).catch((e) => toast.error(errorText(e)));
+
+  /**
+   * A change of currency asks first what becomes of the amounts the account holds in the old one, when it holds any: changed to the same
+   * figures in the new one (they were never in the old: the account was handed rupees before the app asked, or the guess from its device was wrong), or kept (the rider moved). Closed unanswered, the currency stays.
+   */
+  async function changeCurrency(to: string) {
+    const from = f.currency;
+    const budgets = f.vehicles.filter((x) => x.budgetMinor).map((x) => ({ amountMinor: x.budgetMinor, currency: x.budgetCurrency ?? from }));
+    const ask = restateAsk(from, to, restatePlan(from, to, f.allFills, f.allUpkeep, budgets));
+    if (!ask) return run(() => update({ currency: to }));
+    const dialog = { title: ask.title, description: ask.lines.map((line) => <span key={line} className="block not-first:mt-2">{line}</span>), action: ask.action, destructive: false };
+    const answer = ask.alternative ? await confirm({ ...dialog, alternative: ask.alternative }) : await confirm(dialog);
+    focusAfterConfirm(() => currencyBox.current);
+    if (!answer) return;
+    if (answer === true && ask.alternative) run(() => restate({ from, to }), `Earlier amounts are now in ${currencySign(to)}`);
+    else run(() => update({ currency: to }));
+  }
 
   async function exportCsv() {
     try {
@@ -129,8 +161,9 @@ export default function MorePage() {
           {/* not a Row: here the label keeps its width and the box takes what the name needs, up to the room that is left */}
           <div className="flex min-w-0 items-center justify-between gap-3 px-4 py-3">
             <div className="shrink-0 text-sm font-medium">Currency</div>
-            <Select value={s?.currency ?? "INR"} onValueChange={(v) => run(() => update({ currency: v }))}>
-              <SelectTrigger className="min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label="Currency"><SelectValue /></SelectTrigger>
+            {/* off until the fill-ups and the upkeep log are in: the question counts them */}
+            <Select value={s?.currency ?? "INR"} disabled={f.loading || !f.upkeepReady} onValueChange={(v) => void changeCurrency(v)}>
+              <SelectTrigger ref={currencyBox} className="min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label="Currency"><SelectValue /></SelectTrigger>
               <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code} · {c.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>

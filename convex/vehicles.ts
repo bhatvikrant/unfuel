@@ -5,6 +5,7 @@ import { internalMutation, mutation, query, type MutationCtx } from "./_generate
 import { own, requireUserId } from "./lib/access";
 import { idempotent } from "./lib/idempotency";
 import { CURRENCY_CODES } from "./lib/currencies";
+import { MOST } from "./lib/restate";
 import { BODIES, cleanPlate, isHexColor, MAX_VEHICLES } from "./lib/vehicles";
 import { fuelType, vehicleBody, vehicleKind } from "./schema";
 import { ensureSettings } from "./settings";
@@ -22,7 +23,7 @@ const cleanTank = (tankMilli: number | undefined | null) => {
 };
 const cleanBudget = (budgetMinor: number | undefined | null) => {
   if (budgetMinor === undefined || budgetMinor === null) return undefined;
-  if (!Number.isInteger(budgetMinor) || budgetMinor <= 0 || budgetMinor > 100_000_000_000) throw new ConvexError("That budget does not look right");
+  if (!Number.isInteger(budgetMinor) || budgetMinor <= 0 || budgetMinor > MOST.budget) throw new ConvexError("That budget does not look right");
   return budgetMinor;
 };
 const whole = (n: number | undefined | null, min: number, max: number, what: string) => {
