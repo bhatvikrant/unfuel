@@ -63,7 +63,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const form = useFillForm(initial);
+  const form = useFillForm(initial, currency);
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [place, setPlace] = useState<Place | null>(old.lat !== undefined ? { lat: old.lat, lng: old.lng, accuracyM: old.accuracyM, locationSource: "device", locatedOn: old.locatedOn } : null);
   const [step, setStep] = useState<"pick" | "reading" | "form">(failed ? "form" : "pick");
