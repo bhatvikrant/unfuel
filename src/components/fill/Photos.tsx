@@ -4,11 +4,13 @@ import { PHOTO_MAX_COUNT } from "@convex/lib/fuelRead";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useOffline } from "@/lib/convex";
+import { useFocusBack } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 
 /** Thumbnails that open full size. `onRemove` puts a cross on each (a photo not saved yet). */
 export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRemove?: (i: number) => void; className?: string }) {
   const [open, setOpen] = useState<string | null>(null);
+  const back = useFocusBack(!!open);
   if (!urls.length) return null;
   return (
     <>
@@ -28,7 +30,7 @@ export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRe
         ))}
       </ul>
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-[min(96vw,48rem)] p-2">
+        <DialogContent className="max-w-[min(96vw,48rem)] p-2" onCloseAutoFocus={back}>
           <DialogTitle className="sr-only">Photo</DialogTitle>
           <DialogDescription className="sr-only">The photo at full size.</DialogDescription>
           {open ? <img src={open} alt="The photo at full size" className="max-h-[80dvh] w-full rounded-md object-contain" /> : null}
