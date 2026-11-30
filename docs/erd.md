@@ -405,6 +405,7 @@ As UnSplit's `vite.config.ts`: `registerType: "prompt"` (a new build waits for t
 - Sheets (`vaul`) on phones, dialogs on desktop, from one component.
 - Charts sit in Recharts' `ResponsiveContainer`; figures use `tabular-nums`; station and vehicle names truncate; safe-area insets are respected in the installed app.
 - **Overflow test**: a Playwright spec opens every route at 320×568, 360×640, 390×844, 768×1024 and 1440×900 with long names and large numbers seeded, and fails if `document.documentElement.scrollWidth` exceeds `clientWidth`.
+- **Form labels** (`Field` in `src/components/fill/FillForm.tsx`) are never cut mid-letter. A label breaks only before a bracket, so a unit that has no room beside the hint ("Amount (CHF)" beside "check" on a 320 px phone) is left out and the label reads "Amount"; it is back wherever it fits. The label's box reaches 6 px over and under its line, into the gaps, so glyphs that hang low ("﷼", Arabic letters, p, g) are drawn whole. A Playwright spec holds both at 320 and 414 px.
 
 ## 13. Security and privacy
 
@@ -439,7 +440,7 @@ Without `ANTHROPIC_API_KEY` the app still works: photos are kept and every fill-
 | Vitest, device reader | `fuelText.ts` against saved OCR output of real bills (labels, decimals, the arithmetic check, giving up when unsure; station brand and name from headers of each oil company, and giving no name when the header is unclear); UnMoney's `receiptAmount.test.ts` and `receiptImage.test.ts` carried over; the EXIF parser against sample files |
 | Vitest, dashboard | `src/pages/admin/metrics.ts` (ported with UnMoney's `metrics.test.ts`), `aiCost` covers the model in use |
 | Live AI (opt-in) | the fixture photos against each candidate model |
-| Playwright | sign-in through the local-only password provider, add by hand, add from photos with the action stubbed, the offline spec against the production build (capture offline, reload, reconnect, fill-up arrives once), the overflow spec |
+| Playwright | sign-in through the local-only password provider, add by hand, add from photos with the action stubbed, the offline spec against the production build (capture offline, reload, reconnect, fill-up arrives once), the overflow spec, the label spec (no form label cut at 320 px in a currency with a long symbol) |
 
 CI as UnSplit's: typecheck, lint, unit tests on every pull request and on `main`, plus UnMoney's build step.
 

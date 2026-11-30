@@ -75,7 +75,7 @@ bun run test:e2e      # Playwright, with `bun run dev:all` running and E2E_AUTH=
 bun run test:e2e:offline  # the offline test against the built app (below)
 ```
 
-The e2e suite signs up accounts of its own through the test-only sign-in. It covers the core flow, a fill-up and photo made offline arriving once, access to the dashboard, that no screen scrolls sideways from 320 px to 1440 px, and that on a touch screen a tap outside an open menu only closes it.
+The e2e suite signs up accounts of its own through the test-only sign-in. It covers the core flow, a fill-up and photo made offline arriving once, access to the dashboard, that no screen scrolls sideways from 320 px to 1440 px, that on a touch screen a tap outside an open menu only closes it, and that on a 320 px phone a form label leaves out a unit it has no room for and is never cut.
 
 It also holds that an Upkeep entry is edited in the currency it was saved in once the rider's currency has changed, that a new entry takes the rider's, and that the page's total is one figure per currency (`tests/e2e/upkeep.spec.ts`).
 
