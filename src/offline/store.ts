@@ -199,6 +199,8 @@ export class OfflineStore {
 
   /** Take a refused op out of the outbox but keep it, and its photos, for the rider to fix. */
   async park(op: Op, reason: string) {
+    // wiped while it was on its way (signed out): nothing of that account is kept for the next one
+    if (!this.ops.some((o) => o.id === op.id)) return;
     this._failed = [...this._failed, { op, reason, at: Date.now() }];
     this.ops = this.ops.filter((o) => o.id !== op.id);
     this.opsVersion++;

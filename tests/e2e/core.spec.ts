@@ -1,5 +1,5 @@
-import { expect, test, type Locator } from "@playwright/test";
-import { addTyped, PNG, signUp } from "./helpers";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { addTyped, idbCount, PNG, signUp } from "./helpers";
 
 test("two fill-ups give a mileage and a cost per km; a fill-up can be edited, deleted and brought back", async ({ page }) => {
   await signUp(page);
@@ -281,6 +281,78 @@ test("deleting the account shows the landing page from its top, and the same tab
   // nothing of the old session stands in the way: a new account, with no reload
   await page.evaluate(() => window.__e2eSignIn!({ email: `e2e-again-${Date.now()}@unfuel.test`, password: "e2e-password-1", flow: "signUp", name: "E2E Rider" }));
   await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
+});
+
+/** The same account on another device (a browser context has a storage of its own), with every sign-out that device asks the server for. */
+async function otherDevice(browser: Browser, email: string) {
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  const signOuts: string[] = [];
+  other.on("websocket", (ws) => ws.on("framesent", (f) => { if (String(f.payload).includes('"auth:signOut"')) signOuts.push("auth:signOut"); }));
+  await other.goto("/");
+  await other.waitForFunction(() => typeof window.__e2eSignIn === "function");
+  await other.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signIn" }), email);
+  await expect(other.getByRole("heading", { name: "My bike" })).toBeVisible();
+  return { context, other, signOuts };
+}
+const deleteAccount = async (page: Page) => {
+  await page.goto("/more");
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete everything" }).click();
+};
+/** Everything the page had queued when asked has run: the effects of what it last drew, and with them any request those start. */
+const settled = (page: Page) => page.evaluate(() => new Promise<void>((done) => setTimeout(done)));
+/** The session's tokens as the device stores them (the auth library's keys). */
+const storedSession = (page: Page) => page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith("__convexAuth")).map((k) => [k, localStorage.getItem(k)!])));
+
+test("an account deleted on one device signs its other devices out once the rider is on them, and they keep nothing of it", async ({ page, browser }) => {
+  const { context, other, signOuts } = await otherDevice(browser, await signUp(page));
+  await expect.poll(() => idbCount(other, "queries")).toBeGreaterThan(0);
+  // nobody is on that device: what a browser tells a page behind another (Playwright alone gives every page the focus)
+  await other.evaluate(() => { document.hasFocus = () => false; });
+  await deleteAccount(page);
+
+  // the landing page there too. But a page nobody is on starts no sign-out: it could finish after a new sign-in on that device, and take it
+  await expect(other.getByRole("heading", { name: "Know what your vehicle really costs to run." })).toBeVisible();
+  await settled(other);
+  expect(signOuts).toEqual([]);
+  expect(Object.keys(await storedSession(other))).toHaveLength(2);
+  // once the rider is on it: the session's tokens and the log that device kept are gone, with no reload
+  await other.evaluate(() => { delete (document as { hasFocus?: unknown }).hasFocus; window.dispatchEvent(new Event("focus")); });
+  await expect.poll(async () => Object.keys(await storedSession(other))).toEqual([]);
+  await expect.poll(() => idbCount(other, "queries")).toBe(0);
+  await context.close();
+});
+
+test("a page whose account was deleted elsewhere leaves a newer account's session on its device alone", async ({ page, browser }) => {
+  const { context, other, signOuts } = await otherDevice(browser, await signUp(page));
+  // another account, alive
+  const third = await browser.newContext();
+  const next = await third.newPage();
+  await next.goto("/");
+  await next.waitForFunction(() => typeof window.__e2eSignIn === "function");
+  await next.evaluate(() => window.__e2eSignIn!({ email: `e2e-next-${Date.now()}@unfuel.test`, password: "e2e-password-1", flow: "signUp", name: "E2E Rider" }));
+  await expect(next.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
+  const newer = await storedSession(next);
+  await third.close();
+  // its session reaches the other device's page the way a second tab's sign-in reaches a page that was frozen meanwhile:
+  // both storage changes at once, so the page holds the new session while its socket is still the first account's
+  await other.evaluate((items) => {
+    const key = Object.keys(items).find((k) => k.startsWith("__convexAuthJWT"))!;
+    for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: null, storageArea: localStorage }));
+    window.dispatchEvent(new StorageEvent("storage", { key, newValue: items[key], storageArea: localStorage }));
+  }, newer);
+  await deleteAccount(page);
+
+  // its socket hears that its account is gone; signing out now would remove the newer account's session from the device
+  await expect(other.getByRole("heading", { name: "Know what your vehicle really costs to run." })).toBeVisible();
+  await settled(other);
+  expect(signOuts).toEqual([]);
+  expect(await storedSession(other)).toEqual(newer);
+  await other.reload();
+  await expect(other.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
+  await context.close();
 });
 
 test("Delete fill-up does nothing when pressed again while this device is still keeping the delete", async ({ page }) => {
