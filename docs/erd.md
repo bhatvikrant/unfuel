@@ -79,7 +79,7 @@ docs/              prd.md, erd.md
 ```ts
 users            // Convex Auth authTables: name?, email?, image?, plus
                  aiEnabled?                     // set by admin.setAi
-settings         userId, currency, efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
+settings         userId, currency, currencyChosen? (the rider has said which they pay in), efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
                  currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unmoney?: { url, auto }
                  accent?, tint?, pattern?, corners?, trueBlack? (bool)   // the Style page: keys of src/lib/theme.ts
                  index by_user
@@ -160,6 +160,7 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | `fillUps.sendToUnmoney` | m | the Send to UnMoney button; schedules `unmoney.send` |
 | `unmoney.send` | internal action | post a fill-up to the rider's UnMoney link (section 10) |
 | `settings.setUnmoney` | m | save or clear the link and the automatic switch |
+| `settings.chooseCurrency` | m | the answer to "Which currency do you pay in?": taken once, and only while the account holds no amount; queued offline |
 | `ai.readFillUp` | internal action | the Claude call (section 7) |
 | `fillUps.readContext` / `applyRead` | internal q / m | what the action needs, and what it writes |
 | `stations.list` / `rename` / `merge` / `remove` | q / m | `rename` sets `customName` |
