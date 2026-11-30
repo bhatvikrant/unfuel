@@ -4,7 +4,7 @@
  * per litre are three views of two numbers: type any two and the third is worked out.
  */
 import { useCallback, useState, type ReactNode } from "react";
-import { normalizeDecimal, parseMoney, minorToDecimalString } from "@convex/lib/money";
+import { currencyDecimals, normalizeDecimal, parseMoney, minorToDecimalString } from "@convex/lib/money";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -35,6 +35,8 @@ export type FormState = {
 
 const num = (text: string) => { const n = Number(normalizeDecimal(text).replace(/[,\s]/g, "")); return text.trim() && Number.isFinite(n) && n > 0 ? n : null; };
 const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
+/** A worked-out price keeps two decimals, and three in a currency that has three: a dinar's 0.105 read "0.1". */
+const priceDigits = (currency: string) => Math.max(2, currencyDecimals(currency));
 
 export function blankForm(vehicleId: string, date: string, time: string, fullTank: boolean): FormState {
   return { vehicleId, date, time, odometer: "", amount: "", quantity: "", price: "", derived: "price", fullTank, missedBefore: false, note: "", stationId: null };
@@ -45,19 +47,23 @@ export function formOf(f: Fill): FormState {
   const quantity = f.quantityMilli ? trim(f.quantityMilli / 1000, 3) : "";
   return {
     vehicleId: f.vehicleId, date: f.date, time: f.time ?? "", odometer: f.odometerM === undefined ? "" : trim(f.odometerM / 1000, 1),
-    amount, quantity, price: amount && quantity ? trim(Number(amount) / Number(quantity), 2) : "", derived: "price",
+    amount, quantity, price: amount && quantity ? trim(Number(amount) / Number(quantity), priceDigits(f.currency)) : "", derived: "price",
     fullTank: f.fullTank, missedBefore: f.missedBefore, note: f.note ?? "", stationId: f.stationId ?? null,
   };
 }
 
-/** One of the three numbers typed: the one that was worked out (or, failing that, the emptiest) follows the other two. */
-function withSum(s: FormState, field: Sum, text: string): FormState {
+/**
+ * One of the three numbers typed: the one that was worked out (or, failing that, the emptiest) follows the other two.
+ * A worked-out amount is rounded to the nearest unit `currency` has, the currency `readForm` reads it in: with two
+ * decimals for every currency, yen's "1499.37" was refused and a dinar's 3.696 read "3.7".
+ */
+export function withSum(s: FormState, field: Sum, text: string, currency: string): FormState {
   const next = { ...s, [field]: text };
   const others = (["amount", "quantity", "price"] as const).filter((k) => k !== field);
   const target = s.derived && s.derived !== field ? s.derived : others.find((k) => !next[k].trim()) ?? null;
   if (!target) return { ...next, derived: s.derived === field ? null : s.derived };
   const a = num(next.amount), q = num(next.quantity), p = num(next.price);
-  const value = target === "price" ? (a && q ? trim(a / q, 2) : "") : target === "quantity" ? (a && p ? trim(a / p, 3) : "") : q && p ? trim(q * p, 2) : "";
+  const value = target === "price" ? (a && q ? trim(a / q, priceDigits(currency)) : "") : target === "quantity" ? (a && p ? trim(a / p, 3) : "") : q && p ? trim(q * p, currencyDecimals(currency)) : "";
   return { ...next, [target]: value, derived: target };
 }
 
@@ -72,7 +78,7 @@ export function withRead(s: FormState, r: DeviceRead, currency: string, vehicles
     quantity: r.quantityMilli ? String(r.quantityMilli / 1000) : s.quantity,
   };
   const a = num(next.amount), q = num(next.quantity);
-  return a && q ? { ...next, price: trim(a / q, 2), derived: "price" } : next;
+  return a && q ? { ...next, price: trim(a / q, priceDigits(currency)), derived: "price" } : next;
 }
 
 /** `currency` is the one the amount was typed in: it goes to the server with the amount, which may take it much later (src/offline/). */
@@ -97,10 +103,11 @@ export function readForm(s: FormState, currency: string): { values: FillValues }
   };
 }
 
-export function useFillForm(initial: FormState) {
+/** `currency` is the one the form's amount is typed and read in (`readForm`): what the form works out is rounded for it. */
+export function useFillForm(initial: FormState, currency: string) {
   const [form, setForm] = useState(initial);
   const set = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => setForm((s) => ({ ...s, [key]: value })), []);
-  const setSum = useCallback((field: Sum, text: string) => setForm((s) => withSum(s, field, text)), []);
+  const setSum = useCallback((field: Sum, text: string) => setForm((s) => withSum(s, field, text, currency)), [currency]);
   return { form, set, setSum, setForm };
 }
 

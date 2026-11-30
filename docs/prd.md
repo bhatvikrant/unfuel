@@ -231,7 +231,7 @@ The two apps stay separate: Unfuel only knows the link. This needs a matching ch
 
 ## 13. Typing it instead
 
-"Type it instead" on the Add screen, and Edit on any fill-up, show the same form: date, odometer, amount, litres, price per litre (fill any two of the last three and the third is worked out), Full tank, station, note, optional photos. The last price per litre is offered as a starting point.
+"Type it instead" on the Add screen, and Edit on any fill-up, show the same form: date, odometer, amount, litres, price per litre (fill any two of the last three and the third is worked out), Full tank, station, note, optional photos. The last price per litre is offered as a starting point. A worked-out amount is rounded to the nearest unit its currency has (a whole yen, a dinar's three decimals), so it is always one that can be saved. A worked-out price keeps two decimals, and three in a currency that has three.
 
 ## 14. Feature list
 
