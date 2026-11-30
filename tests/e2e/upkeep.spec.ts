@@ -11,11 +11,13 @@ async function ridesIn(page: Page, code: string) {
   await expect(page.getByRole("heading", { name: "Upkeep" })).toBeVisible();
 }
 
-test("an Upkeep entry is edited in the currency it was saved in, whatever the rider's is by then; a new entry takes the rider's", async ({ page }) => {
+test("an Upkeep entry is edited in the currency it was saved in, whatever the rider's is by then; a new entry takes the rider's; the total is one figure per currency", async ({ page }) => {
   await signUp(page);
   const dialog = page.getByRole("dialog");
   const cost = dialog.getByLabel("Cost");
   const entry = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+  // the figure beside "Log"
+  const total = page.getByRole("heading", { name: "Log", exact: true }).locator("xpath=following-sibling::span");
 
   // a service paid in yen, which has no decimals
   await ridesIn(page, "JPY");
@@ -34,14 +36,17 @@ test("an Upkeep entry is edited in the currency it was saved in, whatever the ri
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toBeHidden();
   await expect(entry("Yen service")).toContainText("¥5,000");
+  // the total is the yen it was paid in, not the same number read as paise
+  await expect(total).toHaveText("¥5,000");
 
-  // an entry added now is in rupees
+  // an entry added now is in rupees, and is not added to the yen
   await page.getByRole("button", { name: "Add entry" }).click();
   await expect(dialog.getByText("Cost (₹)")).toBeVisible();
   await dialog.getByLabel("Name").fill("Rupee tyre");
   await cost.fill("1800");
   await dialog.getByRole("button", { name: "Save entry" }).click();
   await expect(entry("Rupee tyre")).toContainText("₹1,800");
+  await expect(total).toHaveText("₹1,800 · ¥5,000");
 
   // back in yen the rupee entry keeps its paise: "1800.00" is not refused, and an amount with paise is saved as typed
   await ridesIn(page, "JPY");
@@ -52,4 +57,6 @@ test("an Upkeep entry is edited in the currency it was saved in, whatever the ri
   await dialog.getByRole("button", { name: "Save changes" }).click();
   await expect(dialog).toBeHidden();
   await expect(entry("Rupee tyre")).toContainText("₹1,850.50");
+  // whatever the rider's currency is by now, each total stays in its own
+  await expect(total).toHaveText("₹1,850.50 · ¥5,000");
 });
