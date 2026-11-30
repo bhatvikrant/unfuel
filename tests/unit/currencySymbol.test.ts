@@ -14,9 +14,9 @@ test("a label's symbol is the one its amounts are written with: every currency t
   }
 });
 
-test("a rider reads the browser's symbol where it has one and the code where it has none, not the app's own list", () => {
+test("a rider reads the browser's symbol where it has one, and the code where it has none", () => {
   browserIn("en-US");
-  // the list has "MOP$", "kr" and a riyal sign for the last three
+  // the last three were "MOP$", "kr" and a riyal sign in the list of symbols the app once kept
   expect(["INR", "USD", "CAD", "MOP", "SEK", "SAR"].map(currencySymbol)).toEqual(["₹", "$", "CA$", "MOP", "SEK", "SAR"]);
   browserIn("en-CA");
   expect(["CAD", "USD"].map(currencySymbol)).toEqual(["$", "US$"]);

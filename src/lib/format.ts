@@ -9,8 +9,8 @@ const number = (n: number, digits = 0, locale?: string) => n.toLocaleString(loca
 export const money = (minor: number, currency: string) => formatMoney(Math.round(minor), currency, { locale: localeFor(currency) ?? navigator.language });
 /**
  * A currency as the amounts beside a label write it, for the label itself: "Amount (₹)", "Cost (MOP)". It is read off
- * the formatter the amounts use, so a label and its amounts cannot differ, whatever the browser's language. The list
- * in convex/lib/currencies.ts has symbols of its own ("MOP$", "kr"); the browser writes "MOP" and "SEK" for those.
+ * the formatter the amounts use, so a label and its amounts cannot differ, whatever the browser's language. The app
+ * keeps no symbols of its own: a list of them said "MOP$" and "kr" beside amounts the browser wrote "MOP" and "SEK".
  */
 export function currencySymbol(currency: string): string {
   let symbol = "";
