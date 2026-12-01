@@ -115,7 +115,16 @@ export default function HomePage() {
             </VehicleMenu>
           </h1>
         ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "Unfuel"}</h1>}
-        <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}${next ? ` · next around ${day(next)}` : ""}` : "No fill-ups yet"}</p>
+        {/*
+          One line wherever it fits. A date outside this year carries its year, and on a 320px phone the line then has no room
+          ("…next around 12 Jan 20…"): the forecast goes onto a second line. The text can break before its dot and nowhere
+          else, and the dot that would begin the second line is drawn left of the line's edge, out of sight: every line starts
+          0.45em early, the width of the dot and its space, and the first is indented by as much. In whole pixels: Safari
+          rounds an indent down to one, and the first line then stood a third of a pixel left of where it always was.
+        */}
+        <p className="overflow-hidden text-sm text-muted-foreground">
+          <span className="-ml-[round(down,0.45em,1px)] block indent-[round(down,0.45em,1px)]">{(latest ? `Last filled ${day(latest.date)}${next ? ` · next around ${day(next)}` : ""}` : "No fill-ups yet").replace(/ (?!·)/g, "\u00A0")}</span>
+        </p>
       </div>
 
       <Failed />

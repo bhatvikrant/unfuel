@@ -95,6 +95,8 @@ The e2e suite also holds that a form's label names its currency the way the amou
 
 And that a withdrawn currency ends the list with its year, that on a 320 px phone its name gives way in both currency boxes and the year does not, and that an amount in it is typed, kept and printed (`tests/e2e/labels.spec.ts`).
 
+And that a rider with stations reads them whole on a narrow phone: where the currency is written as a word a station's average price has its number first, whole at 320, 360 and 390 px ("0.085 KWD/L", which read "KWD 0.0…"), the stations list's sentence under a name and Home's line under the vehicle's name take a second line where one has no room for them, and in rupees the price is drawn as it was (`tests/e2e/stations.spec.ts`).
+
 And that an amount the fill form works out from fuel and price is one its currency can hold, whole yen or a dinar's three decimals, and is saved as the box shows it: on Add, on a fill-up's own page and on "Fix it" (`tests/e2e/worked-out.spec.ts`).
 
 And that a number typed with a comma is read as it was meant: in dinars an amount, a price, an Upkeep cost and a budget typed the way Tunisia writes them ("75,750") are dinars and millimes, not thousands of dinars, a comma in the Fuel box is a decimal mark, a comma before three digits is still a thousands separator in rupees and yen, and an amount with more decimals than its currency has is refused in words that say so (`tests/e2e/comma.spec.ts`).

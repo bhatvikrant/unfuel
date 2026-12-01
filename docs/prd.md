@@ -153,7 +153,7 @@ Facts:
 - When the odometer reaches its next 5,000 km, at the pace of the last five stretches
 - About how much CO₂ the fuel produced
 
-Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year (beside the budget, when one is set). Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps).
+Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year (beside the budget, when one is set). Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps). That is one line wherever it fits; on a 320 px phone a date that carries its year leaves it no room, and the forecast goes onto a second line ("Last filled 30 Nov", then "next around 12 Jan 2027").
 
 How these figures are written, where a currency's unit is worth much or its sign is a word:
 
@@ -213,6 +213,7 @@ Finding the station needs a connection. A fill-up saved offline keeps its locati
 - For each station with three or more fill-ups: visits, average price per litre, and the mileage of the tanks filled there against the rider's overall average ("4% better than your average"). This is a hint, not proof, because tanks mix fuel from different stations; the screen says so.
 - **Open in Maps** on a station opens that exact place.
 - Stations are private to each account. Unfuel does not compare one rider's station with another's in version 1.
+- On a narrow phone these read whole. A station's average price is drawn as Home's figures are (section 9): where the currency is written as a word the number stands first, "0.085 KWD/L", and the code and the unit wrap out of sight where half a 320 px phone has no room for them (in front of its number the code cut the price to "KWD 0.0…"). In the list, the sentence under a station's name ("4% better than your average") takes a second line where one has no room. A station's name and its address are the rider's or Google's words: they stay on one line and are cut where they are long, and the whole name is on the station's page.
 
 ### 10.6 Two limits to know
 
