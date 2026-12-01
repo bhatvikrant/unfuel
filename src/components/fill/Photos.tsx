@@ -16,7 +16,7 @@ export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRe
     <>
       <ul className={cn("flex flex-wrap gap-2", className)}>
         {urls.map((url, i) => (
-          <li key={url} className="relative">
+          <li key={url} className={cn("relative", onRemove && "pop-in")}>
             <button type="button" onClick={() => setOpen(url)} className="block size-20 overflow-hidden rounded-lg border bg-muted" aria-label={`Photo ${i + 1}, open full size`}>
               <img src={url} alt="" className="size-full object-cover" />
             </button>

@@ -18,6 +18,7 @@ import { Card, Page, PageHeader, useStillHere } from "@/components/shell/PageHea
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMutation, useOffline, useOfflineStatus } from "@/lib/convex";
+import { play } from "@/lib/sound";
 import { bump } from "@/lib/counters";
 import { filledOf, marksOf, odometersAround, readOnDevice, vehicleByPlate, type DeviceRead } from "@/lib/deviceRead";
 import { focusAgain } from "@/lib/focus";
@@ -104,6 +105,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
     setPhotos((p) => [...p, ...picked]);
     setAdding(false);
     if (!picked.length) return;
+    play("pop");
     // when: the photo's own date when it has one, so a bill photographed yesterday is yesterday's
     const dated = picked.find((p) => p.meta.date && isRealDate(p.meta.date) && p.meta.date <= todayISO());
     if (dated?.meta.date) { form.set("date", dated.meta.date); if (dated.meta.time) form.set("time", dated.meta.time); }
@@ -130,6 +132,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
   const placeArgs = place ? { lat: place.lat, lng: place.lng, accuracyM: place.accuracyM, locationSource: place.locationSource, locatedOn: place.locatedOn } : {};
   const finish = async (message: string) => {
     if (failed) await store.unpark(failed.op.id, false);
+    play("ding"); // the pump's bell: the fill-up is in
     toast.success(message);
     if (stillHere()) nav("/", { replace: true });
   };
@@ -196,7 +199,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
     fuel.allFills.some((f) => f.status === "done" && f.vehicleId === form.form.vehicleId && sameBill(f, { ...read, date: form.form.date })) ? "duplicate" : null,
   ].filter((w) => w !== null);
   const last = fuel.fills.find((x) => x.status === "done" && x.amountMinor && x.quantityMilli);
-  const strip = <PhotoStrip urls={photos.map((p) => p.url)} onRemove={saving ? undefined : (i) => setPhotos((p) => { URL.revokeObjectURL(p[i].url); return p.filter((_, j) => j !== i); })} />;
+  const strip = <PhotoStrip urls={photos.map((p) => p.url)} onRemove={saving ? undefined : (i) => { play("tock"); setPhotos((p) => { URL.revokeObjectURL(p[i].url); return p.filter((_, j) => j !== i); }); }} />;
   const where = place ? <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><MapPin className="size-3.5 shrink-0" />Location saved, to find the station.</p> : null;
 
   return (
