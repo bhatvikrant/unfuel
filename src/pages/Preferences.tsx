@@ -83,7 +83,7 @@ export default function PreferencesPage() {
         </Group>
 
         <Group title="This device">
-          <Row label="Sounds" sub="Quiet sounds when you open a menu, read a chart, add a photo, save a fill-up or delete something. Nothing plays on its own. Kept on this device.">
+          <Row label="Sounds" sub="Quiet sounds when you open a menu, flip a switch, read a chart, add a photo, save a fill-up or delete something. Nothing plays on its own. Kept on this device.">
             <Switch checked={sounds} onCheckedChange={(v) => { setSoundsEnabled(v); if (v) play("ding"); }} aria-label="Sounds" />
           </Row>
         </Group>
