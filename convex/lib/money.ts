@@ -17,17 +17,33 @@ export function currencyDecimals(code: string): number {
 }
 
 /**
- * "12,50" typed on a keyboard whose decimal key is a comma means 12.50, not 1250: a lone comma
- * followed by one or two digits is the decimal mark. "1,250" (three digits) stays a thousands group.
+ * Whether a lone comma in an amount of this currency is its decimal mark whatever follows it. With three decimals it is:
+ * "101,000" is 101 dinars as Tunisia writes them, and read as a thousands group it was saved as 101,000 dinars.
+ * Not the Iraqi dinar, which has its three decimals on paper only: a bill there is "25,000", in thousands.
  */
-export function normalizeDecimal(text: string): string {
+export const commaIsDecimal = (currency: string) => currencyDecimals(currency) === 3 && currency.toUpperCase() !== "IQD";
+
+/**
+ * A typed number with a point for its decimal mark. "12,50" typed on a keyboard whose decimal key is a comma means
+ * 12.50, not 1250: a lone comma followed by one or two digits is the decimal mark. "1,250" (three digits) stays a
+ * thousands group, unless there are no thousands for it to set off: nothing but a zero stands before it ("0,859"),
+ * or `decimal`, when the caller knows the number is not in thousands (an amount in dinars, litres of fuel). Then a
+ * lone comma is the decimal mark whatever follows. A comma after thousands set off by points is one too: "1.250,5"
+ * is 1250.5.
+ */
+export function normalizeDecimal(text: string, decimal = false): string {
   const t = text.trim();
-  return !t.includes(".") && /^[^,]*,\d{1,2}$/.test(t) ? t.replace(",", ".") : t;
+  if (/^[^\d,]*\d{1,3}(\.\d{3})+,\d*$/.test(t)) return t.replace(/\./g, "").replace(",", ".");
+  const lone = decimal || !/[1-9]/.test(t.split(",")[0]) ? /^[^,]*,\d*$/ : /^[^,]*,\d{1,2}$/;
+  return !t.includes(".") && lone.test(t) ? t.replace(",", ".") : t;
 }
+
+/** A typed amount down to its digits, a point and a leading minus: thousands commas, spaces and a symbol before it dropped. */
+const plain = (text: string, currency: string) => normalizeDecimal(text, commaIsDecimal(currency)).replace(/[,\s]/g, "").replace(/^[^\d.-]+/, "");
 
 /** "12.34" -> 1234 for a 2-decimal currency. Returns null on bad input. */
 export function parseMoney(text: string, currency: string): number | null {
-  const cleaned = normalizeDecimal(text).replace(/[,\s]/g, "").replace(/^[^\d.-]+/, "");
+  const cleaned = plain(text, currency);
   if (cleaned === "" || cleaned === "-" || cleaned === ".") return null;
   if (!/^-?\d*(\.\d*)?$/.test(cleaned)) return null;
   const decimals = currencyDecimals(currency);
@@ -39,6 +55,17 @@ export function parseMoney(text: string, currency: string): number | null {
   const minor = whole * 10 ** decimals + frac;
   if (!Number.isSafeInteger(minor)) return null;
   return negative ? -minor : minor;
+}
+
+/**
+ * What to tell a rider whose typed amount `parseMoney` took nothing from because it has more decimals than its
+ * currency: "1500.5" in yen, "1.200" in rupees. Null when that is not what is wrong with it.
+ */
+export function decimalsError(text: string, currency: string): string | null {
+  const decimals = currencyDecimals(currency);
+  const typed = /^-?\d*\.(\d+)$/.exec(plain(text, currency))?.[1].length ?? 0;
+  if (typed <= decimals) return null;
+  return `An amount in ${currency} has ${decimals ? `${decimals === 2 ? "two" : "three"} decimals at most` : "no decimals"}`;
 }
 
 /** 1234 -> "12.34" (no symbol). */

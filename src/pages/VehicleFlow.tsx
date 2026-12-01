@@ -119,7 +119,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const ownColour = !!d.color && !PAINTS.some(([hex]) => hex === d.color);
 
   const num = (s: string) => (s.trim() ? Number(s) : undefined);
-  const cc = num(d.cc), tank = num(normalizeDecimal(d.tank)), year = num(d.year);
+  const cc = num(d.cc), tank = num(normalizeDecimal(d.tank, true)), year = num(d.year);
   const bad = {
     cc: cc !== undefined && !(Number.isInteger(cc) && cc >= 1 && cc <= 20_000),
     tank: tank !== undefined && !(tank > 0 && tank <= 1000),
