@@ -22,7 +22,8 @@ const ARABIC_MARKS = new RegExp(`[${String.fromCodePoint(0x66b, 0x66c)}]`, "g");
 /**
  * A typed number in Latin digits. A keyboard set to Arabic, Persian, Bangla or Marathi may type the digits of its own
  * script where another types "1.200": each is read as the digit it is, whatever the script (Unicode keeps a script's ten
- * in a row, zero first), and the Arabic decimal and thousands marks as "." and ",". Nothing else is changed.
+ * in a row, zero first), and the Arabic decimal mark as ".". The Arabic thousands mark is dropped: it sets off thousands
+ * and nothing else, where a comma put in its place could be read as a decimal mark. Nothing else is changed.
  */
 export function latinDigits(text: string): string {
   return text
@@ -32,7 +33,7 @@ export function latinDigits(text: string): string {
       while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
       return String((at - zero) % 10);
     })
-    .replace(ARABIC_MARKS, (mark) => (mark.codePointAt(0) === 0x66b ? "." : ","));
+    .replace(ARABIC_MARKS, (mark) => (mark.codePointAt(0) === 0x66b ? "." : ""));
 }
 
 /**

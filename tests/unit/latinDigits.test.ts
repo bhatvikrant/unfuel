@@ -9,14 +9,14 @@ const DECIMAL = String.fromCodePoint(0x66b), THOUSANDS = String.fromCodePoint(0x
 /** A number as a keyboard of that script types it: the same text, each Latin digit swapped for the script's. */
 const typed = (zero: number, text: string) => text.replace(/\d/g, (d) => String.fromCodePoint(zero + Number(d)));
 
-test("a digit typed in another script is the digit it is, and the Arabic marks are a point and a comma", () => {
+test("a digit typed in another script is the digit it is, the Arabic decimal mark is a point, and the Arabic thousands mark is dropped", () => {
   expect(latinDigits(typed(ARABIC, "0123456789"))).toBe("0123456789");
   expect(latinDigits(typed(PERSIAN, "0123456789"))).toBe("0123456789");
   expect(latinDigits(typed(DEVANAGARI, "0123456789"))).toBe("0123456789");
   expect(latinDigits(typed(BANGLA, "0123456789"))).toBe("0123456789");
   // full-width digits, as a Japanese keyboard types them
   expect(latinDigits(typed(FULL_WIDTH, "2400"))).toBe("2400");
-  expect(latinDigits(`${typed(ARABIC, "1")}${THOUSANDS}${typed(ARABIC, "234")}${DECIMAL}${typed(ARABIC, "500")}`)).toBe("1,234.500");
+  expect(latinDigits(`${typed(ARABIC, "1")}${THOUSANDS}${typed(ARABIC, "234")}${DECIMAL}${typed(ARABIC, "500")}`)).toBe("1234.500");
   // Latin digits, and everything that is not a digit, are left as typed
   expect(latinDigits("₹1,250.5 km -3")).toBe("₹1,250.5 km -3");
   expect(latinDigits("")).toBe("");
@@ -46,6 +46,10 @@ test("the boxes read a number typed in another script's digits as the number it 
   expect(parseMoney(`${typed(PERSIAN, "1")}${THOUSANDS}${typed(PERSIAN, "234")}${DECIMAL}${typed(PERSIAN, "50")}`, "INR")).toBe(123_450);
   expect(parseMoney(typed(BANGLA, "1200.50"), "INR")).toBe(120_050);
   expect(parseMoney(typed(DEVANAGARI, "6000"), "INR")).toBe(600_000);
+  // the Arabic thousands mark sets off thousands and is never a decimal mark, as a comma in its place can be:
+  // 1,250 dinars is 1250 dinars (#54 reads a lone comma under dinars as the decimal mark), and "12" "50" is 1250, not 12.50
+  expect(parseMoney(`${typed(ARABIC, "1")}${THOUSANDS}${typed(ARABIC, "250")}`, "KWD")).toBe(1_250_000);
+  expect(parseMoney(`${typed(ARABIC, "12")}${THOUSANDS}${typed(ARABIC, "50")}`, "INR")).toBe(125_000);
   // fuel and the odometer
   expect(num(`${typed(ARABIC, "14")}${DECIMAL}${typed(ARABIC, "1")}`)).toBe(14.1);
   expect(num(typed(DEVANAGARI, "12410"))).toBe(12_410);
