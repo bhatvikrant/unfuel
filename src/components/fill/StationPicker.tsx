@@ -21,6 +21,7 @@ import { useFocusBack } from "@/lib/focus";
 import { errorText } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { currentPosition, locationGranted } from "@/lib/location";
+import { play } from "@/lib/sound";
 
 const token = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}${Math.random()}`).replace(/[^A-Za-z0-9]/g, "").slice(0, 32);
 const metres = (m?: number) => (m === undefined ? "" : m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`);
@@ -145,7 +146,7 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
   return (
     <>
       <div className="flex min-w-0 items-center gap-1">
-        <Button type="button" variant="outline" className="h-9 min-w-0 flex-1 justify-start px-3 font-normal pointer-coarse:after:-right-[3px]" onClick={(e) => { byKey.current = e.detail === 0; setOpen(true); }}>
+        <Button type="button" variant="outline" className="h-9 min-w-0 flex-1 justify-start px-3 font-normal pointer-coarse:after:-right-[3px]" onClick={(e) => { byKey.current = e.detail === 0; play("tock"); setOpen(true); }}>
           <MapPin className="size-4 shrink-0 text-muted-foreground" />
           <span className={current ? "truncate" : "truncate text-muted-foreground"}>{current ? stationName(current) : "Choose the fuel station"}</span>
         </Button>

@@ -16,6 +16,7 @@ import { cn } from "cn"
 import { Command as CommandPrimitive } from "cmdk"
 import { Popover as PopoverPrimitive } from "radix-ui"
 import { CheckIcon, ChevronDownIcon, SearchIcon } from "lucide-react"
+import { play } from "@/lib/sound"
 
 /** Lists at least this long get a search box; a 2-4 option list doesn't need one. */
 const SEARCH_THRESHOLD = 6
@@ -117,7 +118,7 @@ function Select({
 
   return (
     <SelectContext.Provider value={ctx}>
-      <PopoverPrimitive.Root open={open && !disabled} onOpenChange={setOpen} modal>
+      <PopoverPrimitive.Root open={open && !disabled} onOpenChange={(o) => { if (o) play("tock"); setOpen(o) }} modal>
         {children}
       </PopoverPrimitive.Root>
     </SelectContext.Provider>
