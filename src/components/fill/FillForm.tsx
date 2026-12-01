@@ -4,7 +4,7 @@
  * per litre are three views of two numbers: type any two and the third is worked out.
  */
 import { useCallback, useState, type ReactNode } from "react";
-import { normalizeDecimal, parseMoney, minorToDecimalString } from "@convex/lib/money";
+import { parseMoney, minorToDecimalString } from "@convex/lib/money";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -12,54 +12,13 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { vehicleByPlate, type DeviceRead } from "@/lib/deviceRead";
 import { UNIT, type Fuel } from "@/lib/format";
-import type { Fill, Vehicle } from "@/lib/fuel";
+import type { Vehicle } from "@/lib/fuel";
 import { cn } from "@/lib/utils";
+import { num, priceDigits, trim, withSum, type FormState, type Sum } from "./form";
 import { StationPicker } from "./StationPicker";
 
-type Sum = "amount" | "quantity" | "price";
-export type FormState = {
-  vehicleId: string;
-  date: string;
-  time: string;
-  odometer: string;
-  amount: string;
-  quantity: string;
-  price: string;
-  /** Which of the three was worked out from the other two, and so follows them. */
-  derived: Sum | null;
-  fullTank: boolean;
-  missedBefore: boolean;
-  note: string;
-  stationId: string | null;
-};
-
-const num = (text: string) => { const n = Number(normalizeDecimal(text).replace(/[,\s]/g, "")); return text.trim() && Number.isFinite(n) && n > 0 ? n : null; };
-const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
-
-export function blankForm(vehicleId: string, date: string, time: string, fullTank: boolean): FormState {
-  return { vehicleId, date, time, odometer: "", amount: "", quantity: "", price: "", derived: "price", fullTank, missedBefore: false, note: "", stationId: null };
-}
-
-export function formOf(f: Fill): FormState {
-  const amount = f.amountMinor ? minorToDecimalString(f.amountMinor, f.currency) : "";
-  const quantity = f.quantityMilli ? trim(f.quantityMilli / 1000, 3) : "";
-  return {
-    vehicleId: f.vehicleId, date: f.date, time: f.time ?? "", odometer: f.odometerM === undefined ? "" : trim(f.odometerM / 1000, 1),
-    amount, quantity, price: amount && quantity ? trim(Number(amount) / Number(quantity), 2) : "", derived: "price",
-    fullTank: f.fullTank, missedBefore: f.missedBefore, note: f.note ?? "", stationId: f.stationId ?? null,
-  };
-}
-
-/** One of the three numbers typed: the one that was worked out (or, failing that, the emptiest) follows the other two. */
-function withSum(s: FormState, field: Sum, text: string): FormState {
-  const next = { ...s, [field]: text };
-  const others = (["amount", "quantity", "price"] as const).filter((k) => k !== field);
-  const target = s.derived && s.derived !== field ? s.derived : others.find((k) => !next[k].trim()) ?? null;
-  if (!target) return { ...next, derived: s.derived === field ? null : s.derived };
-  const a = num(next.amount), q = num(next.quantity), p = num(next.price);
-  const value = target === "price" ? (a && q ? trim(a / q, 2) : "") : target === "quantity" ? (a && p ? trim(a / p, 3) : "") : q && p ? trim(q * p, 2) : "";
-  return { ...next, [target]: value, derived: target };
-}
+// the form's state and its sum are in form.ts, which loads with no page: the pages take them from here as before
+export { blankForm, formOf, type FormState } from "./form";
 
 /** The form with what the device read off the photos put in: the rider checks it before anything is saved. */
 export function withRead(s: FormState, r: DeviceRead, currency: string, vehicles: Vehicle[]): FormState {
@@ -72,10 +31,11 @@ export function withRead(s: FormState, r: DeviceRead, currency: string, vehicles
     quantity: r.quantityMilli ? String(r.quantityMilli / 1000) : s.quantity,
   };
   const a = num(next.amount), q = num(next.quantity);
-  return a && q ? { ...next, price: trim(a / q, 2), derived: "price" } : next;
+  return a && q ? { ...next, price: trim(a / q, priceDigits(currency)), derived: "price" } : next;
 }
 
-export type FillValues = { vehicleId: string; date: string; time?: string; odometerM?: number; amountMinor: number; quantityMilli: number; fullTank: boolean; missedBefore: boolean; note?: string; stationId: string | null };
+/** `currency` is the one the amount was typed in: it goes to the server with the amount, which may take it much later (src/offline/). */
+export type FillValues = { vehicleId: string; date: string; time?: string; odometerM?: number; amountMinor: number; currency: string; quantityMilli: number; fullTank: boolean; missedBefore: boolean; note?: string; stationId: string | null };
 
 /** The form as the server takes it, or a sentence saying what is missing. */
 export function readForm(s: FormState, currency: string): { values: FillValues } | { error: string } {
@@ -90,16 +50,17 @@ export function readForm(s: FormState, currency: string): { values: FillValues }
     values: {
       vehicleId: s.vehicleId, date: s.date, time: /^\d{2}:\d{2}$/.test(s.time) ? s.time : undefined,
       odometerM: odo === undefined ? undefined : Math.round(odo * 1000),
-      amountMinor, quantityMilli: Math.round(q * 1000),
+      amountMinor, currency, quantityMilli: Math.round(q * 1000),
       fullTank: s.fullTank, missedBefore: s.missedBefore, note: s.note.trim() || undefined, stationId: s.stationId,
     },
   };
 }
 
-export function useFillForm(initial: FormState) {
+/** `currency` is the one the form's amount is typed and read in (`readForm`): what the form works out is rounded for it. */
+export function useFillForm(initial: FormState, currency: string) {
   const [form, setForm] = useState(initial);
   const set = useCallback(<K extends keyof FormState>(key: K, value: FormState[K]) => setForm((s) => ({ ...s, [key]: value })), []);
-  const setSum = useCallback((field: Sum, text: string) => setForm((s) => withSum(s, field, text)), []);
+  const setSum = useCallback((field: Sum, text: string) => setForm((s) => withSum(s, field, text, currency)), [currency]);
   return { form, set, setSum, setForm };
 }
 

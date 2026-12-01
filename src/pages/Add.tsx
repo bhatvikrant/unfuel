@@ -52,18 +52,20 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
   const createManual = useMutation(api.fillUps.createManual);
 
   const old = (failed?.op.args ?? {}) as Record<string, never>;
+  // a fill-up being fixed is read and saved in the currency it was typed in, which its op kept (src/offline/specs.ts), whatever the rider's is by now
+  const currency = (failed?.op.extra?.currency as string | undefined) ?? fuel.currency;
   const initial: FormState = useMemo(() => {
     const blank = blankForm(old.vehicleId ?? fuel.vehicle!._id, old.date ?? todayISO(), old.time ?? timeHHmm(), old.fullTank ?? fuel.settings?.fullTankDefault ?? false);
     if (!failed) return blank;
     return {
       ...blank, missedBefore: !!old.missedBefore, note: old.note ?? "", stationId: old.stationId ?? null,
       odometer: old.odometerM === undefined ? "" : String(old.odometerM / 1000),
-      amount: old.amountMinor ? minorToDecimalString(old.amountMinor, fuel.currency) : "",
+      amount: old.amountMinor ? minorToDecimalString(old.amountMinor, currency) : "",
       quantity: old.quantityMilli ? String(old.quantityMilli / 1000) : "",
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const form = useFillForm(initial);
+  const form = useFillForm(initial, currency);
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [place, setPlace] = useState<Place | null>(old.lat !== undefined ? { lat: old.lat, lng: old.lng, accuracyM: old.accuracyM, locationSource: "device", locatedOn: old.locatedOn } : null);
   const [step, setStep] = useState<"pick" | "reading" | "form">(failed ? "form" : "pick");
@@ -151,16 +153,16 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
   async function readHere() {
     setStep("reading");
     const r = await readOnDevice(photos.map((p) => p.original), {
-      today: todayISO(), currency: fuel.currency,
+      today: todayISO(), currency,
       around: (bill) => odometersAround(fuel.allFills, vehicleByPlate(fuel.vehicles, bill.vehicleNo)?._id ?? form.form.vehicleId, bill.date ?? form.form.date),
     });
     setRead(r);
-    form.setForm((s) => withRead(s, r, fuel.currency, fuel.vehicles));
+    form.setForm((s) => withRead(s, r, currency, fuel.vehicles));
     setStep("form");
   }
 
   async function saveTyped() {
-    const parsed = readForm(form.form, fuel.currency);
+    const parsed = readForm(form.form, currency);
     if ("error" in parsed) { toast.error(parsed.error); return; }
     const by = document.activeElement;
     setSaving(true);
@@ -250,7 +252,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
                 {warnings.map((w) => <li key={w} className="flex gap-2"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{ISSUES[w]}</li>)}
               </ul>
             ) : null}
-            <FillFields api={form} currencySymbol={currencySymbol(fuel.currency)} fuel={onForm?.fuelType ?? fuel.fuel} vehicles={fuel.vehicles} filled={read ? marksOf(read, fuel.vehicles) : []} at={place}
+            <FillFields api={form} currencySymbol={currencySymbol(currency)} fuel={onForm?.fuelType ?? fuel.fuel} vehicles={fuel.vehicles} filled={read ? marksOf(read, fuel.vehicles) : []} at={place}
               prevPrice={last ? pricePerUnit(last.amountMinor!, last.quantityMilli!, last.currency, fuel.fuel) : undefined} />
             {!photos.length ? <PhotoButtons quiet count={0} onFiles={(f) => void onFiles(f)} busy={adding || saving} /> : null}
             {where}

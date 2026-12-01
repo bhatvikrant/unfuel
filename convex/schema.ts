@@ -38,6 +38,12 @@ export default defineSchema({
   settings: defineTable({
     userId: v.id("users"),
     currency: v.string(),
+    /**
+     * The rider has said which currency they pay in: at the question (settings.chooseCurrency), or under More.
+     * Until then, and while the account holds no amount, the app asks (src/components/CurrencyAsk.tsx). An account
+     * from before the question has none: it was handed rupees.
+     */
+    currencyChosen: v.optional(v.boolean()),
     efficiencyUnit: v.union(v.literal("km/l"), v.literal("l/100km")),
     theme: v.union(v.literal("system"), v.literal("light"), v.literal("dark")),
     currentVehicleId: v.optional(v.id("vehicles")),
@@ -67,8 +73,14 @@ export default defineSchema({
     plate: v.optional(v.string()),
     engineCc: v.optional(v.number()),
     year: v.optional(v.number()),
-    /** What the rider means to spend on this vehicle's fuel in a month: minor units of the account's currency. */
+    /**
+     * What the rider means to spend on this vehicle's fuel in a month, in minor units of `budgetCurrency`:
+     * the rider's currency when it was set. It is compared with nothing while the rider is in another.
+     * A budget set before budgets carried a currency has none: it is an amount of the account's, and
+     * settings.changeCurrency says so on it before the account moves to another.
+     */
     budgetMinor: v.optional(v.number()),
+    budgetCurrency: v.optional(v.string()),
     order: v.number(),
     deletedAt: v.optional(v.number()),
   }).index("by_userId", ["userId"]),

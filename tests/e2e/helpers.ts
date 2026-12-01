@@ -1,23 +1,44 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 /** A 1×1 PNG: enough of a photo for the upload path. */
 export const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
 
 /**
- * Sign up a fresh account through the test-only password provider (convex/auth.ts: local
- * deployments with E2E_AUTH=1 only; src/pages/Landing.tsx exposes the hook in dev builds).
+ * A fresh account through the test-only password provider (convex/auth.ts: local deployments with
+ * E2E_AUTH=1 only; src/pages/Landing.tsx exposes the hook in dev builds), or the same one again
+ * on another device (`flow` "signIn"). Ends on whatever the app shows that rider first.
  */
-export async function signUp(page: Page, email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@unfuel.test`): Promise<string> {
+export async function signIn(page: Page, email = `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@unfuel.test`, flow: "signUp" | "signIn" = "signUp"): Promise<string> {
   await page.goto("/");
   await page.waitForFunction(() => typeof window.__e2eSignIn === "function");
-  await page.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signUp", name: "E2E Rider" }), email);
+  await page.evaluate(([e, f]) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: f, name: "E2E Rider" }), [email, flow]);
+  return email;
+}
+
+/**
+ * Sign up a fresh account and take it through its first vehicle. The suite's browser is in India
+ * (playwright.config.ts), so the step the vehicle ends on is already answered with rupees.
+ */
+export async function signUp(page: Page, email?: string): Promise<string> {
+  email = await signIn(page, email);
   // a new account is asked for its vehicle before anything else: take every step as it comes
   await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
-  for (let i = 0; i < 5; i++) await page.getByRole("button", { name: "Continue" }).click();
+  for (let i = 0; i < 6; i++) await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("combobox", { name: "Currency" })).toHaveText("INR · Indian Rupee");
   await page.getByRole("button", { name: "Add vehicle" }).click();
   await page.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
   return email;
+}
+
+/** Another of the rider's devices: a browser window of its own, signed in to the same account. */
+export async function otherDevice(browser: Browser, email: string): Promise<Page> {
+  const page = await (await browser.newContext()).newPage();
+  await page.goto("/");
+  await page.waitForFunction(() => typeof window.__e2eSignIn === "function");
+  await page.evaluate((e) => window.__e2eSignIn!({ email: e, password: "e2e-password-1", flow: "signIn" }), email);
+  await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
+  return page;
 }
 
 export type Typed = { date: string; amount: string; fuel: string; odometer?: string; note?: string; photo?: boolean };
@@ -36,8 +57,29 @@ export async function addTyped(page: Page, f: Typed) {
   await expect(page).toHaveURL("/");
 }
 
+/** The rider's currency as the server last told this device (src/offline/store.ts keeps each query's answer). */
+export const keptCurrency = (page: Page) => page.evaluate(() => new Promise<string | undefined>((resolve) => {
+  const open = indexedDB.open("unfuel-offline");
+  open.onerror = () => resolve(undefined);
+  open.onsuccess = () => {
+    const all = open.result.transaction("queries", "readonly").objectStore("queries").getAll();
+    all.onsuccess = () => { resolve((all.result as { name: string; value?: { currency?: string } }[]).find((q) => q.name === "settings:get")?.value?.currency); open.result.close(); };
+    all.onerror = () => { resolve(undefined); open.result.close(); };
+  };
+}));
+
+/**
+ * After a currency is picked under More. With amounts in the one left behind, the app asks what becomes of them
+ * (tests/e2e/currency-change.spec.ts): here they are kept as they are. With none it asks nothing, and the box shows `code`.
+ */
+export async function keepAmounts(page: Page, code: string) {
+  const keep = page.getByRole("alertdialog").getByRole("button", { name: /^Keep (it|them) in / });
+  await expect(page.getByRole("combobox", { name: "Currency" }).filter({ hasText: code }).or(keep)).toBeVisible();
+  if (await keep.isVisible()) await keep.click();
+}
+
 /** Rows of a table in the device's offline store (src/offline/db.ts). */
-export const idbCount = (page: Page, store: "outbox" | "blobs") => page.evaluate((s) => new Promise<number>((resolve) => {
+export const idbCount = (page: Page, store: "queries" | "outbox" | "blobs") => page.evaluate((s) => new Promise<number>((resolve) => {
   const open = indexedDB.open("unfuel-offline");
   open.onsuccess = () => {
     const count = open.result.transaction(s, "readonly").objectStore(s).count();

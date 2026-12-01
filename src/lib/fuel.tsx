@@ -9,12 +9,14 @@ import { brandFigures, dip, facts, headline, lowTank, months, nextFill, reaches,
 import { stationBrand } from "@convex/lib/stations";
 import { dues } from "@convex/lib/upkeep";
 import { useQuery } from "./convex";
+import { leftOutText } from "./format";
 import type { LocalFill, Settings, Station, Vehicle } from "@/offline/overlay";
+import { currencyOpen } from "@/lib/firstCurrency";
 
 export type { LocalFill as Fill, Station, Vehicle, Settings };
 
 const toMileage = (f: LocalFill): MileageFill => ({
-  id: f._id, date: f.date, time: f.time, odometerM: f.odometerM, quantityMilli: f.quantityMilli ?? 0, amountMinor: f.amountMinor ?? 0,
+  id: f._id, date: f.date, time: f.time, odometerM: f.odometerM, quantityMilli: f.quantityMilli ?? 0, amountMinor: f.amountMinor ?? 0, currency: f.currency,
   fullTank: f.fullTank, missedBefore: f.missedBefore, stationId: f.stationId, createdAt: f._creationTime,
 });
 
@@ -34,6 +36,7 @@ function useCompute() {
     const fills = [...mine].sort((a, b) => b.date.localeCompare(a.date) || (b.time ?? "").localeCompare(a.time ?? "") || b._creationTime - a._creationTime);
     const done = fills.filter((f) => f.status === "done").map(toMileage);
     const list = stretches(done);
+    const currency = settings?.currency ?? "INR";
     const stationById = new Map((stations ?? []).map((s) => [s._id as string, s]));
     // newest first, as the fill-ups are
     const upkeep = (allUpkeep ?? []).filter((u) => vehicle && u.vehicleId === vehicle._id).sort((a, b) => b.date.localeCompare(a.date) || b._creationTime - a._creationTime);
@@ -44,12 +47,14 @@ function useCompute() {
       upkeepReady: allUpkeep !== undefined,
       me: me ?? null,
       settings,
+      /** The account is still to be asked its currency (components/CurrencyAsk.tsx). Undefined until that is known: the shell waits, so the question never arrives over a screen in use. */
+      currencyOpen: currencyOpen(settings, allFills ?? [], allUpkeep, vehicles ?? []),
       vehicles: vehicles ?? [],
       vehicle,
       stations: stations ?? [],
       stationById,
       allFills: allFills ?? [],
-      /** Every vehicle's upkeep entries: whether one is still there at all (`upkeep` below is the current vehicle's). */
+      /** Every vehicle's upkeep entries: whether one is still there at all, and what a change of currency asks about (`upkeep` below is the current vehicle's). */
       allUpkeep: allUpkeep ?? [],
       /** The current vehicle's fill-ups, newest first, whatever their state. */
       fills,
@@ -57,6 +62,15 @@ function useCompute() {
       pending: (allFills ?? []).filter((f) => f.status !== "done"),
       done,
       stretches: list,
+      /**
+       * The complete fill-ups, and the stretches, paid for in the rider's currency. A rate or an average is in one currency,
+       * so these are all a cost per km, a price or a monthly cost counts; a sum gives a figure for each currency instead
+       * (moneyTotals), and a screen says what its cost figures left out (`leftOut` below).
+       */
+      paid: done.filter((f) => f.currency === currency),
+      costed: list.filter((s) => s.currency === currency),
+      /** The sentence for what the cost figures of a screen left out of these fill-ups and upkeep entries, or nothing. */
+      leftOut: (fills: { currency: string }[], entries?: { currency: string }[]) => leftOutText(currency, fills, entries),
       /** The stretch that ended at a fill-up, by the fill-up's id. */
       stretchOf: new Map<string, Stretch>(list.map((s) => [s.id, s])),
       headline: headline(list),
@@ -68,11 +82,16 @@ function useCompute() {
       dues: dues(upkeep, (odometerM) => reaches(done, list, odometerM)),
       /** The day the next fill-up is likely, "YYYY-MM-DD". */
       next: nextFill(done),
-      months: months(done, list),
-      facts: facts(done, list),
-      stationFigures: stationFigures(done, list),
-      brandFigures: brandFigures(done, list, (id) => { const s = stationById.get(id); return s && stationBrand(s); }),
-      currency: settings?.currency ?? "INR",
+      months: months(done, list, currency),
+      facts: facts(done, list, currency),
+      stationFigures: stationFigures(done, list, currency),
+      brandFigures: brandFigures(done, list, (id) => { const s = stationById.get(id); return s && stationBrand(s); }, currency),
+      /**
+       * The current vehicle's monthly fuel budget, when it is in the rider's currency: one set in another is compared with nothing.
+       * shortcut: a budget set before budgets carried a currency reads as the new one's on a device that changed currency offline, until it syncs (settings.changeCurrency marks it then).
+       */
+      budget: vehicle?.budgetMinor && (vehicle.budgetCurrency ?? currency) === currency ? vehicle.budgetMinor : undefined,
+      currency,
       unit: settings?.efficiencyUnit ?? "km/l",
       fuel: vehicle?.fuelType ?? "petrol",
     };
