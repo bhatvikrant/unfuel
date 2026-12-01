@@ -45,7 +45,7 @@ function Shell() {
   useUsage();
 
   // screens with a header name themselves (PageHeader); Home has none
-  useEffect(() => { if (pathname === "/") document.title = "Unfuel"; }, [pathname]);
+  useEffect(() => { if (pathname === "/") document.title = "UnFuel"; }, [pathname]);
 
   // The rider's theme and style, once their settings are known (the device's last theme painted before
   // that): set before the paint, so the first screen is never seen in the stock look. Signing out puts

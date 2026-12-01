@@ -42,7 +42,7 @@ const unmoneyHosts = () => (env.UNMONEY_HOSTS ?? "brilliant-cheetah-609.convex.s
 /**
  * `https://<an UnMoney host>/unfuel/<token>`, or an error saying what is wrong with it. Plain http is
  * taken only for this machine's own address and only when UNMONEY_HOSTS lists it: that is a local
- * UnMoney beside a local Unfuel, for testing the two together. A cloud deployment never lists one.
+ * UnMoney beside a local UnFuel, for testing the two together. A cloud deployment never lists one.
  */
 export function checkUnmoneyUrl(text: string): string {
   let url: URL;

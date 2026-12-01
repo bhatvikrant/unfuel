@@ -1,5 +1,5 @@
 /**
- * The superadmin dashboard (/admin): who uses Unfuel, how much, on what, what AI reading costs and
+ * The superadmin dashboard (/admin): who uses UnFuel, how much, on what, what AI reading costs and
  * how well it reads, and who has it. Only the superadmin reaches this page (App.tsx) or its data
  * (convex/admin.ts), and its code is a chunk of its own that nobody else downloads. Filters live in
  * the address, so a view can be bookmarked. Modelled on UnMoney's dashboard.
@@ -366,7 +366,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
     devices: (
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="Platforms" hint={`Devices used in the last ${periodLabel}`}><BarList items={tally(m.activeDevices, (d) => d.os)} of={m.activeDevices.length} /></Card>
-        <Card title="Installed or browser" hint="How each device opens Unfuel">
+        <Card title="Installed or browser" hint="How each device opens UnFuel">
           <Group title="Opens as"><BarList items={tally(m.activeDevices, (d) => (d.standalone ? "Installed app" : "Browser tab"))} of={m.activeDevices.length} /></Group>
           <Group title="Device type"><BarList items={tally(m.activeDevices, (d) => capital(d.formFactor))} of={m.activeDevices.length} color={SLOT(1)} /></Group>
         </Card>

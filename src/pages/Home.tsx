@@ -114,7 +114,7 @@ export default function HomePage() {
               </button>
             </VehicleMenu>
           </h1>
-        ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "Unfuel"}</h1>}
+        ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "UnFuel"}</h1>}
         {/*
           One line wherever it fits. A date outside this year carries its year, and on a 320px phone the line then has no room
           ("…next around 12 Jan 20…"): the forecast goes onto a second line. The text can break before its dot and nowhere
