@@ -15,6 +15,7 @@ const sections: { title: string; body: string[] }[] = [
     "Convex stores the data and runs the app’s server. Vercel serves the app.",
     "Google signs you in. Google Maps Platform is asked for the fuel stations near a fill-up: it is sent the fill-up’s coordinates and the station name on the bill, and nothing that identifies you.",
     "Anthropic reads your photos if AI reading is switched on for your account. The photos are sent to its Claude model to be read and are not used by Unfuel for anything else. With AI reading off, photos are read on your own device and sent to nobody to be read.",
+    "A photo or PDF of a vehicle’s papers that you choose to have read, to fill in the vehicle, is sent to Claude whether AI reading is on or off. Only the vehicle’s details are read from it, and the file is not kept.",
     "UnMoney receives a fill-up’s amount, date and description only if you connect it and send one.",
     "The person who runs Unfuel can see who has an account and how the app is used, as counts. To fix wrong readings, they can also open the photos and the reading of an AI read that failed or that you corrected. They do not see the rest of your log.",
   ] },

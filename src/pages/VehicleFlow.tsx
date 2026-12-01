@@ -265,8 +265,8 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                   </div>
                 ) : null}
 
-                {/* only where AI reading is on for the account (convex/users.ts me) */}
-                {step === 0 && f.me?.ai ? (
+                {/* for every account, while the deployment has Claude to read with (convex/users.ts me) */}
+                {step === 0 && f.me?.docs ? (
                   <div className="space-y-2">
                     <input ref={papers} type="file" accept="image/*,application/pdf" className="hidden" data-testid="papers-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void readPapers(file); }} />
                     <Button type="button" variant="outline" className="h-11 w-full gap-2 text-base pointer-coarse:after:-inset-y-1" disabled={reading} aria-busy={reading} onClick={() => papers.current?.click()}>
