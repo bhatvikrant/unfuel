@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { brandFigures, costPerKm, dip, facts, headline, kmPerUnit, lowTank, milestone, months, nextFill, priceChange, reaches, reserve, running, stationFigures, stretchDays, stretches, total, years, type Fill } from "@convex/lib/mileage";
+import { brandFigures, costPerKm, dip, facts, headline, kmPerUnit, litresPrinted, lowTank, milestone, months, nextFill, priceChange, reaches, reserve, running, stationFigures, stretchDays, stretches, total, years, type Fill } from "@convex/lib/mileage";
 import { stationBrand } from "@convex/lib/stations";
 
 let n = 0;
@@ -220,6 +220,56 @@ test("a figure that was cut off, not rounded, is no change of price: the litres 
   expect(priceChange(dropped)).toBeNull();
   // what it gives up: 1% on ₹200 bills, 1.93 L then 1.91 L, was told and is not proved now, for a cut 1.91 may be 1.92
   expect(homeMove([bill("2026-11-17", 20000, 1.93), bill("2026-11-29", 20000, 1.91)])).toBe(0);
+});
+
+test("litres a read saw printed count to the pump's two decimals, where the same number typed counts to the decimals it shows", () => {
+  /** A bill whose litres are the ones a read of its photo saw (`litresPrinted`). */
+  const read = (date: string, amountMinor: number, litres: number, currency = "INR"): Fill => ({ ...bill(date, amountMinor, litres, currency), printed: true });
+  // ₹103.00 a litre, where ₹300 is 2.91 L; then ₹105.06, 2% dearer, where ₹200 is 1.90 L. Typed, 1.9 is 1.85 to 2 and proves nothing
+  const typed = [bill("2026-11-18", 30000, 2.91), bill("2026-11-29", 20000, 1.9)];
+  expect(homeMove(typed)).toBe(0);
+  expect(priceChange(typed)).toBeNull();
+  // read off the bill it is the pump's 1.90, 1.895 to 1.91: 1.4% is left after what the figures of both allow
+  const seen = [typed[0], read("2026-11-29", 20000, 1.9)];
+  expect(homeMove(seen)).toBeCloseTo(0.021, 3);
+  expect(priceChange(seen)).toMatchObject({ since: "2026-11-29", move: expect.closeTo(0.021, 3) });
+  // the fall, the read bill being the earlier one
+  expect(homeMove([read("2026-11-18", 20000, 1.9), bill("2026-11-29", 30000, 2.91)])).toBeCloseTo(-0.0206, 3);
+
+  // a whole number of litres: 2 L was ₹206 and is ₹210.12. Read, both are 2.00, 1.995 to 2.01; typed, or one of them typed, 2 is 1.5 to 3
+  expect(homeMove([read("2026-11-18", 20600, 2), read("2026-11-29", 21012, 2)])).toBeCloseTo(0.02, 3);
+  expect(homeMove([read("2026-11-18", 20600, 2), bill("2026-11-29", 21012, 2)])).toBe(0);
+  expect(homeMove([bill("2026-11-18", 20600, 2), read("2026-11-29", 21012, 2)])).toBe(0);
+
+  // one price, ₹103.50, is still no change: ₹300 is printed 2.90 L and ₹200 1.93 L; in Kuwait at 85 fils, 1.020 dinars is 12.00 L and 1.150 is 13.53 L
+  expect(homeMove([read("2026-11-18", 30000, 2.9), read("2026-11-29", 20000, 1.93)])).toBe(0);
+  expect(priceChange([read("2026-10-05", 1020, 12, "KWD"), read("2026-10-28", 1150, 13.53, "KWD"), read("2026-11-30", 1020, 12, "KWD")])).toBeNull();
+  // two decimals at least: a third one a read saw counts as it does typed. ₹1,000 for 9.432 L, then for 9.382 L, is 0.53% dearer with 0.52% left
+  expect(homeMove([read("2026-11-18", 100000, 9.432), read("2026-11-29", 100000, 9.382)])).toBeCloseTo(0.0053, 4);
+  expect(homeMove([bill("2026-11-18", 100000, 9.432), bill("2026-11-29", 100000, 9.382)])).toBeCloseTo(0.0053, 4);
+  // to two decimals the same pair proves nothing: 9.43 L, then 9.38 L
+  expect(homeMove([read("2026-11-18", 100000, 9.43), read("2026-11-29", 100000, 9.38)])).toBe(0);
+  // a figure a read saw may be a cut one too, and one that ends in a zero is still the pump's two decimals. ₹98.10 a litre
+  // at a pump that cuts: ₹50 is 0.5096 L, shown as 0.50, and ₹2,000 is 20.387 L, shown as 20.38. Read as rounded only,
+  // 0.50 was 0.505 L at the most and the two read "Fuel is 2% cheaper"; now it is 0.495 to 0.51
+  expect(homeMove([read("2026-11-18", 5000, 0.5), read("2026-11-29", 200000, 20.38)])).toBe(0);
+  expect(homeMove([read("2026-11-18", 200000, 20.38), read("2026-11-29", 5000, 0.5)])).toBe(0);
+});
+
+test("a fill-up's litres are printed ones when its read saw them and the rider has typed no other figure over it", () => {
+  // read on the device (src/pages/Add.tsx keeps the read's thousandths as text) and by AI (lib/fuelRead.ts keeps the litres)
+  expect(litresPrinted({ quantityMilli: 1900, read: { printed: { amountMinor: "20000", quantityMilli: "1900", date: "2026-11-29" } } })).toBe(true);
+  expect(litresPrinted({ quantityMilli: 1900, read: { printed: { amount: "200", quantity: "1.9", quantityUnit: "l", unitPrice: "105.06" } } })).toBe(true);
+  expect(litresPrinted({ quantityMilli: 9432, read: { printed: { quantity: "9.432" } } })).toBe(true);
+  // the read saw 1.94 L and the rider typed 1.9 over it, before saving or after: a rider's rounding again
+  expect(litresPrinted({ quantityMilli: 1900, read: { printed: { quantityMilli: "1940" } } })).toBe(false);
+  expect(litresPrinted({ quantityMilli: 1900, read: { printed: { quantity: "1.94" } } })).toBe(false);
+  // a read that saw no litres: AI worked them out from the amount and the price, or read nothing at all (AI off)
+  expect(litresPrinted({ quantityMilli: 1932, read: { printed: { amount: "200", unitPrice: "103.5" } } })).toBe(false);
+  expect(litresPrinted({ quantityMilli: 1900, read: { printed: {} } })).toBe(false);
+  // typed, and one still waiting for its figures
+  expect(litresPrinted({ quantityMilli: 1900 })).toBe(false);
+  expect(litresPrinted({ read: { printed: { quantity: "1.9" } } })).toBe(false);
 });
 
 test("since: a bill that cannot be told from today's price is taken to be at it", () => {

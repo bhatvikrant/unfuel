@@ -23,6 +23,8 @@ export type Fill = {
   time?: string;
   odometerM?: number;
   quantityMilli: number;
+  /** The litres are the ones a read of the fill-up's photos saw printed, unchanged since (`litresPrinted`): they count to a pump's two decimals at least (`priceSpan`). */
+  printed?: boolean;
   amountMinor: number;
   /** What `amountMinor` is an amount of. */
   currency: string;
@@ -220,6 +222,16 @@ const PRICE_MOVED = 0.005;
 const priced = (f?: Fill): f is Fill => !!f && f.quantityMilli > 0 && f.amountMinor > 0;
 const priceOf = (f: Fill) => f.amountMinor / (f.quantityMilli / 1000);
 /**
+ * Whether a fill-up's litres are the ones a read of its photos saw, and not the rider's: the read kept what it saw as text
+ * (`read.printed`: an AI read the litres, under `quantity`; a device read the thousandths, under `quantityMilli`), and the
+ * rider has typed no other figure over it, before saving or since. A device read may have worked its litres out from the
+ * amount and the printed price instead: those fix the price more closely still.
+ */
+export const litresPrinted = (f: { quantityMilli?: number; read?: { printed: Record<string, string> } }): boolean => {
+  const saw = f.read?.printed;
+  return !!f.quantityMilli && !!saw && (Number(saw.quantityMilli) === f.quantityMilli || Math.round(Number(saw.quantity) * 1000) === f.quantityMilli);
+};
+/**
  * The lowest and the highest price a fill-up's figures allow. A bill fixes its price only as closely as its figures are
  * written: the amount to the currency's smallest unit, the litres to their last decimal. A pump prints two, so ₹100 for
  * 0.97 L is anything from ₹102.04 to ₹103.63 a litre.
@@ -230,11 +242,11 @@ const priceOf = (f: Fill) => f.amountMinor / (f.quantityMilli / 1000);
  *
  * What is stored is a number, and 12.4 is what is kept of a pump's "12.40" and of a rider's short "12.4" alike. Each
  * bill is read by its own digits, the careful way: 12.4 is 12.35 to 12.5, and 2 is 1.5 to 3. So a rider is never told of
- * a change their own shortening made, and one bill in ten (a printed figure that ends in a zero) is read ten times too
- * loosely.
+ * a change their own shortening made, and one typed bill in ten (a printed figure that ends in a zero) is read ten times
+ * too loosely. Litres a read saw printed (`printed`) are nobody's shortening: 1.9 is then a pump's 1.90, 1.895 to 1.91.
  */
 function priceSpan(f: Fill): [low: number, high: number] {
-  const q = f.quantityMilli, half = (q % 10 ? 1 : q % 100 ? 10 : q % 1000 ? 100 : 1000) / 2;
+  const q = f.quantityMilli, half = (q % 10 ? 1 : q % 100 || f.printed ? 10 : q % 1000 ? 100 : 1000) / 2;
   return [(f.amountMinor - 0.5) / ((q + 2 * half) / 1000), (f.amountMinor + 0.5) / ((q - half) / 1000)];
 }
 /**

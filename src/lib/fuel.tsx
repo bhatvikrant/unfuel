@@ -5,7 +5,7 @@
  */
 import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
-import { brandFigures, dip, facts, headline, lowTank, months, nextFill, reaches, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
+import { brandFigures, dip, facts, headline, litresPrinted, lowTank, months, nextFill, reaches, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
 import { stationBrand } from "@convex/lib/stations";
 import { dues } from "@convex/lib/upkeep";
 import { hasVehicle } from "@convex/lib/vehicles";
@@ -17,7 +17,7 @@ import { currencyOpen } from "@/lib/firstCurrency";
 export type { LocalFill as Fill, Station, Vehicle, Settings };
 
 const toMileage = (f: LocalFill): MileageFill => ({
-  id: f._id, date: f.date, time: f.time, odometerM: f.odometerM, quantityMilli: f.quantityMilli ?? 0, amountMinor: f.amountMinor ?? 0, currency: f.currency,
+  id: f._id, date: f.date, time: f.time, odometerM: f.odometerM, quantityMilli: f.quantityMilli ?? 0, printed: litresPrinted(f), amountMinor: f.amountMinor ?? 0, currency: f.currency,
   fullTank: f.fullTank, missedBefore: f.missedBefore, stationId: f.stationId, createdAt: f._creationTime,
 });
 

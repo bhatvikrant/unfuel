@@ -6,6 +6,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { SUPERADMIN_EMAIL } from "./lib/admin";
 import { READ_MONTHLY_CAP } from "./lib/fuelRead";
+import { litresPrinted } from "./lib/mileage";
 import schema from "./schema";
 
 const modules = import.meta.glob("./**/*.ts");
@@ -317,6 +318,40 @@ test("Claude's answer is checked against the bill's own day and vehicle, and a b
   // an answer that is not one leaves the fill-up to be typed
   const cut = await make();
   expect(await t.mutation(internal.fillUps.applyAnswer, { fillUpId: cut, model: "claude-haiku-5-5", today: "2026-11-29", answer: "" })).toMatchObject({ status: "review", issues: ["unreadable"] });
+});
+
+test("a fill-up's litres are its read's, by AI or on the device, until the rider types others over them, before saving or after", async () => {
+  const { t, user, photo } = setup();
+  const rider = await user("rider@x", { aiEnabled: true });
+  /** What the screens are told of a fill-up's litres (src/lib/fuel.tsx): the price rule counts printed ones to a pump's two decimals. */
+  const printed = async (id: Id<"fillUps">) => litresPrinted((await rider.as.query(api.fillUps.list, {})).find((f) => f._id === id)!);
+
+  // by AI: ₹200 for 1.90 L, which the answer carries as the number 1.9
+  const byAi = await rider.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-29", photoIds: [await photo(rider.as)] });
+  const answer = { photos: ["bill"], amount: 200, quantity: 1.9, quantityUnit: "l", unitPrice: 105.26, currency: null, date: "2026-11-29", time: null, fuel: "petrol" };
+  expect(await t.mutation(internal.fillUps.applyAnswer, { fillUpId: byAi, model: "claude-haiku-5-5", today: "2026-11-29", answer: JSON.stringify(answer) })).toMatchObject({ status: "done" });
+  expect(await rider.as.query(api.fillUps.get, { id: byAi })).toMatchObject({ source: "photo", quantityMilli: 1900, read: { printed: { quantity: "1.9" } } });
+  expect(await printed(byAi)).toBe(true);
+  // its page saves every field again: nothing was changed, so they are still the read's
+  await rider.as.mutation(api.fillUps.update, { id: byAi, amountMinor: 20_000, quantityMilli: 1900, note: "Highway" });
+  expect(await printed(byAi)).toBe(true);
+  await rider.as.mutation(api.fillUps.update, { id: byAi, quantityMilli: 2000 });
+  expect(await printed(byAi)).toBe(false);
+  // litres AI worked out from the amount and the price were not on the bill
+  const worked = await rider.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-27", photoIds: [await photo(rider.as)] });
+  expect(await t.mutation(internal.fillUps.applyAnswer, { fillUpId: worked, model: "claude-haiku-5-5", today: "2026-11-29", answer: JSON.stringify({ ...answer, quantity: null, date: "2026-11-27" }) })).toMatchObject({ status: "done" });
+  expect(await rider.as.query(api.fillUps.get, { id: worked })).toMatchObject({ quantityMilli: 1900 });
+  expect(await printed(worked)).toBe(false);
+
+  // on the device (src/pages/Add.tsx): the read saw 1.94 L. Saved as read; or with 1.9 typed over it before saving; or rounded on its page afterwards
+  const device = async (date: string, quantityMilli: number) => rider.as.mutation(api.fillUps.createManual, { ...typed, date, amountMinor: 20_000, quantityMilli, source: "device", photoIds: [await photo(rider.as)], printed: { amountMinor: "20000", quantityMilli: "1940", date } });
+  const asRead = await device("2026-11-20", 1940);
+  expect(await printed(asRead)).toBe(true);
+  expect(await printed(await device("2026-11-21", 1900))).toBe(false);
+  await rider.as.mutation(api.fillUps.update, { id: asRead, quantityMilli: 1900 });
+  expect(await printed(asRead)).toBe(false);
+  // and a typed fill-up never is
+  expect(await printed(await rider.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-22", quantityMilli: 1900 }))).toBe(false);
 });
 
 test("the first bill sets the account's currency; a later bill in another does not, and waits for a look in its own", async () => {
