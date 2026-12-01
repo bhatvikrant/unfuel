@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useFocusBack } from "@/lib/focus";
+import { play } from "@/lib/sound";
 
 export type ConfirmOptions = {
   title: string;
@@ -46,6 +47,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   const back = useFocusBack(open);
 
   const settle = (ok: boolean | "alternative") => {
+    // a delete that was meant lands with a low thud; a milder yes (Archive) is silent
+    if (ok === true && opts?.destructive !== false) play("thunk");
     resolver.current?.(ok);
     resolver.current = null;
     setOpen(false);

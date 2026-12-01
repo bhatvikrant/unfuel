@@ -20,6 +20,7 @@ import { entryName } from "@convex/lib/upkeep";
 import { useFuel } from "@/lib/fuel";
 import { useInstall } from "@/lib/install";
 import { useLeave } from "@/lib/leave";
+import { play, setSoundsEnabled, useSoundsEnabled } from "@/lib/sound";
 
 export function Row({ label, sub, children }: { label: string; sub?: string; children?: ReactNode }) {
   return (
@@ -70,6 +71,7 @@ export default function MorePage() {
   const leave = useLeave();
   const requireOnline = useRequireOnline();
   const install = useInstall();
+  const sounds = useSoundsEnabled();
   const update = useMutation(api.settings.update);
   const restate = useMutation(api.currency.restate);
   const currencyBox = useRef<HTMLButtonElement>(null);
@@ -202,6 +204,9 @@ export default function MorePage() {
               {install.canPrompt ? <Button variant="outline" size="sm" onClick={() => void install.install()}><Smartphone />Install</Button> : null}
             </Row>
           ) : <Row label="Installed" sub="Unfuel is running as an app on this device." />}
+          <Row label="Sounds" sub="Quiet sounds when you open a menu, read a chart, add a photo, save a fill-up or delete something. Nothing plays on its own. Kept on this device.">
+            <Switch checked={sounds} onCheckedChange={(v) => { setSoundsEnabled(v); if (v) play("ding"); }} aria-label="Sounds" />
+          </Row>
           <Row label="Sync" sub={sync?.text ?? "Everything is synced"} />
           <Row label="Version" sub={import.meta.env.VITE_APP_VERSION ?? "dev"} />
         </Group>
