@@ -1068,6 +1068,28 @@ test("upkeep: an entry is its owner's, is cleaned, and goes with its vehicle and
   vi.useRealTimers();
 });
 
+test("upkeep: a new entry is in the currency its cost was typed in, whatever the account's is when it arrives", async () => {
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const service = { vehicleId: await a.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" }), kind: "service" as const, date: "2026-11-12" };
+  const costs = async (of = a) => (await of.as.query(api.upkeep.list, {})).map((u) => `${u.amountMinor} ${u.currency}`);
+  // typed as ¥1,800 on a device that shows yen, its change to yen still waiting behind earlier writes: the account is in rupees. Not 1800 paise
+  await a.as.mutation(api.upkeep.create, { ...service, amountMinor: 1800, currency: "JPY" });
+  // typed as ₹1,800.00 on a device that has not heard yet that the account was moved to yen on another. Not ¥180,000
+  await a.as.mutation(api.settings.update, { currency: "JPY" });
+  await a.as.mutation(api.upkeep.create, { ...service, amountMinor: 180_000, currency: "INR" });
+  // a copy of the app that does not say which currency means the account's
+  await a.as.mutation(api.upkeep.create, { ...service, amountMinor: 2000 });
+  expect(await costs()).toEqual(["1800 JPY", "180000 INR", "2000 JPY"]);
+  await expect(a.as.mutation(api.upkeep.create, { ...service, amountMinor: 2000, currency: "XYZ" })).rejects.toThrow(/Unknown currency/);
+  // an account whose own currency the app does not list (its first bill set it, before bills were checked) still saves in it
+  const b = await user("b@x");
+  const bike = await b.as.mutation(api.vehicles.create, { name: "Bike", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  await t.run(async (ctx) => { const s = await ctx.db.query("settings").withIndex("by_userId", (q) => q.eq("userId", b.id)).unique(); await ctx.db.patch("settings", s!._id, { currency: "XYZ" }); });
+  await b.as.mutation(api.upkeep.create, { ...service, vehicleId: bike, amountMinor: 2000, currency: "XYZ" });
+  expect(await costs(b)).toEqual(["2000 XYZ"]);
+});
+
 test("a vehicle's monthly fuel budget is set, checked and cleared, and is kept with the currency it was set in", async () => {
   const { user } = setup();
   const a = await user("a@x");

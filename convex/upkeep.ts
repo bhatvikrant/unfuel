@@ -7,6 +7,7 @@
 import { ConvexError, v, type ObjectType } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { own, requireUserId } from "./lib/access";
+import { CURRENCY_CODES } from "./lib/currencies";
 import { isRealDate } from "./lib/fuelRead";
 import { MOST, restated } from "./lib/restate";
 import { upkeepKind } from "./schema";
@@ -58,14 +59,22 @@ export const list = query({
 });
 
 export const create = mutation({
-  args: { vehicleId: v.id("vehicles"), ...fields },
-  handler: async (ctx, { vehicleId, ...args }) => {
+  args: {
+    vehicleId: v.id("vehicles"),
+    /** The currency the cost was typed in. A copy of the app that does not say means the account's. */
+    currency: v.optional(v.string()),
+    ...fields,
+  },
+  handler: async (ctx, { vehicleId, currency, ...args }) => {
     const userId = await requireUserId(ctx);
     await own(ctx, userId, vehicleId);
     const rows = await ctx.db.query("upkeep").withIndex("by_userId", (q) => q.eq("userId", userId)).take(MAX_UPKEEP);
     if (rows.length >= MAX_UPKEEP) throw new ConvexError("That is the most entries an account can keep");
     const settings = await ensureSettings(ctx, userId);
-    return await ctx.db.insert("upkeep", { userId, vehicleId, currency: settings.currency, ...clean(args) });
+    // The entry is in the currency its dialog asked the cost in, as a typed fill-up is (`typedIn` in convex/fillUps.ts). The account's can be another
+    // when this runs: changed on another device a moment before, or on this one, where the change still waits behind earlier writes (src/offline/sync.ts).
+    if (currency !== undefined && currency !== settings.currency && !CURRENCY_CODES.has(currency)) throw new ConvexError("Unknown currency");
+    return await ctx.db.insert("upkeep", { userId, vehicleId, currency: currency ?? settings.currency, ...clean(args) });
   },
 });
 
