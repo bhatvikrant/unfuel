@@ -12,9 +12,11 @@ import HistoryPage from "@/pages/History";
 import HomePage from "@/pages/Home";
 import Landing from "@/pages/Landing";
 import MorePage from "@/pages/More";
+import PreferencesPage from "@/pages/Preferences";
 import Privacy from "@/pages/Privacy";
 import { StationPage, StationsPage } from "@/pages/Stations";
 import StylePage from "@/pages/Style";
+import UnmoneyPage from "@/pages/Unmoney";
 import VehicleFlowPage from "@/pages/VehicleFlow";
 import VehiclesPage from "@/pages/Vehicles";
 
@@ -77,7 +79,9 @@ export const router = createBrowserRouter([{ element: <Frame />, errorElement: <
           { path: "/vehicles/new", element: <VehicleFlowPage /> },
           { path: "/vehicles/:id", element: <VehicleFlowPage /> },
           { path: "/more", element: <MorePage /> },
+          { path: "/more/preferences", element: <PreferencesPage /> },
           { path: "/more/style", element: <StylePage /> },
+          { path: "/more/unmoney", element: <UnmoneyPage /> },
           { path: "/admin", element: <AdminOnly /> },
           { path: "*", element: <NotFound /> },
         ],

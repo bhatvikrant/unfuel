@@ -63,7 +63,7 @@ test("a new rider is shown the currency of where their device is, and types thei
   await expect(japan.getByText("Amount (¥)")).toBeVisible();
   await typeBill(japan, "2400");
   await expect(japan.getByRole("link", { name: /¥2,400/ })).toBeVisible();
-  await japan.goto("/more");
+  await japan.goto("/more/preferences");
   await expect(currencyBox(japan)).toHaveText("JPY · Japanese Yen");
 
   // Kuwait: a dinar has three decimals, which rupees refused
@@ -131,7 +131,7 @@ test("an account from before the question, with a vehicle and no amount, is aske
   await signIn(kuwait, email, "signIn");
   await expect(kuwait.getByRole("heading", { name: "Old bike" })).toBeVisible();
   await expect(question(kuwait)).toHaveCount(0);
-  await india.goto("/more");
+  await india.goto("/more/preferences");
   await expect(currencyBox(india)).toHaveText("JPY · Japanese Yen");
 });
 

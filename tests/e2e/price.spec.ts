@@ -5,7 +5,11 @@
  * change is said when the two bills prove it (convex/lib/mileage.ts, `priceMove`). The checks of what is not said are
  * soft, so a run on screens that say it lists every place. A dinar account at one price is in figures.spec.ts.
  *
- * What is kept of the litres is a number, and 1.9 is a pump's "1.90" and a rider's rounded "1.9" alike: typed, it counts
+ * A figure of litres is not always rounded. A pump can show 0.4899 L as 0.48, and a rider can type the pump's 3.18 as 3.1:
+ * the rest is cut off, and the litres are up to a whole last decimal more than the figure. Taken as rounded, such a bill
+ * read "Fuel is 2% dearer" at one price.
+ *
+ * What is kept of the litres is a number, and 1.9 is a pump's "1.90" and a rider's short "1.9" alike: typed, it counts
  * to the decimal it shows. Litres a read of the bill's photo saw are the pump's own, and count to its two decimals for as
  * long as the rider has typed no other figure over them (`litresPrinted`).
  */
@@ -86,6 +90,32 @@ test("a rider who pays a round amount at one price is not told that the price ch
   await expect(chart(page)).toContainText("2% dearer since 30 Nov: about ₹4 more for your usual 2.39 L.");
 });
 
+test("a figure of litres that was cut off, by the pump or by the rider, is not a change of price", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(TODAY);
+  await signUp(page);
+
+  // ₹102.06 a litre all along, at a pump that cuts the litres off: ₹500 is 4.899 L, shown as 4.89, and ₹50 is 0.4899 L, shown as 0.48
+  await addTyped(page, { date: "2026-11-19", amount: "500", fuel: "4.89", odometer: "11700" });
+  await addTyped(page, { date: "2026-11-24", amount: "50", fuel: "0.48", odometer: "11930" });
+  // it read "Fuel is 2% dearer than at your fill-up before this one."
+  await homeWith(page, "24 Nov");
+  await expect.soft(card(page)).toHaveCount(0);
+  await page.goto("/stats");
+  await expect(chart(page)).toContainText("₹104.17");
+  // it read "2% dearer since 24 Nov"
+  await expect.soft(chart(page)).not.toContainText(/dearer|cheaper/);
+
+  // a fill of 3.18 L for ₹324.55, typed as 3.1: the 8 is dropped, not rounded
+  await addTyped(page, { date: "2026-11-29", amount: "324.55", fuel: "3.1", odometer: "12080" });
+  await homeWith(page, "29 Nov");
+  await expect.soft(card(page)).toHaveCount(0);
+  await page.goto("/stats");
+  await expect(chart(page)).toContainText("₹104.69");
+  // against the ₹500 bill it read "2% dearer since 24 Nov"
+  await expect.soft(chart(page)).not.toContainText(/dearer|cheaper/);
+});
+
 test("a bill read from a photo counts to the pump's two decimals: a rise is told that the same litres typed do not prove", async ({ page }) => {
   test.setTimeout(120_000);
   await page.clock.setFixedTime(TODAY);
@@ -96,7 +126,7 @@ test("a bill read from a photo counts to the pump's two decimals: a rise is told
   await addTyped(page, { date: "2026-10-20", amount: "200", fuel: "1.94", odometer: "11560" });
   await addTyped(page, { date: "2026-11-01", amount: "500", fuel: "4.85", odometer: "11650" });
   await addTyped(page, { date: "2026-11-18", amount: "300", fuel: "2.91", odometer: "11870" });
-  // the price rises by 2%, to ₹105.06, where ₹200 is 1.90 L. Typed, 1.9 is 1.85 to 1.95 and proves nothing; this one is photographed
+  // the price rises by 2%, to ₹105.06, where ₹200 is 1.90 L. Typed, 1.9 is 1.85 to 2 and proves nothing; this one is photographed
   await addRead(page, { amountMinor: 20000, quantityMilli: 1900, date: "2026-11-29" });
   await homeWith(page, "29 Nov");
   await expect(page.getByText("Fuel is 2% dearer than at your fill-up before this one.")).toBeVisible();
