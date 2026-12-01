@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /** A small "i" that explains a number when tapped. */
-export function InfoHint({ text, label = "What is this?" }: { text: ReactNode; label?: string }) {
+export function InfoHint({ children, label = "What is this?" }: { children: ReactNode; label?: string }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -11,7 +11,7 @@ export function InfoHint({ text, label = "What is this?" }: { text: ReactNode; l
           <Info className="size-3.5" />
         </button>
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="max-w-72 text-sm leading-snug">{text}</PopoverContent>
+      <PopoverContent side="top" align="start" className="max-w-72 text-sm leading-snug">{children}</PopoverContent>
     </Popover>
   );
 }

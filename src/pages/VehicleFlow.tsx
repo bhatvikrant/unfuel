@@ -51,11 +51,11 @@ const draftOf = (v?: Vehicle): Draft => ({
 const FUEL_ICONS = { petrol: Pump, diesel: Droplet, cng: Flame } as const;
 
 /** A choice among a few: the chosen one is ringed in ink. */
-function Choice({ on, onPick, children, className }: { on: boolean; onPick: () => void; children: ReactNode; className?: string }) {
+function Choice({ pressed, onPick, children, className }: { pressed: boolean; onPick: () => void; children: ReactNode; className?: string }) {
   return (
     <button
-      type="button" aria-pressed={on} onClick={onPick}
-      className={cn("scroll-my-1.5 rounded-xl bg-card px-4 py-3 text-left text-sm font-medium transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", on ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
+      type="button" aria-pressed={pressed} onClick={onPick}
+      className={cn("scroll-my-1.5 rounded-xl bg-card px-4 py-3 text-left text-sm font-medium transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", pressed ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
     >
       {children}
     </button>
@@ -257,7 +257,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                 {step === 0 ? (
                   <div className="grid grid-cols-2 gap-3">
                     {([[2, "Two-wheeler", "Scooter or motorcycle"], [4, "Four-wheeler", "Car or SUV"]] as const).map(([n, name, sub]) => (
-                      <Choice key={n} on={wheels === n} onPick={() => { if (wheels !== n) { setOther(d.body); set({ body: other }); } }} className="py-4">
+                      <Choice key={n} pressed={wheels === n} onPick={() => { if (wheels !== n) { setOther(d.body); set({ body: other }); } }} className="py-4">
                         <span className="block">{name}</span>
                         <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{sub}</span>
                       </Choice>
@@ -289,7 +289,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
 
                 {step === 1 ? (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {SHAPES.filter((b) => BODIES[b].wheels === wheels).map((b) => <Choice key={b} on={d.body === b} onPick={() => set({ body: b })}>{BODIES[b].label}</Choice>)}
+                    {SHAPES.filter((b) => BODIES[b].wheels === wheels).map((b) => <Choice key={b} pressed={d.body === b} onPick={() => set({ body: b })}>{BODIES[b].label}</Choice>)}
                   </div>
                 ) : null}
 
@@ -332,7 +332,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                     <div className="space-y-1.5">
                       <span className="text-sm font-medium">Fuel</span>
                       <div className="grid grid-cols-3 gap-2">
-                        {(Object.keys(FUEL_NAMES) as (keyof typeof FUEL_NAMES)[]).map((k) => { const Icon = FUEL_ICONS[k]; return <Choice key={k} on={d.fuelType === k} onPick={() => set({ fuelType: k })} className="flex items-center justify-center gap-1.5 px-2 py-2.5"><Icon aria-hidden className="size-4 shrink-0 text-muted-foreground in-aria-pressed:text-foreground" />{FUEL_NAMES[k]}</Choice>; })}
+                        {(Object.keys(FUEL_NAMES) as (keyof typeof FUEL_NAMES)[]).map((k) => { const Icon = FUEL_ICONS[k]; return <Choice key={k} pressed={d.fuelType === k} onPick={() => set({ fuelType: k })} className="flex items-center justify-center gap-1.5 px-2 py-2.5"><Icon aria-hidden className="size-4 shrink-0 text-muted-foreground in-aria-pressed:text-foreground" />{FUEL_NAMES[k]}</Choice>; })}
                       </div>
                     </div>
                     <div className="grid grid-cols-3 gap-3">

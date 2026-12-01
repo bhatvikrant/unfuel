@@ -41,7 +41,7 @@ export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRe
 }
 
 /** Two ways to add photos: the camera, and the gallery (several at once). Hidden file inputs: no camera permission of our own. */
-export function PhotoButtons({ count, onFiles, busy, quiet }: { count: number; onFiles: (files: File[]) => void; busy?: boolean; /** beside a form's own Save button, where the camera is not the main thing to do */ quiet?: boolean }) {
+export function PhotoButtons({ count, onFiles, disabled, quiet }: { count: number; onFiles: (files: File[]) => void; disabled?: boolean; /** beside a form's own Save button, where the camera is not the main thing to do */ quiet?: boolean }) {
   const camera = useRef<HTMLInputElement>(null);
   const gallery = useRef<HTMLInputElement>(null);
   const full = count >= PHOTO_MAX_COUNT;
@@ -54,8 +54,8 @@ export function PhotoButtons({ count, onFiles, busy, quiet }: { count: number; o
     <div className="grid grid-cols-2 gap-3">
       <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" onChange={take} data-testid="camera-input" />
       <input ref={gallery} type="file" accept="image/*" multiple className="hidden" onChange={take} data-testid="gallery-input" />
-      <Button type="button" size="lg" variant={quiet ? "outline" : "default"} className="h-12 gap-2 pointer-coarse:after:-right-[7px]" disabled={full || busy} onClick={() => camera.current?.click()}><Camera className="size-5" />{count ? "Take another" : "Take photo"}</Button>
-      <Button type="button" size="lg" variant="outline" className="h-12 gap-2 pointer-coarse:after:-left-[6px]" disabled={full || busy} onClick={() => gallery.current?.click()}><ImagePlus className="size-5" />From gallery</Button>
+      <Button type="button" size="lg" variant={quiet ? "outline" : "default"} className="h-12 gap-2 pointer-coarse:after:-right-[7px]" disabled={full || disabled} onClick={() => camera.current?.click()}><Camera className="size-5" />{count ? "Take another" : "Take photo"}</Button>
+      <Button type="button" size="lg" variant="outline" className="h-12 gap-2 pointer-coarse:after:-left-[6px]" disabled={full || disabled} onClick={() => gallery.current?.click()}><ImagePlus className="size-5" />From gallery</Button>
     </div>
   );
 }
