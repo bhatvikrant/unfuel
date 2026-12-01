@@ -16,6 +16,26 @@ export function currencyDecimals(code: string): number {
   return 2;
 }
 
+/** The decimal mark and the thousands mark that Arabic and Persian keyboards type, U+066B and U+066C. */
+const ARABIC_MARKS = new RegExp(`[${String.fromCodePoint(0x66b, 0x66c)}]`, "g");
+
+/**
+ * A typed number in Latin digits. A keyboard set to Arabic, Persian, Bangla or Marathi may type the digits of its own
+ * script where another types "1.200": each is read as the digit it is, whatever the script (Unicode keeps a script's ten
+ * in a row, zero first), and the Arabic decimal mark as ".". The Arabic thousands mark is dropped: it sets off thousands
+ * and nothing else, where a comma put in its place could be read as a decimal mark. Nothing else is changed.
+ */
+export function latinDigits(text: string): string {
+  return text
+    .replace(/[^\P{Nd}0-9]/gu, (digit) => {
+      const at = digit.codePointAt(0)!;
+      let zero = at;
+      while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+      return String((at - zero) % 10);
+    })
+    .replace(ARABIC_MARKS, (mark) => (mark.codePointAt(0) === 0x66b ? "." : ""));
+}
+
 /**
  * Whether a lone comma in an amount of this currency is its decimal mark whatever follows it. With three decimals it is:
  * "101,000" is 101 dinars as Tunisia writes them, and read as a thousands group it was saved as 101,000 dinars.
@@ -32,7 +52,7 @@ export const commaIsDecimal = (currency: string) => currencyDecimals(currency) =
  * is 1250.5.
  */
 export function normalizeDecimal(text: string, decimal = false): string {
-  const t = text.trim();
+  const t = latinDigits(text).trim();
   if (/^[^\d,]*\d{1,3}(\.\d{3})+,\d*$/.test(t)) return t.replace(/\./g, "").replace(",", ".");
   const lone = decimal || !/[1-9]/.test(t.split(",")[0]) ? /^[^,]*,\d*$/ : /^[^,]*,\d{1,2}$/;
   return !t.includes(".") && lone.test(t) ? t.replace(",", ".") : t;
