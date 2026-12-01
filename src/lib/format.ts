@@ -3,35 +3,60 @@ import { currencyDecimals, formatMoney } from "@convex/lib/money";
 import { costPerKm, kmPerUnit, per100km, type Rate } from "@convex/lib/mileage";
 import type { RestatePlan } from "@convex/lib/restate";
 
-/** Indian grouping (1,00,000) for rupees, the browser's own otherwise. */
-const localeFor = (currency: string) => (currency === "INR" ? "en-IN" : undefined);
-const number = (n: number, digits = 0, locale?: string) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+/** Scripts written from right to left (ISO 15924): Arabic, Hebrew, Thaana, Syriac, N'Ko, Adlam, Hanifi Rohingya. */
+const RIGHT_TO_LEFT = new Set(["Arab", "Hebr", "Thaa", "Syrc", "Nkoo", "Adlm", "Rohg"]);
+const english = new Map<string, string | undefined>();
+/**
+ * The language a number is written in: `tag`, or with none the browser's own. Not where that language writes numbers in digits
+ * of its own (Arabic in Kuwait, Persian, Bangla, Marathi) or is written from right to left (Arabic in the Emirates, Hebrew):
+ * the app's words, dates and boxes are English, so there its numbers are English too, as the rider's country writes them
+ * ("en-IN") or, where the browser has no English for that country, as plain English does. Left in the language, a dinar
+ * amount stood in Arabic-Indic digits beside "30 Nov" and over a box that takes "1.200"; Home's tiles, which look for a
+ * Latin digit to set a unit apart, were cut; and a right-to-left sign reordered the line it stood in, so that
+ * "1.200 dinars · 360 km" was drawn with the 360 on the far side of the amount and read "1.200 km".
+ */
+function numbersIn(tag?: string): string | undefined {
+  const key = tag ?? "";
+  // asked of the browser once for each language: every amount on a screen comes through here
+  if (!english.has(key)) {
+    let to: string | undefined;
+    try {
+      const { locale, numberingSystem } = new Intl.NumberFormat(tag).resolvedOptions();
+      const { script, region } = new Intl.Locale(tag ?? locale).maximize();
+      if (numberingSystem !== "latn" || RIGHT_TO_LEFT.has(script ?? "")) to = region ? `en-${region}` : "en";
+    } catch {
+      // not a tag Intl takes: left to the formatters, as before
+    }
+    english.set(key, to);
+  }
+  return english.get(key) ?? tag;
+}
+/** Indian grouping (1,00,000) for rupees, the browser's language otherwise (`numbersIn`). */
+const localeFor = (currency: string) => (currency === "INR" ? "en-IN" : numbersIn(navigator.language));
+const number = (n: number, digits = 0, locale = numbersIn()) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-export const money = (minor: number, currency: string) => formatMoney(Math.round(minor), currency, { locale: localeFor(currency) ?? navigator.language });
+export const money = (minor: number, currency: string) => formatMoney(Math.round(minor), currency, { locale: localeFor(currency) });
 /**
  * A currency as the amounts beside a label write it, for the label itself: "Amount (₹)", "Cost (MOP)". It is read off
  * the formatter the amounts use, so a label and its amounts cannot differ, whatever the browser's language. The app
  * keeps no symbols of its own: a list of them said "MOP$" and "kr" beside amounts the browser wrote "MOP" and "SEK".
+ * None is in a right-to-left script: a language that writes one gets its numbers in English (`numbersIn`).
  */
 export function currencySymbol(currency: string): string {
   let symbol = "";
   try {
-    symbol = new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
+    symbol = new Intl.NumberFormat(localeFor(currency), { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
   } catch {
     // not a code Intl takes: formatMoney writes such an amount with the code as well
   }
   // nothing to see: in Portuguese the Cape Verdean escudo's symbol is a zero-width space (its "$" is the decimal mark)
-  if (!/[^\p{Cf}\p{Z}]/u.test(symbol)) return currency;
-  // A symbol in a right-to-left script (a phone set to Arabic, Persian or Dhivehi) stands here in left-to-right text,
-  // so it is handed out as a right-to-left isolate (U+2067, U+2069). Bare, the dot most of them end with is taken for
-  // the text around it and drawn at the wrong end.
-  return /[\p{Script=Arabic}\p{Script=Thaana}]/u.test(symbol) ? `\u2067${symbol}\u2069` : symbol;
+  return /[^\p{Cf}\p{Z}]/u.test(symbol) ? symbol : currency;
 }
 /** Money with no decimals when they are zero: a tile reads "₹1,000", a bill reads "₹1,000.50". */
 export function moneyShort(minor: number, currency: string): string {
   const d = currencyDecimals(currency);
   if (d === 0 || Math.round(minor) % 10 ** d !== 0) return money(minor, currency);
-  return new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency, maximumFractionDigits: 0 }).format(Math.round(minor) / 10 ** d);
+  return new Intl.NumberFormat(localeFor(currency), { style: "currency", currency, maximumFractionDigits: 0 }).format(Math.round(minor) / 10 ** d);
 }
 
 /** Money to the whole unit, for averages and estimates: "₹574". */
@@ -50,7 +75,7 @@ export function moneyTotals(rows: { amountMinor?: number; currency: string }[]):
 /** A currency as amounts in it are written here: "₹", "¥", "KWD". */
 export function currencySign(currency: string): string {
   try {
-    return new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
+    return new Intl.NumberFormat(localeFor(currency), { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
   } catch {
     return currency; // not a code Intl takes
   }

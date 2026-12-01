@@ -25,12 +25,13 @@ test("a rider reads the browser's symbol where it has one, and the code where it
   expect(["INR", "MXN", "USD"].map(currencySymbol)).toEqual(["₹", "$", "USD"]);
 });
 
-test("a symbol in a right-to-left script comes as a right-to-left isolate, any other comes bare", () => {
-  browserIn("ar-SA");
-  const riyal = currencySymbol("SAR");
-  expect([riyal.codePointAt(0), riyal.codePointAt(riyal.length - 1)]).toEqual([0x2067, 0x2069]);
-  expect(bare(riyal)).toMatch(/^[\p{Script=Arabic}.]+$/u);
-  expect(currencySymbol("USD")).toBe("US$");
+test("a label never holds a symbol in a right-to-left script: a language that writes one reads its amounts in English, and the label with them", () => {
+  // the riyal's own sign under Arabic is three Arabic letters, which once had to be handed out as a right-to-left isolate
+  for (const language of ["ar-SA", "fa-IR", "he-IL"]) {
+    browserIn(language);
+    expect(currencySymbol("SAR"), language).toBe("SAR");
+    for (const { code } of CURRENCIES) expect(currencySymbol(code), `${code} in ${language}`).not.toMatch(/\p{Script=Arabic}|\p{Script=Hebrew}|\p{Script=Thaana}|\p{Bidi_Control}/u);
+  }
 });
 
 test("the code stands in where the browser's symbol cannot be seen, and for a currency it does not know", () => {

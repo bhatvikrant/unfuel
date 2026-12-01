@@ -96,6 +96,8 @@ Not covered by any test: a real AI read (needs a key and sample photos; `convex/
 
 The suite's browser is in India's time zone whatever the machine's is (`playwright.config.ts`): a new account's currency starts from where its device is, and the tests type and read rupees. `tests/e2e/first-currency.spec.ts` sets devices of its own: a new rider in Japan and in Kuwait is shown yen and dinars as the last step of the first vehicle and types the first bill in them, a wrong guess is changed at the step, a device with nothing to go by has to choose, and an account from before the question is asked once, and only while it holds no amount.
 
+`tests/e2e/digits.spec.ts` sets devices by language: under a browser set to Arabic a dinar account reads "KWD 1.200" on every screen, with no digit of another script, no right-to-left sign and no direction mark, and its boxes take a number typed in Arabic-Indic digits; a rupee account on a phone set to Marathi reads its litres and mileage in the digits its rupees are in; and a German browser keeps "72,50 €".
+
 ## Deploy
 
 Production is <https://unfuel.vikrantbhat.com>: the Vercel project `unfuel`, connected to this repository, and the Convex project `bhatvikrant/unfuel` (production deployment `usable-coyote-630`). Nothing is deployed by hand:
