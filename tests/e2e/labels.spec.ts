@@ -14,7 +14,7 @@ const labels = (root: Element) => [...root.querySelectorAll("[data-slot=label]")
 test("on a small phone a label is never cut: a unit with no room beside the hint is left out, and is there where it fits", async ({ page }) => {
   await signUp(page);
   // a currency the browser writes with its code: "Cost (MOP)" does not fit beside "optional" in half a row at 320 px
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: "MOP · Macanese Pataca" }).click();
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText("MOP");
@@ -88,7 +88,7 @@ test("a withdrawn currency is last in the list and says until when: on a small p
   await expect(page.getByRole("heading", { name: "My bike" })).toBeVisible();
 
   // More: the box is narrower there, beside its label
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   await expect(box).toHaveText("ANG · Netherlands Antillean Guilder (until 2025)");
   await whole("More's box", [await box.evaluate(withdrawn)], true);
   // its list is as wide as its rows need, whatever the box holds: under the shortest name there is, a withdrawn row

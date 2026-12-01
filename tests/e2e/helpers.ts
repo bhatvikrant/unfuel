@@ -79,7 +79,7 @@ export const kept = <T>(page: Page, query: string) => page.evaluate((name) => ne
 export const keptCurrency = (page: Page) => kept<{ currency?: string }>(page, "settings:get").then((s) => s?.currency);
 
 /**
- * After a currency is picked under More. With amounts in the one left behind, the app asks what becomes of them
+ * After a currency is picked under More › Preferences. With amounts in the one left behind, the app asks what becomes of them
  * (tests/e2e/currency-change.spec.ts): here they are kept as they are. With none it asks nothing, and the box shows `code`.
  */
 export async function keepAmounts(page: Page, code: string) {
