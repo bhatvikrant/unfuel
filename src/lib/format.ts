@@ -75,7 +75,7 @@ export function moneyTotals(rows: { amountMinor?: number; currency: string }[]):
 /** A currency as amounts in it are written here: "₹", "¥", "KWD". */
 export function currencySign(currency: string): string {
   try {
-    return new Intl.NumberFormat(localeFor(currency), { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
+    return new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
   } catch {
     return currency; // not a code Intl takes
   }
