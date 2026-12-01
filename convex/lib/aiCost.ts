@@ -11,6 +11,7 @@
  */
 export const AI_FEATURES = {
   read: "Photo reading",
+  doc: "Vehicle papers",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
 export const AI_FEATURE_KEYS = Object.keys(AI_FEATURES) as AiFeature[];

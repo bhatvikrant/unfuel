@@ -197,7 +197,7 @@ export default defineSchema({
     fillUpId: v.optional(v.id("fillUps")),
     /** The user's local day. */
     day: v.string(),
-    feature: v.literal("read"),
+    feature: v.union(v.literal("read"), v.literal("doc")),
     model: v.string(),
     attempts: v.number(),
     outcome: readOutcome,
