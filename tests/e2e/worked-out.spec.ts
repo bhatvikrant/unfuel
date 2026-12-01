@@ -19,7 +19,7 @@ const keptCurrency = (page: Page) => page.evaluate(() => new Promise<string | un
 
 /** The rider's currency, picked where a rider picks it (More, "Currency") while the account holds no amount in the one before. */
 async function ridesIn(page: Page, code: string) {
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText(code);

@@ -46,7 +46,7 @@ test("a Stats chart's figure follows the bar under the pointer or the arrow keys
   await expect(month).toHaveText(/^[A-Z][a-z]+ \d{4}$/);
 
   // Sounds: on until turned off, and the choice stays with the device
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   const sounds = page.getByRole("switch", { name: "Sounds" });
   await expect(sounds).toBeChecked();
   await sounds.click();

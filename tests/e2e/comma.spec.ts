@@ -13,7 +13,7 @@ const TODAY = new Date("2026-12-01T12:00:00");
 
 /** The rider's currency, picked where a rider picks it: More, "Currency". Amounts the account already holds stay as they are. */
 async function ridesIn(page: Page, code: string) {
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
   await keepAmounts(page, code);

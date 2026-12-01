@@ -16,10 +16,10 @@ import { Group, Row } from "./More";
 const mark = "outline-2 outline-offset-2 outline-transparent transition-[outline-color] duration-150 ease-out";
 
 /** A choice shown as what it looks like: its name and the one chosen on the left, the swatches on the right, under the name when the row is too narrow for both. */
-function Pick({ label, chosen, children }: { label: string; chosen: string; children: ReactNode }) {
+function Pick({ label, chosen, children }: { label: string; chosen?: string; children: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
-      <div><div className="text-sm font-medium">{label}</div><div className="text-xs text-muted-foreground">{chosen}</div></div>
+      <div><div className="text-sm font-medium">{label}</div>{chosen ? <div className="text-xs text-muted-foreground">{chosen}</div> : null}</div>
       <div role="radiogroup" aria-label={label} className="-mx-1 flex">{children}</div>
     </div>
   );
@@ -46,7 +46,8 @@ export default function StylePage() {
     <>
       <PageHeader title="Style" back="/more" />
       <Page className="space-y-5">
-        <Group title="Colour">
+        {/* the same page in UnMoney and UnSplit: the first group has no title, and only Background names what is chosen */}
+        <Group>
           <Row label="Mode">
             <Select value={theme} onValueChange={(v) => set({ theme: v as Theme })}>
               <SelectTrigger className="w-32" aria-label="Mode"><SelectValue /></SelectTrigger>
@@ -59,7 +60,7 @@ export default function StylePage() {
               <Switch checked={!!s?.trueBlack} onCheckedChange={(v) => set({ trueBlack: v })} aria-label="True black" />
             </Row>
           )}
-          <Pick label="Accent colour" chosen={ACCENTS[accent].label}>
+          <Pick label="Accent colour">
             {Object.entries(ACCENTS).map(([k, a]) => <Dot key={k} name={a.label} color={a.primary} on={accent === k} onPick={() => set({ accent: k })} />)}
           </Pick>
         </Group>
