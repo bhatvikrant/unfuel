@@ -353,7 +353,7 @@ export default function StatsPage() {
           <Fact label="Fuel" value={quantity(litres, f.fuel)} />
           {upkeep.length ? <Fact label="Other costs" value={moneyTotals(upkeep)} sub={`${upkeep.length} ${upkeep.length === 1 ? "entry" : "entries"}`} /> : null}
           {/* fuel over the distance it was burnt on, and the other costs over all the distance ridden */}
-          {other && cost && overall ? <Fact label="All in, per km" value={`${money(costPerKm(cost) + other / (overall.distanceM / 1000), f.currency)}/km`} sub="fuel and other costs" /> : null}
+          {other && cost && overall ? <Fact label="All in, per km" value={perKm(costPerKm(cost) + other / (overall.distanceM / 1000), f.currency)} sub="fuel and other costs" /> : null}
           {overall ? <Fact label="Distance" value={km(overall.distanceM)} /> : null}
           {best && list.length > 1 ? <Fact label="Best tank" value={mileage(best, f.unit, f.fuel)} sub={day(best.date)} /> : null}
           {worst && list.length > 1 ? <Fact label="Worst tank" value={mileage(worst, f.unit, f.fuel)} sub={day(worst.date)} /> : null}
