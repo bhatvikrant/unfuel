@@ -18,7 +18,7 @@ export function Card({ title, hint, info, right, children, className }: { title:
     <section className={cn("rounded-lg border bg-card p-3 sm:p-4 min-w-0", className)}>
       <div className="mb-3 flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 className="flex items-center gap-1.5 text-sm font-medium">{title}{info ? <InfoHint text={info} /> : null}</h2>
+          <h2 className="flex items-center gap-1.5 text-sm font-medium">{title}{info ? <InfoHint>{info}</InfoHint> : null}</h2>
           {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
         </div>
         {right}
@@ -33,7 +33,7 @@ export function Card({ title, hint, info, right, children, className }: { title:
 export function Tile({ label, value, sub, delta, info, small }: { label: string; value: ReactNode; sub?: ReactNode; delta?: number | null; info?: ReactNode; small?: boolean }) {
   return (
     <div className="rounded-lg border bg-card px-3 py-2.5 sm:px-4 sm:py-3 min-w-0">
-      <div className="flex items-center gap-1 text-xs text-muted-foreground">{label}{info ? <InfoHint text={info} /> : null}</div>
+      <div className="flex items-center gap-1 text-xs text-muted-foreground">{label}{info ? <InfoHint>{info}</InfoHint> : null}</div>
       <div className="mt-1 flex items-baseline gap-2">
         <span className={cn("font-semibold tabular-nums truncate", small ? "text-lg" : "text-xl sm:text-2xl")}>{value}</span>
         {delta != null && Number.isFinite(delta) ? (
