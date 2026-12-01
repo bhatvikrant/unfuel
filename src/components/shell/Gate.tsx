@@ -2,7 +2,6 @@ import { useAuthActions, useAuthToken, useConvexAuth as useTokenAuth } from "@co
 import { useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useState } from "react";
 import { api } from "@convex/_generated/api";
-import { useOfflineStatus } from "@/offline/context";
 import { Logo } from "./Logo";
 
 export function FullPageLoader() {
@@ -26,23 +25,21 @@ export function FullPageLoader() {
 
 /**
  * Two views of "signed in": the token stored on this device, and the server having accepted it.
- * Online we wait for the server. Offline the stored token is all there is, so it decides; if it
- * turns out to be stale, the refresh on reconnect fails, the token is cleared and the app shows the
- * landing page. (UnSplit's rule.)
+ * The stored token decides, online or off: the app opens at once on what this device kept, without
+ * waiting for the server. If the token turns out to be stale, the refresh fails, the token is cleared
+ * and the app shows the landing page. (UnSplit's rule.)
  * A deleted account's token is still accepted until it expires, while the server answers users.me
- * with null and refuses every other read: that null is "out", before the shell's reads can throw.
+ * with null and refuses every other read: that null is "out". Asked as soon as there is a token, so
+ * the answer comes with the shell's reads, not after they have thrown.
  */
 export function useAuthDecision(): "loading" | "in" | "out" {
   const token = useTokenAuth();
   const server = useConvexAuth();
-  const { offline } = useOfflineStatus();
   // convex/react's own useQuery: the server's word, not the last answer the offline layer keeps
-  const gone = useQuery(api.users.me, server.isAuthenticated ? {} : "skip") === null;
+  const gone = useQuery(api.users.me, token.isAuthenticated ? {} : "skip") === null;
   useLeaveWhenGone(gone, server.isAuthenticated);
-  if (server.isAuthenticated) return gone ? "out" : "in";
-  if (!token.isLoading && !token.isAuthenticated) return "out";
-  if (token.isAuthenticated && offline) return "in";
-  return "loading";
+  if (token.isAuthenticated) return gone ? "out" : "in";
+  return token.isLoading ? "loading" : "out";
 }
 
 /** The session a token is for: its subject, which a renewed token keeps and a new sign-in changes. */
