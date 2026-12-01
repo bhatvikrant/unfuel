@@ -5,9 +5,9 @@ import { useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { CURRENCIES } from "@convex/lib/currencies";
 import { restatePlan } from "@convex/lib/restate";
 import { useConfirm } from "@/components/ConfirmDialog";
+import { CurrencyItems } from "@/components/CurrencyAsk";
 import { Card, Chip, Page, PageHeader } from "@/components/shell/PageHeader";
 import { useSyncText } from "@/components/shell/SyncStatus";
 import { Button } from "@/components/ui/button";
@@ -164,7 +164,8 @@ export default function MorePage() {
             {/* off until the fill-ups and the upkeep log are in: the question counts them */}
             <Select value={s?.currency ?? "INR"} disabled={f.loading || !f.upkeepReady} onValueChange={(v) => void changeCurrency(v)}>
               <SelectTrigger ref={currencyBox} className="min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate" aria-label="Currency"><SelectValue /></SelectTrigger>
-              <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code} · {c.name}</SelectItem>)}</SelectContent>
+              {/* the list is no narrower than its rows need, whatever the box holds: under "EUR · Euro" it was too narrow for a code and a year */}
+              <SelectContent align="end" className="min-w-72"><CurrencyItems /></SelectContent>
             </Select>
           </div>
           <Row label="I usually fill the tank" sub="New fill-ups start with Full tank on.">

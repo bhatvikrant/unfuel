@@ -1,5 +1,9 @@
-/** ISO 4217 currencies the app offers: code and display name. How one is written is the browser's (currencySymbol in src/lib/format.ts). */
-export const CURRENCIES: { code: string; name: string }[] = [
+/**
+ * ISO 4217 currencies the app offers: code and display name. How one is written is the browser's (currencySymbol in src/lib/format.ts).
+ * `until`: the year ISO withdrew it. Such a one is never taken out, since amounts already stored are in it: it goes last, and
+ * the list says until when (CurrencyItems in src/components/CurrencyAsk.tsx).
+ */
+export const CURRENCIES: { code: string; name: string; until?: number }[] = [
   { code: "USD", name: "US Dollar" },
   { code: "EUR", name: "Euro" },
   { code: "GBP", name: "British Pound" },
@@ -19,7 +23,6 @@ export const CURRENCIES: { code: string; name: string }[] = [
   { code: "CZK", name: "Czech Koruna" },
   { code: "HUF", name: "Hungarian Forint" },
   { code: "RON", name: "Romanian Leu" },
-  { code: "BGN", name: "Bulgarian Lev" },
   { code: "TRY", name: "Turkish Lira" },
   { code: "ILS", name: "Israeli Shekel" },
   { code: "AED", name: "UAE Dirham" },
@@ -110,7 +113,6 @@ export const CURRENCIES: { code: string; name: string }[] = [
   { code: "CUP", name: "Cuban Peso" },
   { code: "HTG", name: "Haitian Gourde" },
   { code: "AWG", name: "Aruban Florin" },
-  { code: "ANG", name: "Netherlands Antillean Guilder" },
   { code: "SCR", name: "Seychellois Rupee" },
   { code: "MGA", name: "Malagasy Ariary" },
   { code: "XPF", name: "CFP Franc" },
@@ -137,7 +139,6 @@ export const CURRENCIES: { code: string; name: string }[] = [
   { code: "MWK", name: "Malawian Kwacha" },
   { code: "LSL", name: "Lesotho Loti" },
   { code: "SZL", name: "Swazi Lilangeni" },
-  { code: "ZWL", name: "Zimbabwean Dollar" },
   { code: "KMF", name: "Comorian Franc" },
   { code: "SBD", name: "Solomon Islands Dollar" },
   { code: "VUV", name: "Vanuatu Vatu" },
@@ -152,6 +153,10 @@ export const CURRENCIES: { code: string; name: string }[] = [
   { code: "FKP", name: "Falkland Islands Pound" },
   { code: "SHP", name: "Saint Helena Pound" },
   { code: "MRU", name: "Mauritanian Ouguiya" },
+  // withdrawn: Bulgaria took the euro, the Caribbean guilder (XCG) and Zimbabwe Gold (ZWG) replaced the other two
+  { code: "BGN", name: "Bulgarian Lev", until: 2026 },
+  { code: "ANG", name: "Netherlands Antillean Guilder", until: 2025 },
+  { code: "ZWL", name: "Zimbabwean Dollar", until: 2024 },
 ];
 
 export const CURRENCY_CODES = new Set(CURRENCIES.map((c) => c.code));

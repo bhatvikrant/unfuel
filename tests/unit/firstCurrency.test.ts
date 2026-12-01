@@ -16,6 +16,8 @@ test("the guess goes by the time zone's country, whatever language the device is
   expect(guessCurrency("Europe/Berlin", ["de-DE"])).toBe("EUR");
   expect(guessCurrency("Europe/Sofia", ["bg-BG"])).toBe("EUR");
   expect(guessCurrency("Africa/Dakar", ["fr-SN"])).toBe("XOF");
+  // Lesotho has two: CLDR names the rand first, so that is the guess, and the loti (LSL) is the rider's to pick
+  expect(guessCurrency("Africa/Maseru", ["en-LS"])).toBe("ZAR");
 });
 
 test("a zone is known by both of its spellings: Chrome gives the older one, Safari the tz database's", () => {
