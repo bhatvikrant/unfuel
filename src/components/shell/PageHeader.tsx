@@ -1,5 +1,5 @@
 import { ChevronLeft, type LucideIcon } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, type ComponentProps, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -49,12 +49,12 @@ export function PageHeader({ title, back, right, className }: { title: string; b
 }
 
 /** The column every screen's content sits in: phone width up to a comfortable reading width, never wider than the window. */
-export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto w-full max-w-3xl min-w-0 px-4 py-4", className)}>{children}</div>;
+export function Page({ className, ...props }: ComponentProps<"div">) {
+  return <div className={cn("mx-auto w-full max-w-3xl min-w-0 px-4 py-4", className)} {...props} />;
 }
 
-export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn("min-w-0 rounded-xl bg-card p-4 shadow-card", className)}>{children}</section>;
+export function Card({ className, ...props }: ComponentProps<"section">) {
+  return <section className={cn("min-w-0 rounded-xl bg-card p-4 shadow-card", className)} {...props} />;
 }
 
 /** What an icon is saying, when it says something: good news, a warning, a problem. Most icons say nothing and stay grey. */
