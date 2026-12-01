@@ -4,6 +4,10 @@
  * Home said "Fuel is 1% dearer" and Stats "1% dearer since 27 Nov" to a rider who pays a round amount at one price. A
  * change is said when the two bills prove it (convex/lib/mileage.ts, `priceMove`). The checks of what is not said are
  * soft, so a run on screens that say it lists every place. A dinar account at one price is in figures.spec.ts.
+ *
+ * A figure of litres is not always rounded. A pump can show 0.4899 L as 0.48, and a rider can type the pump's 3.18 as 3.1:
+ * the rest is cut off, and the litres are up to a whole last decimal more than the figure. Taken as rounded, such a bill
+ * read "Fuel is 2% dearer" at one price.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { addTyped, signUp } from "./helpers";
@@ -42,4 +46,30 @@ test("a rider who pays a round amount at one price is not told that the price ch
   await expect(page.getByText("Fuel is 2% dearer than at your fill-up before this one.")).toBeVisible();
   await page.goto("/stats");
   await expect(chart(page)).toContainText("2% dearer since 30 Nov: about ₹4 more for your usual 2.39 L.");
+});
+
+test("a figure of litres that was cut off, by the pump or by the rider, is not a change of price", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.clock.setFixedTime(TODAY);
+  await signUp(page);
+
+  // ₹102.06 a litre all along, at a pump that cuts the litres off: ₹500 is 4.899 L, shown as 4.89, and ₹50 is 0.4899 L, shown as 0.48
+  await addTyped(page, { date: "2026-11-19", amount: "500", fuel: "4.89", odometer: "11700" });
+  await addTyped(page, { date: "2026-11-24", amount: "50", fuel: "0.48", odometer: "11930" });
+  // it read "Fuel is 2% dearer than at your fill-up before this one."
+  await homeWith(page, "24 Nov");
+  await expect.soft(card(page)).toHaveCount(0);
+  await page.goto("/stats");
+  await expect(chart(page)).toContainText("₹104.17");
+  // it read "2% dearer since 24 Nov"
+  await expect.soft(chart(page)).not.toContainText(/dearer|cheaper/);
+
+  // a fill of 3.18 L for ₹324.55, typed as 3.1: the 8 is dropped, not rounded
+  await addTyped(page, { date: "2026-11-29", amount: "324.55", fuel: "3.1", odometer: "12080" });
+  await homeWith(page, "29 Nov");
+  await expect.soft(card(page)).toHaveCount(0);
+  await page.goto("/stats");
+  await expect(chart(page)).toContainText("₹104.69");
+  // against the ₹500 bill it read "2% dearer since 24 Nov"
+  await expect.soft(chart(page)).not.toContainText(/dearer|cheaper/);
 });

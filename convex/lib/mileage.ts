@@ -222,16 +222,20 @@ const priceOf = (f: Fill) => f.amountMinor / (f.quantityMilli / 1000);
 /**
  * The lowest and the highest price a fill-up's figures allow. A bill fixes its price only as closely as its figures are
  * written: the amount to the currency's smallest unit, the litres to their last decimal. A pump prints two, so ₹100 for
- * 0.97 L is anything from ₹102.56 to ₹103.63 a litre.
+ * 0.97 L is anything from ₹102.04 to ₹103.63 a litre.
  *
- * What is stored is a number, and 12.4 is what is kept of a pump's "12.40" and of a rider's rounded "12.4" alike. Each
- * bill is read by its own digits, the careful way: 12.4 is 12.35 to 12.45, and 2 is 1.5 to 2.5. So a rider is never told
- * of a change their own rounding made, and one bill in ten (a printed figure that ends in a zero) is read ten times too
+ * A figure of litres is a longer one rounded, or one with its end cut off: a pump can show 0.4899 L as 0.48, and a rider
+ * types the pump's 3.18 as 3.1. So the litres are from half of the last decimal under the figure to a whole one over it,
+ * 0.97 for 0.965 to 0.98. Taken as rounded only, a cut figure read "Fuel is 2% dearer" at one price.
+ *
+ * What is stored is a number, and 12.4 is what is kept of a pump's "12.40" and of a rider's short "12.4" alike. Each
+ * bill is read by its own digits, the careful way: 12.4 is 12.35 to 12.5, and 2 is 1.5 to 3. So a rider is never told of
+ * a change their own shortening made, and one bill in ten (a printed figure that ends in a zero) is read ten times too
  * loosely.
  */
 function priceSpan(f: Fill): [low: number, high: number] {
   const q = f.quantityMilli, half = (q % 10 ? 1 : q % 100 ? 10 : q % 1000 ? 100 : 1000) / 2;
-  return [(f.amountMinor - 0.5) / ((q + half) / 1000), (f.amountMinor + 0.5) / ((q - half) / 1000)];
+  return [(f.amountMinor - 0.5) / ((q + 2 * half) / 1000), (f.amountMinor + 0.5) / ((q - half) / 1000)];
 }
 /**
  * How far the price moved from one fill-up to a later one, 0.019 for 1.9% dearer, when the two bills prove a change: the
@@ -239,7 +243,8 @@ function priceSpan(f: Fill): [low: number, high: number] {
  *
  * Amount over litres alone made a change of the rounding: ₹100 for 0.97 L and ₹200 for 1.93 L are both printed at
  * ₹103.50 a litre and stand 0.52% apart, and the rider was told "Fuel is 1% dearer". The other side of it: a small bill
- * cannot show a small change (₹100 for 0.97 L, then for 0.96 L, can be one price, ₹103.63, or a rise of up to 2%).
+ * cannot show a small change (₹100 for 0.97 L, then for 0.96 L, can be one price, ₹103.09 to ₹103.63, or a rise of up
+ * to 2.6%).
  */
 function priceMove(from: Fill, to: Fill): number {
   const [low, high] = priceSpan(from), [toLow, toHigh] = priceSpan(to);
