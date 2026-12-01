@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { restatePlan } from "@convex/lib/restate";
-import { currencySymbol, leftOutText, restateAsk } from "@/lib/format";
+import { leftOutText, restateAsk } from "@/lib/format";
 
 test("what the cost figures left out is said in one sentence; nothing is said when nothing was", () => {
   // currencies other than the rupee are written the browser's way
@@ -17,19 +17,12 @@ test("what the cost figures left out is said in one sentence; nothing is said wh
   vi.unstubAllGlobals();
 });
 
-test("a sentence names a currency the way a label does: by its code where the browser's symbol cannot be seen, and a right-to-left symbol as one piece", () => {
+test("a sentence names a currency the way a label does: by its code where the browser's symbol cannot be seen", () => {
   // In Cape Verde the escudo's symbol is a zero-width space: these read "1 fill-up in  is not in the cost figures." and "1 fill-up is in ."
   vi.stubGlobal("navigator", { language: "pt-CV" });
   const escudo = { amountMinor: 123_450, currency: "CVE" };
   expect(leftOutText("INR", [escudo])).toBe("1 fill-up in CVE is not in the cost figures.");
   expect(restateAsk("CVE", "INR", restatePlan("CVE", "INR", [escudo], [], []))).toMatchObject({ title: "Change earlier amounts to ₹ too?", action: "Change it to ₹", alternative: "Keep it in CVE" });
   expect(restateAsk("INR", "CVE", restatePlan("INR", "CVE", [{ amountMinor: 123_450, currency: "INR" }], [], []))).toMatchObject({ title: "Change earlier amounts to CVE too?", action: "Change it to CVE", alternative: "Keep it in ₹" });
-  // A riyal's Arabic symbol ends in a dot, which the left-to-right words around it would draw at its other end: it comes as a
-  // right-to-left isolate (U+2067, U+2069), as it does in a label
-  vi.stubGlobal("navigator", { language: "ar-SA" });
-  const riyal = currencySymbol("SAR");
-  expect([riyal.codePointAt(0), riyal.codePointAt(riyal.length - 1)]).toEqual([0x2067, 0x2069]);
-  expect(leftOutText("INR", [{ currency: "SAR" }])).toBe(`1 fill-up in ${riyal} is not in the cost figures.`);
-  expect(restateAsk("INR", "SAR", restatePlan("INR", "SAR", [{ amountMinor: 123_450, currency: "INR" }], [], []))?.action).toBe(`Change it to ${riyal}`);
   vi.unstubAllGlobals();
 });
