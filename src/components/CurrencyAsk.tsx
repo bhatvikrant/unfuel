@@ -19,6 +19,18 @@ import { cn } from "@/lib/utils";
 export const CURRENCY_QUESTION = "Which currency do you pay in?";
 
 /**
+ * The rows of a currency list: the box here and the one under More. A withdrawn currency says until when, in a
+ * piece of its own: in a box too narrow for both, its name gives way to the ellipsis and the year stays whole.
+ */
+export function CurrencyItems() {
+  return CURRENCIES.map((c) => (
+    <SelectItem key={c.code} value={c.code}>
+      {c.until ? <span className="flex min-w-0"><span className="truncate">{c.code} · {c.name}</span><span className="shrink-0 whitespace-pre"> (until {c.until})</span></span> : `${c.code} · ${c.name}`}
+    </SelectItem>
+  ));
+}
+
+/**
  * The answer: the list of currencies, and a line under it. `guess` is what the device points to
  * (the line says so while it is the one chosen). `missing`: the rider went on with nothing chosen.
  */
@@ -27,7 +39,7 @@ export function CurrencyBox({ value, onChange, guess, missing }: { value: string
     <div className="space-y-2">
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger aria-label="Currency" aria-invalid={missing} className="w-full pl-3 text-base data-[size=default]:h-11"><SelectValue placeholder="Choose a currency" /></SelectTrigger>
-        <SelectContent>{CURRENCIES.map((c) => <SelectItem key={c.code} value={c.code}>{c.code} · {c.name}</SelectItem>)}</SelectContent>
+        <SelectContent><CurrencyItems /></SelectContent>
       </Select>
       <p className={cn("text-sm", missing ? "text-destructive" : "text-muted-foreground")}>
         {missing ? "Choose the currency you pay in." : value && value === guess ? "Picked from this device’s settings. Change it if you pay in another." : "Every amount you type is in it. It can be changed under More."}
