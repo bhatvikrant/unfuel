@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { useConvex, useMutation, useOfflineStatus, useRequireOnline } from "@/lib/convex";
-import { currencySign, dueText, errorText, restateAsk } from "@/lib/format";
+import { currencySymbol, dueText, errorText, restateAsk } from "@/lib/format";
 import { entryName } from "@convex/lib/upkeep";
 import { useFuel } from "@/lib/fuel";
 import { useInstall } from "@/lib/install";
@@ -92,7 +92,7 @@ export default function MorePage() {
     const answer = ask.alternative ? await confirm({ ...dialog, alternative: ask.alternative }) : await confirm(dialog);
     focusAfterConfirm(() => currencyBox.current);
     if (!answer) return;
-    if (answer === true && ask.alternative) run(() => restate({ from, to }), `Earlier amounts are now in ${currencySign(to)}`);
+    if (answer === true && ask.alternative) run(() => restate({ from, to }), `Earlier amounts are now in ${currencySymbol(to)}`);
     else run(() => update({ currency: to }));
   }
 
