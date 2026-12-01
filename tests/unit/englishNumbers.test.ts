@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { CURRENCIES } from "@convex/lib/currencies";
 import { formatMoney } from "@convex/lib/money";
-import { currencySign, currencySymbol, money, moneyShort, moneyTotals, perKm, pricePerUnit } from "@/lib/format";
+import { currencySymbol, leftOutText, money, moneyShort, moneyTotals, perKm, pricePerUnit } from "@/lib/format";
 
 /** Amounts are written in the browser's language, which the app reads off `navigator`. */
 const browserIn = (language: string) => vi.stubGlobal("navigator", { language });
@@ -24,8 +24,9 @@ test("a rider whose language has digits of its own, or is written right to left,
     expect(spaced(moneyShort(20_000, "KWD")), language).toBe("KWD 20");
     expect(spaced(pricePerUnit(1200, 14_100, "KWD")), language).toBe("KWD 0.085/L");
     expect(spaced(perKm({ distanceM: 410_000, fuelMilli: 14_100, costMinor: 1200, exact: true }, "KWD")), language).toBe("KWD 0.003/km");
-    // the label over the box, and the sign in a sentence
-    expect([currencySymbol("KWD"), currencySign("KWD")], language).toEqual(["KWD", "KWD"]);
+    // the label over the box, and the sentence that names a currency
+    expect(currencySymbol("KWD"), language).toBe("KWD");
+    expect(leftOutText("INR", [{ currency: "KWD" }]), language).toBe("1 fill-up in KWD is not in the cost figures.");
     // rupees were English already
     expect(money(120_050, "INR"), language).toBe("₹1,200.50");
     // amount, then distance: with a sign written right to left the two changed places on the screen
@@ -37,7 +38,7 @@ test("for those riders no amount, in any currency the app offers, holds another 
   for (const language of [...OWN_DIGITS, ...RIGHT_TO_LEFT]) {
     browserIn(language);
     for (const { code } of CURRENCIES) {
-      for (const text of [money(123_456, code), moneyShort(1_200_000, code), currencySymbol(code), currencySign(code)]) expect(text, `${code} in ${language}`).not.toMatch(NOT_ENGLISH);
+      for (const text of [money(123_456, code), moneyShort(1_200_000, code), currencySymbol(code), leftOutText("INR", [{ currency: code }])]) expect(text, `${code} in ${language}`).not.toMatch(NOT_ENGLISH);
     }
   }
 });
