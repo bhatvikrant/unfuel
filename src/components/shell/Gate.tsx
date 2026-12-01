@@ -17,9 +17,9 @@ export function FullPageLoader() {
     return () => { clearTimeout(timer); window.removeEventListener("online", check); window.removeEventListener("offline", check); };
   }, []);
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center" role="status" aria-busy="true" aria-label={offline ? undefined : "Loading Unfuel"}>
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6 text-center" role="status" aria-busy="true" aria-label={offline ? undefined : "Loading UnFuel"}>
       <div className="motion-safe:animate-pulse"><Logo size={28} /></div>
-      {offline ? <p className="max-w-xs text-sm text-muted-foreground">You’re offline, and nothing is saved on this device yet. Unfuel opens once you’re back online.</p> : null}
+      {offline ? <p className="max-w-xs text-sm text-muted-foreground">You’re offline, and nothing is saved on this device yet. UnFuel opens once you’re back online.</p> : null}
     </div>
   );
 }

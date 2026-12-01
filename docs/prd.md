@@ -1,13 +1,13 @@
-# Unfuel: product requirements
+# UnFuel: product requirements
 
 Status: built, first version · 2026-11-27. What differs from this document is listed in erd.md, section 23.
 Companion: [erd.md](erd.md) (engineering requirements)
 
 ## 1. What it is
 
-Unfuel is a web app, installable on a phone, that tells a rider what their vehicle really costs to run. It is a rebuild of the fuel-log core of [Fuelio](https://fuel.io/) with one change to how data gets in: **the rider takes two photos, the fuel bill and the odometer, and the app works out the rest.**
+UnFuel is a web app, installable on a phone, that tells a rider what their vehicle really costs to run. It is a rebuild of the fuel-log core of [Fuelio](https://fuel.io/) with one change to how data gets in: **the rider takes two photos, the fuel bill and the odometer, and the app works out the rest.**
 
-Fuelio asks you to add a vehicle, then type the odometer and fuel amount at every fill-up (receipt scanning is a paid extra). Unfuel turns that around. Photos first, typing only when a photo cannot be read.
+Fuelio asks you to add a vehicle, then type the odometer and fuel amount at every fill-up (receipt scanning is a paid extra). UnFuel turns that around. Photos first, typing only when a photo cannot be read.
 
 ## 2. Who it is for
 
@@ -51,12 +51,12 @@ Listed in section 15 as later phases: other vehicle costs (service, insurance, t
 
 ## 5. The main flow: a fill-up from photos
 
-1. The rider opens Unfuel and taps **Add fill-up**. On a phone this is the large button on the home screen.
+1. The rider opens UnFuel and taps **Add fill-up**. On a phone this is the large button on the home screen.
 2. They take or pick photos. Any of these, in any order, up to four:
    - the printed **fuel bill**
    - the **pump display** (amount, litres, rate), for pumps that give no bill
    - the **odometer**
-3. Unfuel asks for location permission the first time, with one line saying why ("to remember which station this was"). Saying no is fine; everything else still works.
+3. UnFuel asks for location permission the first time, with one line saying why ("to remember which station this was"). Saying no is fine; everything else still works.
 4. Each photo is made smaller on the phone first (section 22), then the photos upload and the fill-up appears in the list straight away as "Reading…". The rider can close the app. Reading happens on the server.
 5. A few seconds later the fill-up shows what was read: amount, litres, price per litre, date, station, odometer. If the numbers pass the checks (section 6) it is **saved without asking**, and a card offers **Edit** and **Undo**.
 6. If something is missing or does not add up, the fill-up is marked **Needs a look** and opens on the one field to fix. It does not count in any figure until it is complete.
@@ -105,7 +105,7 @@ Money is never added across currencies. A fill-up keeps the currency it was paid
 
 Changing the currency under More asks about the amounts the account already holds in the old one, when it holds any. "Change them" gives every fill-up, upkeep entry and budget in the old currency the same figure in the new one (₹1,000 becomes ¥1,000): for a rider who typed under a currency that was never theirs (the rupees every account was handed before the app asked, or a guess from the device that was confirmed and wrong; section 11). "Keep them" leaves each in its own, for a rider who moved country. Closed unanswered, the currency stays as it was. Nothing is converted. An amount the new currency cannot hold stays as it is, and the question names it before the rider answers (yen has no ¥1,500.50). A fill-up already sent to UnMoney changes here and not there, and the question says how many. A fill-up in the currency its bill named is the bill's, waiting or saved, and is left alone. Decided on 2026-11-30.
 
-Unfuel's words, dates and boxes are English, and so are its numbers. Amounts, litres and mileage follow the browser's language in how they group digits and where the currency's sign goes ("1.234,50 €" in German), with two exceptions: rupees are always written the Indian way, and a language that writes numbers in digits of its own or is written from right to left (Arabic, Persian, Hebrew, Bangla, Marathi) gets them as English writes them for the rider's country, "KWD 1.200". Left in such a language an amount stood in Arabic-Indic digits and an Arabic sign beside "30 Nov", Home's figures were cut, a month's line in History read "1.200 km" where it meant 1.200 dinars and 360 km, and a rupee account on a phone set to Marathi had its litres in Devanagari digits under its rupees. A box takes a number typed in any script's digits: a keyboard set to Arabic may type them whatever the screens print. Decided on 2026-12-01, over keeping the language's own sign with Latin digits, and over keeping its digits.
+UnFuel's words, dates and boxes are English, and so are its numbers. Amounts, litres and mileage follow the browser's language in how they group digits and where the currency's sign goes ("1.234,50 €" in German), with two exceptions: rupees are always written the Indian way, and a language that writes numbers in digits of its own or is written from right to left (Arabic, Persian, Hebrew, Bangla, Marathi) gets them as English writes them for the rider's country, "KWD 1.200". Left in such a language an amount stood in Arabic-Indic digits and an Arabic sign beside "30 Nov", Home's figures were cut, a month's line in History read "1.200 km" where it meant 1.200 dinars and 360 km, and a rupee account on a phone set to Marathi had its litres in Devanagari digits under its rupees. A box takes a number typed in any script's digits: a keyboard set to Arabic may type them whatever the screens print. Decided on 2026-12-01, over keeping the language's own sign with Latin digits, and over keeping its digits.
 
 After the first fill-up there is no mileage yet. The home screen says so plainly ("One more fill-up and you will see your mileage") and shows what is known: price per litre, litres, station.
 
@@ -113,7 +113,7 @@ After the first fill-up there is no mileage yet. The home screen says so plainly
 
 | ID | Screen | What it is for |
 | --- | --- | --- |
-| S00 | Landing | Public page for people not signed in: what Unfuel does, the features, how it works in three steps, Continue with Google |
+| S00 | Landing | Public page for people not signed in: what UnFuel does, the features, how it works in three steps, Continue with Google |
 | S01 | Sign in | "Continue with Google", one line on what the app does, link to privacy |
 | S02 | Home | Add fill-up button; headline mileage, cost per km, this month's spend; anything waiting or needing a look; latest fill-ups; one or two insight cards |
 | S03 | Add fill-up | Camera or gallery; thumbnails of chosen photos; "Type it instead" |
@@ -176,7 +176,7 @@ A note on a fill-up ("serviced", "highway trip") shows on the chart, so the ride
 
 ## 10. Location and stations
 
-A station in Unfuel is a real fuel station, the one Google Maps knows, not just a name typed off a bill.
+A station in UnFuel is a real fuel station, the one Google Maps knows, not just a name typed off a bill.
 
 ### 10.1 What is stored
 
@@ -185,11 +185,11 @@ A station in Unfuel is a real fuel station, the one Google Maps knows, not just 
 
 ### 10.2 Picking the station automatically
 
-When a fill-up is saved, Unfuel tries to name the exact station without asking:
+When a fill-up is saved, UnFuel tries to name the exact station without asking:
 
 1. **A station the rider has used before**, within about 150 m of this fill-up, is used straight away.
-2. Otherwise Unfuel asks Google for fuel stations around the fill-up's location. If there is clearly one (a single station there, or one much nearer than the rest), it is selected. If there are several, the one whose name matches the bill ("HP", "Sri Sai Fuel Station") is selected.
-3. With no location but a name and address read from the bill, Unfuel searches Google by that text and selects the result only if it clearly matches.
+2. Otherwise UnFuel asks Google for fuel stations around the fill-up's location. If there is clearly one (a single station there, or one much nearer than the rest), it is selected. If there are several, the one whose name matches the bill ("HP", "Sri Sai Fuel Station") is selected.
+3. With no location but a name and address read from the bill, UnFuel searches Google by that text and selects the result only if it clearly matches.
 4. If it cannot tell, the station is left empty and the nearby candidates are offered first in the list.
 
 The rider sees the selected station on the fill-up and can accept it by doing nothing.
@@ -214,12 +214,12 @@ Finding the station needs a connection. A fill-up saved offline keeps its locati
 
 - For each station with three or more fill-ups: visits, average price per litre, and the mileage of the tanks filled there against the rider's overall average ("4% better than your average"). This is a hint, not proof, because tanks mix fuel from different stations; the screen says so.
 - **Open in Maps** on a station opens that exact place.
-- Stations are private to each account. Unfuel does not compare one rider's station with another's in version 1.
+- Stations are private to each account. UnFuel does not compare one rider's station with another's in version 1.
 
 ### 10.6 Two limits to know
 
 - **Cost.** Google charges per search after a free monthly allowance. With an Indian billing account the allowance is 35,000 nearby searches and 70,000 type-ahead requests a month, far above what this needs; elsewhere it is 5,000 and 10,000. The superadmin dashboard shows the calls made.
-- **Google's rules on keeping its data.** Google lets an app keep a place's ID for good, but not its name and address: those may only be held for a short time and fetched again. So Unfuel keeps the place ID permanently, shows Google's name from a copy it refreshes at least every 30 days, and always keeps what the bill itself said as the rider's own record. In practice the rider always sees a name. Decided on 2026-11-27: the refreshed copy.
+- **Google's rules on keeping its data.** Google lets an app keep a place's ID for good, but not its name and address: those may only be held for a short time and fetched again. So UnFuel keeps the place ID permanently, shows Google's name from a copy it refreshes at least every 30 days, and always keeps what the bill itself said as the rider's own record. In practice the rider always sees a name. Decided on 2026-11-27: the refreshed copy.
 
 ## 11. Vehicles
 
@@ -227,25 +227,25 @@ The first thing a new account does is add its vehicle: nothing else in the app o
 
 The steps are the account's, not a device's: every device an account with no vehicle is opened on shows them, and once one of them has added the vehicle the others show the app with it. A device that last heard there was none does not take that for the answer: it waits for the server's, and shows the steps only if there is still none. With no connection it cannot ask, so it shows them on what it kept, and a vehicle added there arrives as the account's second. Steps left open on another device close when the vehicle arrives, since finishing them would write their answers over it. The device that added the vehicle keeps the steps' last screen until the rider leaves it. Until 2026-12-01 a device that had kept "no vehicle" showed the steps again and held them open, and going through them replaced the vehicle's name, shape, colour, plate and details with the steps' own.
 
-A new account's first vehicle ends on one step more: "Which currency do you pay in?". The answer is already there, picked from where the device says it is (the country of its time zone, or of its language when the clock names none), and one tap confirms it; a rider who pays in another changes it there. With nothing to go by (the country pays in a currency Unfuel does not offer, or the device names no country) nothing is chosen, and the vehicle is not added until the rider has picked. Until this, every account started in rupees and nobody was asked, so a rider outside India typed their first bills under ₹, and one in Kuwait could not type a bill at all as printed (1.200 dinars: rupees have two decimals). An account from that time that holds no amount yet (no fill-up, upkeep entry or budget) is asked the same question once, before any other screen, the next time it opens the app on a device that points to another currency than its rupees; a device in India, or one with nothing to go by, changes nothing. An account that holds an amount is never asked: its currency is changed under More. The answer counts once: a second one, from a device that was offline or had not heard, changes nothing. Decided on 2026-12-01, from four choices (ask with nothing chosen; guess and only say so where the first amount is typed; guess and confirm as a step; leave it).
+A new account's first vehicle ends on one step more: "Which currency do you pay in?". The answer is already there, picked from where the device says it is (the country of its time zone, or of its language when the clock names none), and one tap confirms it; a rider who pays in another changes it there. With nothing to go by (the country pays in a currency UnFuel does not offer, or the device names no country) nothing is chosen, and the vehicle is not added until the rider has picked. Until this, every account started in rupees and nobody was asked, so a rider outside India typed their first bills under ₹, and one in Kuwait could not type a bill at all as printed (1.200 dinars: rupees have two decimals). An account from that time that holds no amount yet (no fill-up, upkeep entry or budget) is asked the same question once, before any other screen, the next time it opens the app on a device that points to another currency than its rupees; a device in India, or one with nothing to go by, changes nothing. An account that holds an amount is never asked: its currency is changed under More. The answer counts once: a second one, from a device that was offline or had not heard, changes nothing. Decided on 2026-12-01, from four choices (ask with nothing chosen; guess and only say so where the first amount is typed; guess and confirm as a step; leave it).
 
 The list of currencies is ISO 4217's, and was checked against ISO's own on 2026-12-01. A currency ISO has withdrawn is never taken out, because amounts already stored are in it and must keep printing. It stays for every account, last in the list, with the year it ended after its name: "BGN · Bulgarian Lev (until 2026)" (Bulgaria took the euro), the Netherlands Antillean guilder (2025) and the Zimbabwean dollar (2024). Where a box is too narrow for the name and the year, the name is cut short and the year is not. The list under More is as wide as its rows need, whatever its box holds: it had the width of the box, and under a short name ("INR · Indian Rupee") it cut 138 of the 152 names, and would have cut a withdrawn row down to its year. Six currencies ISO has in use are not offered: the Caribbean guilder (XCG: Curaçao and Sint Maarten, since 2025), Zimbabwe Gold (ZWG, since 2024), the South Sudanese pound (SSP), the North Korean won (KPW), Venezuela's second code (VED: ISO says VES, which is offered, remains the valid one) and El Salvador's colón (SVC: it pays in US dollars). So a new account in Curaçao, Sint Maarten, Zimbabwe, South Sudan or North Korea is shown no guess and picks from a list without its own (in the first three, the list has the one that ended, marked as such). One in Venezuela is shown no guess either, with VES in the list. A new account in Lesotho is started on the rand, which CLDR names first there; the loti is in the list. Decided on 2026-12-01, from: add the missing ones (all, some, none); start Venezuela on VES and Lesotho on the loti, or leave both; and for the withdrawn ones, leave them as they were, name them and sort them last, or hide them from accounts that hold nothing in them.
 
 With more than one vehicle, the current one's name is a picker: on Home, and at the foot of the sidebar on a wide screen. The choice is kept with the account. A vehicle can be archived (hidden, its fill-ups kept), the only one too: the app then asks for a vehicle and offers the archived ones back. Or it can be deleted for good with its fill-ups; deleting asks for the vehicle's name to be typed first, and offers archiving where that would do.
 
-With more than one vehicle, Home and Stats show the current one, with a switcher at the top. A new fill-up goes to the current vehicle; when a photo's odometer reading fits another vehicle far better, Unfuel asks which one it was.
+With more than one vehicle, Home and Stats show the current one, with a switcher at the top. A new fill-up goes to the current vehicle; when a photo's odometer reading fits another vehicle far better, UnFuel asks which one it was.
 
 ## 12. UnMoney
 
-A fill-up is also an expense. Unfuel can send it to UnMoney, either one at a time or every time.
+A fill-up is also an expense. UnFuel can send it to UnMoney, either one at a time or every time.
 
 - **Connecting.** In More › UnMoney the rider pastes their UnMoney link, a private address that UnMoney gives each account. That is the whole setup.
 - **Automatic.** A switch, "Send every fill-up to UnMoney". When it is on, each fill-up is sent as soon as it is complete: amount, date, "Fuel" as the note, and a description such as "9.43 L petrol · My vehicle · HP Koramangala".
 - **By hand.** With the switch off, a saved fill-up has a **Send to UnMoney** button.
 - A fill-up is sent once. It then shows **Sent to UnMoney**. Editing the amount or date afterwards does not send it again; the rider is told so.
-- If UnMoney cannot be reached, Unfuel tries again later and shows "Not sent yet" until it goes through.
+- If UnMoney cannot be reached, UnFuel tries again later and shows "Not sent yet" until it goes through.
 
-The two apps stay separate: Unfuel only knows the link. This needs a matching change in UnMoney (the link, and what it does with an incoming fill-up), which is a separate piece of work in the UnMoney repo.
+The two apps stay separate: UnFuel only knows the link. This needs a matching change in UnMoney (the link, and what it does with an incoming fill-up), which is a separate piece of work in the UnMoney repo.
 
 ## 13. Typing it instead
 
@@ -288,7 +288,7 @@ A number may be typed with a comma, as a keyboard whose decimal key is a comma t
 | No sideways scroll from 320 px to desktop | app | must |
 | CSV export | data | should |
 | Delete account and all data | data | must |
-| Share photos to Unfuel from the gallery (Android) | app | could |
+| Share photos to UnFuel from the gallery (Android) | app | could |
 | Superadmin dashboard, one email only | admin | must |
 | AI access switch per account, off by default | admin | must |
 | AI cost by day, account, feature and model | admin | must |

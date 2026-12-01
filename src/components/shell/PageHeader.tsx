@@ -28,7 +28,7 @@ export function PageHeader({ title, back, right, className }: { title: string; b
   // the tab and the screen reader say which screen this is
   useEffect(() => {
     const before = document.title;
-    document.title = `${title} · Unfuel`;
+    document.title = `${title} · UnFuel`;
     return () => { document.title = before; };
   }, [title]);
   return (

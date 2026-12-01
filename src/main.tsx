@@ -29,7 +29,7 @@ const engine = new SyncEngine(convex, store);
 // App shell served by the service worker when there is no network. A new
 // build is offered, not forced: the queue in IndexedDB survives the reload.
 const offerUpdate = () =>
-  toast("A new version of Unfuel is ready", {
+  toast("A new version of UnFuel is ready", {
     id: "sw-update",
     duration: Infinity,
     action: { label: "Update", onClick: () => void updateSW(true) },

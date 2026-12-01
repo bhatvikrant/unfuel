@@ -37,7 +37,7 @@ phone first: one column. Widths under 360px are supported
 Use at the top of every screen except Home. Props: `title`, `back`, `right`,
 `className`. Nothing else exists.
 
-- `title` — also becomes the tab title ("Preferences · Unfuel"). Never render
+- `title` — also becomes the tab title ("Preferences · UnFuel"). Never render
   an `h1` yourself on a screen that has a `PageHeader`.
 - `back` — pass the parent path (`back="/more"`) on every screen reached from
   another. It goes back in history when there is history and to that path

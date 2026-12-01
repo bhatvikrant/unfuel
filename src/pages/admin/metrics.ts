@@ -1,7 +1,7 @@
 /**
  * The superadmin dashboard's numbers, worked out from what admin.overview returns: filtering by user
  * and device, daily series, the hour-of-week grid, sign-up cohorts, streaks. Pure, so it is tested
- * on its own (tests/unit/adminMetrics.test.ts). UnMoney's module, with Unfuel's counts and the AI
+ * on its own (tests/unit/adminMetrics.test.ts). UnMoney's module, with UnFuel's counts and the AI
  * read quality added.
  */
 import type { FunctionReturnType } from "convex/server";

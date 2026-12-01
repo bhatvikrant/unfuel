@@ -18,7 +18,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const API = "https://api.convex.dev/v1";
-// Unfuel's production deployment (Convex project bhatvikrant/unfuel): the project is looked up from it.
+// UnFuel's production deployment (Convex project bhatvikrant/unfuel): the project is looked up from it.
 const PROD_DEPLOYMENT = process.env.CONVEX_PROD_DEPLOYMENT ?? "usable-coyote-630";
 
 const args = process.argv.slice(2);
@@ -60,7 +60,7 @@ async function api(method, path) {
 async function projectId() {
   if (process.env.CONVEX_PROJECT_ID) return process.env.CONVEX_PROJECT_ID;
   if (!PROD_DEPLOYMENT) {
-    console.error("✖ Set CONVEX_PROJECT_ID or CONVEX_PROD_DEPLOYMENT: this script does not know Unfuel's Convex project yet.");
+    console.error("✖ Set CONVEX_PROJECT_ID or CONVEX_PROD_DEPLOYMENT: this script does not know UnFuel's Convex project yet.");
     process.exit(1);
   }
   const prod = await api("GET", `/deployments/${PROD_DEPLOYMENT}`);

@@ -14,7 +14,7 @@ declare global {
 }
 
 const features = [
-  { title: "Two photos, done", body: "Photograph the fuel bill and the odometer. Unfuel reads the amount, the litres, the date and the reading for you." },
+  { title: "Two photos, done", body: "Photograph the fuel bill and the odometer. UnFuel reads the amount, the litres, the date and the reading for you." },
   { title: "Your real mileage", body: "Exact between full tanks, and a fair estimate if you fill by amount. From your second fill-up on." },
   { title: "Cost per kilometre", body: "What every kilometre costs you, what you spend a month, and how the price of fuel is moving." },
   { title: "Knows when it dips", body: "A drop in mileage is flagged with the date it began, so you can check tyres, filter or service before it costs more." },
@@ -37,7 +37,7 @@ const at = (i: number) => ({ "--i": i }) as CSSProperties;
 function Example() {
   const read = [["Amount", "₹1,000"], ["Fuel", "9.43 L"], ["Odometer", "12,453 km"], ["Station", "Indian Oil"]];
   return (
-    <figure role="img" aria-label="An example: a photo of a fuel bill for ₹1,000 and 9.43 litres, and one of an odometer at 12,453 km. From them Unfuel shows a mileage of 43.5 km/l and a cost of ₹2.44 per km." className="enter pointer-events-none rounded-2xl bg-card p-2 shadow-pop select-none" style={at(3)}>
+    <figure role="img" aria-label="An example: a photo of a fuel bill for ₹1,000 and 9.43 litres, and one of an odometer at 12,453 km. From them UnFuel shows a mileage of 43.5 km/l and a cost of ₹2.44 per km." className="enter pointer-events-none rounded-2xl bg-card p-2 shadow-pop select-none" style={at(3)}>
       <div className="grid grid-cols-2 gap-2">
         <div className="flex h-44 flex-col justify-center rounded-lg bg-[#f3f0e8] px-4 font-mono text-[10px] leading-[1.7] text-[#2b2924] outline-1 -outline-offset-1 outline-black/10">
           <div className="font-semibold tracking-wide">INDIAN OIL</div>
@@ -104,7 +104,7 @@ function useGoogle() {
 
 export default function Landing() {
   const { go, busy, error } = useGoogle();
-  useEffect(() => { document.title = "Unfuel: know what your vehicle really costs to run"; }, []);
+  useEffect(() => { document.title = "UnFuel: know what your vehicle really costs to run"; }, []);
   const cta = (label: string) => (
     <Button size="lg" className="h-11 gap-2 pr-4 pl-5 text-[15px]" onClick={go} disabled={busy}>{busy ? "Opening Google…" : label} <ArrowRight className="size-4" /></Button>
   );
@@ -119,7 +119,7 @@ export default function Landing() {
           <div className="min-w-0">
             <h1 className="enter max-w-xl text-[2.5rem] leading-[1.05] font-semibold tracking-[-0.035em] sm:text-6xl sm:leading-[1.02]">Know what your vehicle really costs to run.</h1>
             <p className="enter mt-5 max-w-md text-lg leading-relaxed text-muted-foreground" style={at(1)}>
-              Photograph the fuel bill and the odometer. Unfuel reads them and works out your mileage, your cost per kilometre and where the money goes.
+              Photograph the fuel bill and the odometer. UnFuel reads them and works out your mileage, your cost per kilometre and where the money goes.
             </p>
             <div className="enter mt-8 flex flex-wrap items-center gap-x-4 gap-y-3" style={at(2)}>
               {cta("Continue with Google")}
@@ -150,7 +150,7 @@ export default function Landing() {
       </main>
       <footer className="mx-auto max-w-5xl px-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t py-8 text-xs text-muted-foreground">
-          <span>Unfuel is free. Your data is yours: export it or delete it any time.</span>
+          <span>UnFuel is free. Your data is yours: export it or delete it any time.</span>
           <Link to="/privacy" className="relative rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring underline-offset-4 hover:underline after:absolute after:-inset-x-2 after:-inset-y-3.5">Privacy</Link>
         </div>
       </footer>

@@ -114,7 +114,7 @@ export default function HomePage() {
               </button>
             </VehicleMenu>
           </h1>
-        ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "Unfuel"}</h1>}
+        ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "UnFuel"}</h1>}
         <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}${next ? ` · next around ${day(next)}` : ""}` : "No fill-ups yet"}</p>
       </div>
 

@@ -55,7 +55,7 @@ export function CurrencyAsk({ guess }: { guess: string }) {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const before = document.title;
-    document.title = "Currency · Unfuel";
+    document.title = "Currency · UnFuel";
     return () => { document.title = before; };
   }, []);
 
