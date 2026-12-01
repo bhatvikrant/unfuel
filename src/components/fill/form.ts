@@ -3,7 +3,7 @@
  * fuel and price per litre. Nothing here imports a component, so the unit tests, which run with no page, can
  * load it (tests/unit/fillSum.test.ts).
  */
-import { currencyDecimals, minorToDecimalString, normalizeDecimal } from "@convex/lib/money";
+import { commaIsDecimal, currencyDecimals, minorToDecimalString, normalizeDecimal } from "@convex/lib/money";
 import type { Fill } from "@/lib/fuel";
 
 export type Sum = "amount" | "quantity" | "price";
@@ -23,8 +23,12 @@ export type FormState = {
   stationId: string | null;
 };
 
-/** A number as it was typed ("1,250.5", "12,5"), or null when it is none or not above zero. */
-export const num = (text: string) => { const n = Number(normalizeDecimal(text).replace(/[,\s]/g, "")); return text.trim() && Number.isFinite(n) && n > 0 ? n : null; };
+/**
+ * A number as it was typed ("1,250.5", "12,5"), or null when it is none or not above zero. `decimal`: a lone comma in it is its
+ * decimal mark whatever follows (normalizeDecimal). Fuel always is: no fill-up is a thousand litres, so "39,604" is 39.604.
+ * An amount or a price is when its currency says so (commaIsDecimal), an odometer reading never: "12,410" is 12410 km.
+ */
+export const num = (text: string, decimal = false) => { const n = Number(normalizeDecimal(text, decimal).replace(/[,\s]/g, "")); return text.trim() && Number.isFinite(n) && n > 0 ? n : null; };
 export const trim = (n: number, digits: number) => String(Number(n.toFixed(digits)));
 /** A worked-out price keeps two decimals, and three in a currency that has three: a dinar's 0.105 read "0.1". */
 export const priceDigits = (currency: string) => Math.max(2, currencyDecimals(currency));
@@ -53,7 +57,9 @@ export function withSum(s: FormState, field: Sum, text: string, currency: string
   const others = (["amount", "quantity", "price"] as const).filter((k) => k !== field);
   const target = s.derived && s.derived !== field ? s.derived : others.find((k) => !next[k].trim()) ?? null;
   if (!target) return { ...next, derived: s.derived === field ? null : s.derived };
-  const a = num(next.amount), q = num(next.quantity), p = num(next.price);
+  // the amount is read as `parseMoney` will read it when it is saved, and a price is money too
+  const money = commaIsDecimal(currency);
+  const a = num(next.amount, money), q = num(next.quantity, true), p = num(next.price, money);
   const value = target === "price" ? (a && q ? trim(a / q, priceDigits(currency)) : "") : target === "quantity" ? (a && p ? trim(a / p, 3) : "") : q && p ? trim(q * p, currencyDecimals(currency)) : "";
   return { ...next, [target]: value, derived: target };
 }
