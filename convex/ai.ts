@@ -12,7 +12,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, env, internalAction } from "./_generated/server";
 import { AI_MODEL, ISSUES, PHOTO_MAX_BYTES, READ_MONTHLY_CAP, isPhotoMediaType, parseAnswer, readRequest, type PhotoMediaType } from "./lib/fuelRead";
-import { docRequest, validateDoc, type VehicleFields } from "./lib/vehicleRead";
+import { DOC_PDF_MAX_BYTES, DOC_PDF_TYPE, docRequest, isPdf, validateDoc, type VehicleFields } from "./lib/vehicleRead";
 
 /** A failed call is tried again after these waits, then the fill-up is left to be typed. */
 const RETRY_AFTER_MS = [60_000, 600_000, 3_600_000];
@@ -80,7 +80,7 @@ export const readFillUp = internalAction({
 });
 
 /**
- * Reading a vehicle's papers for the add-a-vehicle form (src/pages/VehicleFlow.tsx). The photo
+ * Reading a vehicle's papers for the add-a-vehicle form (src/pages/VehicleFlow.tsx). The photo or PDF
  * comes with the call and is never stored, and the answer only fills in the form: nothing is saved
  * here. For the same accounts as fill-up reads, and counted against the same monthly cap.
  */
@@ -91,8 +91,10 @@ export const readVehicleDoc = action({
     if (!me) throw new ConvexError("You need to be signed in");
     const key = env.ANTHROPIC_API_KEY;
     if (!me.ai || !key) throw new ConvexError(ISSUES.aiOff);
-    // the app shrinks every photo first (src/lib/image.ts); anything else did not come from it
-    if (!isPhotoMediaType(mediaType) || !photo.byteLength || photo.byteLength > PHOTO_MAX_BYTES) throw new ConvexError("That photo cannot be read: it must be an image of at most 2 MB");
+    // the app shrinks every photo first (src/lib/image.ts) and sends a PDF as it is; anything else did not come from it
+    const bytes = new Uint8Array(photo);
+    const type = mediaType === DOC_PDF_TYPE ? DOC_PDF_TYPE : isPhotoMediaType(mediaType) ? mediaType : null;
+    if (!type || !bytes.length || bytes.length > (type === DOC_PDF_TYPE ? DOC_PDF_MAX_BYTES : PHOTO_MAX_BYTES) || (type === DOC_PDF_TYPE && !isPdf(bytes))) throw new ConvexError("That file cannot be read: it must be an image of at most 2 MB or a PDF of at most 4 MB");
     const model = env.ANTHROPIC_MODEL ?? AI_MODEL;
     const readId: Id<"aiReads"> | null = await ctx.runMutation(internal.usage.claimAi, { userId: me.id, model, cap: READ_MONTHLY_CAP });
     if (!readId) throw new ConvexError(ISSUES.capReached);
@@ -102,11 +104,12 @@ export const readVehicleDoc = action({
     const started = Date.now();
     let res: Anthropic.Message;
     try {
-      res = await new Anthropic({ apiKey: key }).messages.create(docRequest(model, { mediaType, base64: toB64(new Uint8Array(photo)) }));
+      res = await new Anthropic({ apiKey: key }).messages.create(docRequest(model, { mediaType: type, base64: toB64(bytes) }));
     } catch (e) {
       console.error("read-doc failed", e instanceof Error ? e.message : e);
       await record("error", Date.now() - started);
-      throw new ConvexError(ISSUES.error);
+      // a PDF the API will not take is one it cannot open: locked with a password, or damaged
+      throw new ConvexError(type === DOC_PDF_TYPE && e instanceof Anthropic.BadRequestError ? "That PDF could not be opened. One with a password cannot be read: try a photo of it instead." : ISSUES.error);
     }
     const latencyMs = Date.now() - started;
     console.log("read-doc", { userId: me.id, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens, ms: latencyMs });

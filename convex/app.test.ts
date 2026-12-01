@@ -1343,12 +1343,20 @@ test("a vehicle's papers are read only for an account with AI on, and each read 
   const photo = new Uint8Array(10).buffer;
   await expect(t.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/signed in/);
   await expect(off.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/not on for this account/);
+  // a file that only says it is a PDF, a type the app never sends, and files over their size are refused before anything is counted
+  const pdfOf = (size: number) => { const b = new Uint8Array(size); b.set(new TextEncoder().encode("%PDF-1.7")); return b.buffer; };
   await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "application/pdf" })).rejects.toThrow(/cannot be read/);
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "text/html" })).rejects.toThrow(/cannot be read/);
   await expect(on.as.action(api.ai.readVehicleDoc, { photo: new Uint8Array(2 * 1024 * 1024 + 1).buffer, mediaType: "image/webp" })).rejects.toThrow(/cannot be read/);
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo: pdfOf(4 * 1024 * 1024 + 1), mediaType: "application/pdf" })).rejects.toThrow(/cannot be read/);
   expect(await t.run((ctx) => ctx.db.query("aiReads").collect())).toHaveLength(0);
 
   const answer = { name: "Royal Enfield Meteor 350", plate: "MH12AB1234", fuel: "petrol", engineCc: 349.34, year: 2023, colour: null, body: "cruiser" };
-  vi.stubGlobal("fetch", async () => Response.json({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1000, output_tokens: 100 } }));
+  const sent: { type: string; source: { media_type: string } }[] = [];
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
+    sent.push(JSON.parse(String(init.body)).messages[0].content[0]);
+    return Response.json({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1000, output_tokens: 100 } });
+  });
   expect(await on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).toEqual({ name: "Royal Enfield Meteor 350", plate: "MH12AB1234", fuelType: "petrol", engineCc: 349, year: 2023, body: "cruiser" });
   const [row] = await t.run((ctx) => ctx.db.query("aiReads").collect());
   expect(row).toMatchObject({ userId: on.id, feature: "doc", outcome: "saved", attempts: 1, inputTokens: 1000, outputTokens: 100 });
@@ -1356,8 +1364,16 @@ test("a vehicle's papers are read only for an account with AI on, and each read 
   // nothing was saved but the count: the form is the rider's to finish
   expect(await on.as.query(api.vehicles.list, {})).toHaveLength(0);
 
+  // a PDF is read too, sent as a document and not as an image
+  expect(await on.as.action(api.ai.readVehicleDoc, { photo: pdfOf(2000), mediaType: "application/pdf" })).toMatchObject({ plate: "MH12AB1234" });
+  expect(sent.map((c) => [c.type, c.source.media_type])).toEqual([["image", "image/webp"], ["document", "application/pdf"]]);
+  // one the API cannot open (a password on it) says so, and the call is still counted
+  vi.stubGlobal("fetch", async () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "Could not process PDF" } }, { status: 400 }));
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo: pdfOf(2000), mediaType: "application/pdf" })).rejects.toThrow(/password/);
+  expect((await t.run((ctx) => ctx.db.query("aiReads").collect())).map((r) => r.outcome)).toEqual(["saved", "saved", "error"]);
+
   // the month's cap is shared with fill-up reads
-  await t.run(async (ctx) => { for (let i = 1; i < READ_MONTHLY_CAP; i++) await ctx.db.insert("aiReads", { ...row, _id: undefined, _creationTime: undefined } as never); });
+  await t.run(async (ctx) => { for (let i = 3; i < READ_MONTHLY_CAP; i++) await ctx.db.insert("aiReads", { ...row, _id: undefined, _creationTime: undefined } as never); });
   await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/used up/);
   vi.unstubAllGlobals();
 });
