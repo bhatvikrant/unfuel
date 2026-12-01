@@ -1,6 +1,6 @@
 /** The rider's fuel stations: where they fill up, what it costs there, and how the tanks filled there ran. */
 import { ExternalLink, MapPin, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -15,8 +15,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { isTempId, useAction, useMutation, useOfflineStatus } from "@/lib/convex";
 import { useFocusBack } from "@/lib/focus";
-import { errorText, mileage, money, percent, UNIT } from "@/lib/format";
+import { errorText, mileage, money, percent, UNIT, wordBehind } from "@/lib/format";
 import { useFuel, type Station } from "@/lib/fuel";
+import { cn } from "@/lib/utils";
 
 /** Google's name is a copy that may only be kept a while: refetch it when a station whose copy is old is shown. */
 function useFreshName(s: Station | undefined) {
@@ -54,7 +55,8 @@ export function StationsPage() {
                 <div key={b.brand} className="flex min-w-0 items-baseline justify-between gap-3 px-4 py-3">
                   <div className="min-w-0">
                     <div className="truncate text-sm font-medium">{b.brand}</div>
-                    <div className="truncate text-xs text-muted-foreground">{b.rate && b.versus !== null ? `${mileage(b.rate, f.unit, f.fuel)}, ${versus(b.versus)}` : `Mileage shows from ${STATION_MIN_FILLS} fill-ups`}</div>
+                    {/* a sentence of the app's own goes onto a second line where a narrow phone has no room for it on one: it was cut, "32.8 km/l, 2% worse than your av…" */}
+                    <div className="text-xs text-balance text-muted-foreground">{b.rate && b.versus !== null ? `${mileage(b.rate, f.unit, f.fuel)}, ${versus(b.versus)}` : `Mileage shows from ${STATION_MIN_FILLS} fill-ups`}</div>
                   </div>
                   <div className="shrink-0 text-xs tabular text-muted-foreground">{b.visits} {b.visits === 1 ? "fill-up" : "fill-ups"}</div>
                 </div>
@@ -67,12 +69,14 @@ export function StationsPage() {
             <div className="divide-y">
               {list.map((s) => {
                 const fig = figures.get(s._id);
+                const against = fig?.versus !== null && fig?.versus !== undefined ? versus(fig.versus) : null;
                 return (
                   <Link key={s._id} to={`/stations/${s._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
                     <span className="chip size-8 text-muted-foreground"><MapPin className="size-4" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-sm font-medium">{stationName(s)}</div>
-                      <div className="truncate text-xs text-muted-foreground">{fig?.versus !== null && fig?.versus !== undefined ? versus(fig.versus) : stationAddress(s) ?? "No address"}</div>
+                      {/* the app's sentence takes a second line where it must; a name and an address are the rider's or Google's words, of any length, and stay on one */}
+                      <div className={cn("text-xs text-muted-foreground", against ? "text-balance" : "truncate")}>{against ?? stationAddress(s) ?? "No address"}</div>
                     </div>
                     <div className="shrink-0 text-right text-xs tabular text-muted-foreground">
                       <div>{fig?.visits} {fig?.visits === 1 ? "visit" : "visits"}</div>
@@ -115,6 +119,9 @@ export function StationPage() {
   const fills = f.fills.filter((x) => x.stationId === id);
   const address = stationAddress(station);
   const leftOut = f.leftOut(fills.filter((x) => x.status === "done"));
+  const price = fig?.pricePerUnit ? `${money(fig.pricePerUnit, f.currency)}/${UNIT[f.fuel]}` : "–";
+  // a currency written as a word ("KWD", where rupees have "₹") goes behind its number, as on Home (lib/format.ts, wordBehind)
+  const parts = wordBehind(price, f.currency);
   const maps = station.placeId
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stationName(station))}&query_place_id=${station.placeId}`
     : station.lat !== undefined && station.lng !== undefined ? `https://www.google.com/maps/search/?api=1&query=${station.lat},${station.lng}` : null;
@@ -157,7 +164,16 @@ export function StationPage() {
         </Card>
         <div className="grid grid-cols-2 gap-3">
           <Card><div className="text-xs text-muted-foreground">Visits</div><div className="mt-1 text-xl font-semibold tabular">{fig?.visits ?? fills.length}</div></Card>
-          <Card><div className="text-xs text-muted-foreground">Average price</div><div className="mt-1 truncate text-xl font-semibold tabular">{fig?.pricePerUnit ? `${money(fig.pricePerUnit, f.currency)}/${UNIT[f.fuel]}` : "–"}</div></Card>
+          <Card>
+            <div className="text-xs text-muted-foreground">Average price</div>
+            {parts ? (
+              // drawn as Home's figures are (Home.tsx, Stat): the number whole, the code and the unit small after it, each wrapping out of sight where half a narrow phone has no room for it. With the code in front, the price read "KWD 0.0…"
+              <div className="mt-1 h-7 overflow-hidden text-xl font-semibold text-ellipsis tabular">
+                <span className="whitespace-nowrap">{parts[0]}</span>
+                {parts.slice(1).map((unit) => <Fragment key={unit}><wbr /><span className="text-xs font-medium whitespace-nowrap text-muted-foreground">{unit}</span></Fragment>)}
+              </div>
+            ) : <div className="mt-1 truncate text-xl font-semibold tabular">{price}</div>}
+          </Card>
         </div>
         <Card className="text-sm">
           {fig?.rate && fig.versus !== null ? (
