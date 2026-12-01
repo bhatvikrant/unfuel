@@ -4,7 +4,7 @@
  * this before anything else (components/shell/AppShell.tsx), since every figure in the app belongs
  * to a vehicle.
  */
-import { ChevronLeft, Plus, X } from "lucide-react";
+import { ChevronLeft, Droplet, Flame, Fuel as Pump, Plus, X } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -43,6 +43,8 @@ const draftOf = (v?: Vehicle): Draft => ({
   color: v?.color, plate: v?.plate ?? "", cc: v?.engineCc ? String(v.engineCc) : "", fuelType: v?.fuelType ?? "petrol",
   tank: v?.tankMilli ? String(v.tankMilli / 1000) : "", year: v?.year ? String(v.year) : "",
 });
+
+const FUEL_ICONS = { petrol: Pump, diesel: Droplet, cng: Flame } as const;
 
 /** A choice among a few: the chosen one is ringed in ink. */
 function Choice({ on, onPick, children, className }: { on: boolean; onPick: () => void; children: ReactNode; className?: string }) {
@@ -263,7 +265,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                     <div className="space-y-1.5">
                       <span className="text-sm font-medium">Fuel</span>
                       <div className="grid grid-cols-3 gap-2">
-                        {(Object.keys(FUEL_NAMES) as (keyof typeof FUEL_NAMES)[]).map((k) => <Choice key={k} on={d.fuelType === k} onPick={() => set({ fuelType: k })} className="py-2.5 text-center">{FUEL_NAMES[k]}</Choice>)}
+                        {(Object.keys(FUEL_NAMES) as (keyof typeof FUEL_NAMES)[]).map((k) => { const Icon = FUEL_ICONS[k]; return <Choice key={k} on={d.fuelType === k} onPick={() => set({ fuelType: k })} className="flex items-center justify-center gap-1.5 px-2 py-2.5"><Icon aria-hidden className="size-4 shrink-0 text-muted-foreground in-aria-pressed:text-foreground" />{FUEL_NAMES[k]}</Choice>; })}
                       </div>
                     </div>
                     <div className="grid grid-cols-3 gap-3">
