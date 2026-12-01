@@ -76,7 +76,8 @@ export default function UpkeepPage() {
   const today = todayISO();
   const spent = moneyTotals(f.upkeep);
   const decimal = { inputMode: "decimal" as const, autoComplete: "off", className: "tabular" };
-  // an edit keeps the entry's currency (convex/upkeep.ts), whatever the rider's is by now
+  // an edit keeps the entry's currency (convex/upkeep.ts), whatever the rider's is by now. A new entry is in the rider's as this device has it:
+  // the label, the cost read from the box and the save all name this one, so the server never gives the cost another
   const currency = d?.currency ?? f.currency;
 
   async function save() {
@@ -93,7 +94,7 @@ export default function UpkeepPage() {
     setBusy(true);
     try {
       if (d.id) await update({ id: d.id, currency, ...fields });
-      else await create({ vehicleId: f.vehicle._id, ...fields });
+      else await create({ vehicleId: f.vehicle._id, currency, ...fields });
       if (turn.current === mine) setOpen(false);
     } catch (e) {
       toast.error(errorText(e));
