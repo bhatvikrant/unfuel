@@ -181,7 +181,7 @@ export default function MorePage() {
         <Group title="Data">
           <Row label="Export as a spreadsheet" sub="Every fill-up, as a CSV file."><Button variant="outline" size="sm" onClick={() => void exportCsv()}><Download />Export</Button></Row>
           {/* nothing until the settings have loaded, rather than a wrong "Off" */}
-          <Nav to="/more/unmoney" icon={Wallet} label="UnMoney" sub="Fill-ups become expenses" value={s ? (s.unmoney ? "On" : "Off") : undefined} />
+          <Nav to="/more/unmoney" icon={Wallet} label="UnMoney" sub="Fill-ups become expenses" value={s ? (s.unMoney ? "On" : "Off") : undefined} />
         </Group>
 
         {f.me?.superadmin ? (

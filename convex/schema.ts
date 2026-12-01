@@ -56,6 +56,8 @@ export default defineSchema({
     /** Dark mode on a pure black page (src/index.css, [data-black]). */
     trueBlack: v.optional(v.boolean()),
     /** The rider's private UnMoney link (a secret: never returned whole) and whether every fill-up is sent. */
+    unMoney: v.optional(v.object({ url: v.string(), auto: v.boolean() })),
+    /** The old name of unMoney, emptied by migrations:unMoneyNames. Delete this once that has run in production. */
     unmoney: v.optional(v.object({ url: v.string(), auto: v.boolean() })),
   }).index("by_userId", ["userId"]),
 
@@ -123,6 +125,9 @@ export default defineSchema({
     /** The station as the bill names it, for detection (convex/places.ts). */
     billStation: v.optional(v.object({ name: v.optional(v.string()), brand: v.optional(v.string()), address: v.optional(v.string()) })),
     readAttempts: v.optional(v.number()),
+    unMoneySentAt: v.optional(v.number()),
+    unMoneyError: v.optional(v.string()),
+    /** The old names of the two above, emptied by migrations:unMoneyNames. Delete these once that has run in production. */
     unmoneySentAt: v.optional(v.number()),
     unmoneyError: v.optional(v.string()),
     deletedAt: v.optional(v.number()),

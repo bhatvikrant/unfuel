@@ -12,7 +12,7 @@ import { addDays, aiTotals, daySeries, fmtBytes, fmtDuration, fmtNum, fmtPct, fm
 
 const FEATURE_LABELS: Record<string, string> = {
   aiReading: "AI reading", deviceReading: "Device reading", typedOnly: "Types everything", photosKept: "Photos", location: "Location", stations: "Stations",
-  googleStations: "Google stations", fullTankRider: "Fills the tank", severalVehicles: "Several vehicles", notes: "Notes", unmoney: "UnMoney", unmoneyAuto: "UnMoney, automatic",
+  googleStations: "Google stations", fullTankRider: "Fills the tank", severalVehicles: "Several vehicles", notes: "Notes", unMoney: "UnMoney", unMoneyAuto: "UnMoney, automatic",
 };
 
 export function UserSheet({ userId, onClose, data, today, days }: { userId: string | null; onClose: () => void; data: Overview; today: string; days: number }) {

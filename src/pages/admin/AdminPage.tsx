@@ -58,7 +58,7 @@ const METRICS: { key: keyof DayPoint | "users"; label: string; format?: (n: numb
 const FEATURES: Record<string, string> = {
   aiReading: "Photos read by AI", deviceReading: "Photos read on the device", typedOnly: "Types everything", photosKept: "Keeps photos",
   location: "Location allowed", stations: "Stations", googleStations: "Google Maps stations", fullTankRider: "Fills the tank (not by amount)",
-  severalVehicles: "More than one vehicle", notes: "Notes", unmoney: "UnMoney connected", unmoneyAuto: "UnMoney, every fill-up",
+  severalVehicles: "More than one vehicle", notes: "Notes", unMoney: "UnMoney connected", unMoneyAuto: "UnMoney, every fill-up",
 };
 const SOURCES = [{ key: "photo", label: "Read by AI" }, { key: "device", label: "Read on the device" }, { key: "manual", label: "Typed in" }];
 const OUTCOMES = [

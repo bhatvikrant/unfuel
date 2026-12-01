@@ -22,11 +22,11 @@ export default function UnMoneyPage() {
       <PageHeader title="UnMoney" back="/more" />
       <Page className="space-y-5">
         <Group>
-          {s?.unmoney ? (
+          {s?.unMoney ? (
             <>
-              <Row label="Connected" sub={`Link ending ${s.unmoney.tail}`}><Button variant="outline" size="sm" onClick={() => run(() => setUnMoney({ clear: true }), "UnMoney disconnected")}>Disconnect</Button></Row>
+              <Row label="Connected" sub={`Link ending ${s.unMoney.tail}`}><Button variant="outline" size="sm" onClick={() => run(() => setUnMoney({ clear: true }), "UnMoney disconnected")}>Disconnect</Button></Row>
               <Row label="Send every fill-up" sub="Each fill-up becomes an expense in UnMoney as soon as it is complete.">
-                <Switch checked={s.unmoney.auto} onCheckedChange={(v) => run(() => setUnMoney({ auto: v }))} aria-label="Send every fill-up to UnMoney" />
+                <Switch checked={s.unMoney.auto} onCheckedChange={(v) => run(() => setUnMoney({ auto: v }))} aria-label="Send every fill-up to UnMoney" />
               </Row>
             </>
           ) : (
