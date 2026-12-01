@@ -60,10 +60,58 @@ export function moneyShort(minor: number, currency: string): string {
   return new Intl.NumberFormat(localeFor(currency), { style: "currency", currency, maximumFractionDigits: 0 }).format(Math.round(minor) / 10 ** d);
 }
 
-/** Money to the whole unit, for averages and estimates: "₹574". */
+/**
+ * Money for an average or an estimate, where the small change is noise: to the whole unit, "₹574". Except where the
+ * whole unit is too coarse to say anything:
+ *  - A currency of three decimals has a unit worth much (a Kuwaiti dinar is some 270 rupees), so under a hundred of it
+ *    the fils stay: "KWD 1.276" a month, which whole dinars wrote "KWD 1". From a hundred it is whole again, as rupees
+ *    are: "IQD 10,127".
+ *  - Under one unit the decimals stay in any currency: "about $0.06 more", which read "about $0 more".
+ */
 export function moneyWhole(minor: number, currency: string): string {
-  const one = 10 ** currencyDecimals(currency);
+  const d = currencyDecimals(currency), one = 10 ** d;
+  if (Math.abs(minor) < (d === 3 ? 100 : 1) * one) return moneyShort(minor, currency);
   return moneyShort(Math.round(minor / one) * one, currency);
+}
+/**
+ * A monthly budget beside an average. It is a figure the rider typed, so in a currency of three decimals it reads as
+ * typed, "KWD 122.500", whatever its size. Elsewhere it is written as the average beside it, as it always was.
+ */
+export const budgetMoney = (minor: number, currency: string) => (currencyDecimals(currency) === 3 ? moneyShort(minor, currency) : moneyWhole(minor, currency));
+
+/** The text that stays whole and the unit after it: "43.5", " km/l"; "₹2.59", "/km". */
+function unitApart(text: string): string[] {
+  const [, whole, unit] = /^(.*?\d)(\s\p{L}.*|\/.*)$/u.exec(text) ?? [];
+  return unit ? [whole, unit] : [text];
+}
+/**
+ * An amount whose currency is written as a word ("KWD", where rupees have "₹"), with the word behind its number as the
+ * first of its units: "KWD 0.003/km" is "0.003", " KWD", "/km", and "at KWD 0.085/L" is "at 0.085", " KWD", "/L".
+ * Nothing for a text that holds no such amount: a currency with a sign, a note in words.
+ */
+export function wordBehind(text: string, currency: string): string[] | null {
+  const word = currencySymbol(currency);
+  const at = /^[\p{L}.\s]+$/u.test(word) ? text.indexOf(word) : -1;
+  const rest = at < 0 ? "" : text.slice(at + word.length);
+  if (!/^\s\d/.test(rest)) return null;
+  const [whole, ...units] = unitApart(text.slice(0, at) + rest.slice(1));
+  return [whole, ` ${word}`, ...units];
+}
+/**
+ * A figure of one of Home's tiles as what stays whole and the units after it. The tile sets the units small and, where
+ * its line has no room, lets them wrap out of sight one by one, the last first. A currency written as a word is a unit
+ * too: in front of its number it took half the line, and a dinar's cost per km read "KWD 0.…" on every phone.
+ */
+export const figureParts = (text: string, currency?: string): string[] => (currency ? wordBehind(text, currency) : null) ?? unitApart(text);
+
+/**
+ * A label of a chart's axis: the value its gridline stands at, "0.0026", "2.25", "1.5k". Rounded to one decimal, the
+ * five gridlines of a cost per km in dinars or in dollars all read "0", and a rupee's "2.4" stood at 2.45.
+ */
+export function axisLabel(n: number): string {
+  // six figures: more than a gridline has, and few enough to drop what binary arithmetic adds (0.1 + 0.2)
+  const plain = (x: number) => x.toLocaleString("en-US", { maximumSignificantDigits: 6, useGrouping: false });
+  return Math.abs(n) >= 1000 ? `${plain(n / 1000)}k` : plain(n);
 }
 
 /** A total of amounts that may be in more than one currency: a figure for each, "₹1,800 · ¥5,000", never yen added to rupees. */

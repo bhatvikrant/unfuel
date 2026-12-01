@@ -1,5 +1,5 @@
 import { CalendarClock, Camera, ChevronDown, ChevronRight, CloudOff, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { Fragment, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { FillRow } from "@/components/fill/FillRow";
 import { Card, Chip, Empty, Page } from "@/components/shell/PageHeader";
@@ -9,7 +9,7 @@ import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
 import { headline, MONTH_DAYS, running } from "@convex/lib/mileage";
 import { entryName } from "@convex/lib/upkeep";
-import { day, daysFromNow, dueText, mileage, moneyWhole, percent, perKm, pricePerUnit, sinceText, todayISO } from "@/lib/format";
+import { budgetMoney, day, daysFromNow, dueText, figureParts, mileage, moneyWhole, percent, perKm, pricePerUnit, sinceText, todayISO, wordBehind } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
 
@@ -22,9 +22,15 @@ const DUE_AHEAD_DAYS = 30;
  * nowhere else, so on a narrow phone the unit wraps out of sight (a screen reader still reads it) and the number
  * stays whole where it used to end "43.5 k…". Only a number too long for its third of the screen ends in an ellipsis.
  * A bracket after the label, "Mileage (estimate)", gives way the same way: an estimate still has its "≈".
+ *
+ * A figure of money says which `currency` it is in. One written as a word ("KWD", where rupees have "₹") is a unit too:
+ * it goes behind its number, "0.003 KWD/km", and gives way as a unit does, the "/km" before it (lib/format.ts,
+ * figureParts). The note under the figure is written the same way, "at 0.085 KWD/L", where it read "at KWD 0.08…"; its
+ * currency is the figure's unless it says another (the latest bill's, under a cost per km).
  */
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
-  const [, figure, unit] = /^(.*?\d)( [A-Za-z].*|\/.*)$/.exec(value) ?? [null, value, ""];
+function Stat({ label, value, sub, currency, subCurrency = currency }: { label: string; value: string; sub?: string; currency?: string; subCurrency?: string }) {
+  const [figure, ...units] = figureParts(value, currency);
+  const note = sub && subCurrency ? wordBehind(sub, subCurrency) : null;
   const [, name, aside] = /^(.*?)( \(.*\))$/.exec(label) ?? [null, label, ""];
   return (
     // under 360px the gaps between the three are 8px narrower: the room the price under the middle one needs to stay whole
@@ -36,9 +42,15 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
       {/* sized so that a five-figure month fits a third of the screen: 18px under 360px, 20px under 375px, 22px from there */}
       <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
         <span className="whitespace-nowrap">{figure}</span>
-        {unit ? <><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></> : null}
+        {units.map((unit) => <Fragment key={unit}><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></Fragment>)}
       </div>
-      {sub ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div> : null}
+      {note ? (
+        // one line high as the figure's is: what follows the number wraps out of sight where there is no room for it
+        <div className="mt-0.5 h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground">
+          <span className="whitespace-nowrap">{note[0]}</span>
+          {note.slice(1).map((unit) => <Fragment key={unit}><wbr /><span className="whitespace-nowrap">{unit}</span></Fragment>)}
+        </div>
+      ) : sub ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div> : null}
     </div>
   );
 }
@@ -125,8 +137,8 @@ export default function HomePage() {
         <>
           <section className="grid grid-cols-3 divide-x rounded-xl bg-card shadow-card" aria-label="Your figures">
             <Stat label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? (f.stretches.length === 1 ? "last tank" : `last ${Math.min(5, f.stretches.length)} tanks`) : "next fill-up"} />
-            <Stat label="Cost per km" value={cost ? perKm(cost, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
-            <Stat label="Per month" value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `of ${moneyWhole(budget, f.currency)}` : sinceText(run.since, yearAgo)) : f.paid.length ? "next fill-up" : undefined} />
+            <Stat label="Cost per km" currency={f.currency} subCurrency={latest?.currency} value={cost ? perKm(cost, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
+            <Stat label="Per month" currency={f.currency} value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `of ${budgetMoney(budget, f.currency)}` : sinceText(run.since, yearAgo)) : f.paid.length ? "next fill-up" : undefined} />
           </section>
           {!f.stretches.length ? <p className="px-1 text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
           {leftOut ? <p className="px-1 text-sm text-muted-foreground">{leftOut}</p> : null}
