@@ -107,7 +107,7 @@ export function readRequest(model: string, ctx: ReadContext, photos: { mediaType
   };
 }
 
-const cut = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
+export const cut = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
 /** Thermal printers leave the space out after a full stop: "LT.VIJYANT", "SEC.41". */
 export const spaced = (s: string) => s.replace(/([A-Za-z]{2})\.(?=[A-Za-z0-9])/g, "$1. ");
 const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) && x > 0 ? x : undefined);

@@ -5,13 +5,13 @@
  * to a vehicle, and ends it on one step more: the currency its amounts will be in, answered for it
  * from where the device is (components/CurrencyAsk.tsx).
  */
-import { ChevronLeft, Droplet, Flame, Fuel as Pump, Plus, X } from "lucide-react";
-import { useEffect, useLayoutEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { ChevronLeft, Droplet, Flame, Fuel as Pump, Loader2, Plus, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { latinDigits, normalizeDecimal } from "@convex/lib/money";
-import { BODIES, bodyOf, cleanPlate, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
+import { BODIES, bodyOf, cleanPlate, PAINTS, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
 import { useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,20 +19,19 @@ import { Label } from "@/components/ui/label";
 import { CURRENCY_QUESTION, CurrencyBox } from "@/components/CurrencyAsk";
 import { PaintDot } from "@/components/vehicle/VehicleMenu";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
-import { useMutation, useOffline } from "@/lib/convex";
+import { useAction, useMutation, useOffline } from "@/lib/convex";
 import { focusAgain } from "@/lib/focus";
 import { errorText, FUEL_NAMES, UNIT } from "@/lib/format";
 import { useFuel, type Vehicle } from "@/lib/fuel";
+import { optimisePhoto } from "@/lib/image";
 import { useLeave } from "@/lib/leave";
 import { deviceCurrency } from "@/lib/firstCurrency";
 import { cn } from "@/lib/utils";
 
 const STEPS = ["Type", "Shape", "Name", "Colour", "Plate", "Details"] as const;
 const SHAPES = (Object.keys(BODIES) as Body[]);
-const PAINTS = [
-  ["#16171a", "Black"], ["#f3f2ee", "White"], ["#b9bcc0", "Silver"], ["#5d6268", "Grey"], ["#b3261e", "Red"], ["#7a1f2b", "Maroon"],
-  ["#1f4e8c", "Blue"], ["#2c5a4a", "Green"], ["#e2a400", "Yellow"], ["#d4601a", "Orange"],
-] as const;
+/** What a read of the vehicle's papers can fill in (convex/lib/vehicleRead.ts), as the rider is told it. */
+const READ_NAMES = { body: "shape", name: "name", color: "colour", plate: "number plate", fuelType: "fuel", engineCc: "engine size", year: "year" } as const;
 const HINTS = { 2: "Royal Enfield Meteor 350", 4: "Mercedes-Benz C-Class" } as const;
 
 /** The newest model year a vehicle can have: next year's are sold this year. */
@@ -102,6 +101,9 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   /** The shape last picked on the other side of the two-wheeler / four-wheeler choice, so switching back returns to it. */
   const [other, setOther] = useState<Body>(BODIES[d.body].wheels === 2 ? "hatchback" : "commuter");
   const [busy, setBusy] = useState(false);
+  const readDoc = useAction(api.ai.readVehicleDoc);
+  const papers = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState(false);
   const [checked, setChecked] = useState(false);
   const [turned, setTurned] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -137,6 +139,26 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
     setFrom(to > step ? 1 : -1);
     setStep(to);
     setReached((r) => Math.max(r, to));
+  }
+
+  /** Fill the form in from a photo of the vehicle's papers. Nothing is saved: the rider still goes through the steps. */
+  async function readPapers(file: File) {
+    setReading(true);
+    try {
+      const photo = await optimisePhoto(file);
+      const read = await readDoc({ photo: await photo.arrayBuffer(), mediaType: photo.type });
+      const { engineCc, year, ...same } = read;
+      // the shape read may be on the other side of the two-wheeler / four-wheeler choice
+      if (same.body && BODIES[same.body].wheels !== wheels) setOther(d.body);
+      set({ ...same, ...(engineCc ? { cc: String(engineCc) } : {}), ...(year ? { year: String(year) } : {}) });
+      setReached(STEPS.length - 1);
+      go(1);
+      toast.success(`Filled in its ${new Intl.ListFormat("en-GB", { type: "conjunction" }).format((Object.keys(READ_NAMES) as (keyof typeof READ_NAMES)[]).filter((k) => k in read).map((k) => READ_NAMES[k]))}. Check each step.`);
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setReading(false);
+    }
   }
 
   async function save() {
@@ -232,6 +254,17 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                   </div>
                 ) : null}
 
+                {/* only where AI reading is on for the account (convex/users.ts me), and only for a vehicle being added */}
+                {step === 0 && !editing && f.me?.ai ? (
+                  <div className="space-y-2">
+                    <input ref={papers} type="file" accept="image/*" className="hidden" data-testid="papers-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void readPapers(file); }} />
+                    <Button type="button" variant="outline" className="h-11 w-full gap-2 text-base pointer-coarse:after:-inset-y-1" disabled={reading} aria-busy={reading} onClick={() => papers.current?.click()}>
+                      {reading ? <><Loader2 aria-hidden className="size-4 animate-spin" />Reading…</> : "Fill in from a document"}
+                    </Button>
+                    <p className="text-sm text-muted-foreground">A photo of its registration certificate fills in what it can read. The photo is not kept.</p>
+                  </div>
+                ) : null}
+
                 {step === 0 && shelved.length ? (
                   <div className="space-y-2">
                     <p className="text-sm text-muted-foreground">Or bring back one you archived</p>
@@ -305,7 +338,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
             </div>
 
             <div className="shrink-0 px-6 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
-              <Button type="submit" disabled={busy} className="mx-auto flex h-11 w-full max-w-md text-base">{step < steps.length - 1 ? "Continue" : editing ? "Save" : "Add vehicle"}</Button>
+              <Button type="submit" disabled={busy || reading} className="mx-auto flex h-11 w-full max-w-md text-base">{step < steps.length - 1 ? "Continue" : editing ? "Save" : "Add vehicle"}</Button>
             </div>
           </>
         )}
