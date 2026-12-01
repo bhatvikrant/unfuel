@@ -16,12 +16,31 @@ export function currencyDecimals(code: string): number {
   return 2;
 }
 
+/** The decimal mark and the thousands mark that Arabic and Persian keyboards type, U+066B and U+066C. */
+const ARABIC_MARKS = new RegExp(`[${String.fromCodePoint(0x66b, 0x66c)}]`, "g");
+
+/**
+ * A typed number in Latin digits. A keyboard set to Arabic, Persian, Bangla or Marathi may type the digits of its own
+ * script where another types "1.200": each is read as the digit it is, whatever the script (Unicode keeps a script's ten
+ * in a row, zero first), and the Arabic decimal and thousands marks as "." and ",". Nothing else is changed.
+ */
+export function latinDigits(text: string): string {
+  return text
+    .replace(/[^\P{Nd}0-9]/gu, (digit) => {
+      const at = digit.codePointAt(0)!;
+      let zero = at;
+      while (/\p{Nd}/u.test(String.fromCodePoint(zero - 1))) zero--;
+      return String((at - zero) % 10);
+    })
+    .replace(ARABIC_MARKS, (mark) => (mark.codePointAt(0) === 0x66b ? "." : ","));
+}
+
 /**
  * "12,50" typed on a keyboard whose decimal key is a comma means 12.50, not 1250: a lone comma
  * followed by one or two digits is the decimal mark. "1,250" (three digits) stays a thousands group.
  */
 export function normalizeDecimal(text: string): string {
-  const t = text.trim();
+  const t = latinDigits(text).trim();
   return !t.includes(".") && /^[^,]*,\d{1,2}$/.test(t) ? t.replace(",", ".") : t;
 }
 
