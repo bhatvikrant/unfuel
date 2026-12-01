@@ -9,7 +9,8 @@ const number = (n: number, digits = 0, locale?: string) => n.toLocaleString(loca
 
 export const money = (minor: number, currency: string) => formatMoney(Math.round(minor), currency, { locale: localeFor(currency) ?? navigator.language });
 /**
- * A currency as the amounts beside a label write it, for the label itself: "Amount (₹)", "Cost (MOP)". It is read off
+ * A currency as the amounts write it, for a label beside them ("Amount (₹)", "Cost (MOP)") and for a sentence that
+ * names it ("2 fill-ups in ¥ are not in the cost figures."): the one place a currency's sign comes from. It is read off
  * the formatter the amounts use, so a label and its amounts cannot differ, whatever the browser's language. The app
  * keeps no symbols of its own: a list of them said "MOP$" and "kr" beside amounts the browser wrote "MOP" and "SEK".
  */
@@ -47,15 +48,6 @@ export function moneyTotals(rows: { amountMinor?: number; currency: string }[]):
   return [...by].map(([currency, minor]) => moneyShort(minor, currency)).join(" · ");
 }
 
-/** A currency as amounts in it are written here: "₹", "¥", "KWD". */
-export function currencySign(currency: string): string {
-  try {
-    return new Intl.NumberFormat(localeFor(currency) ?? navigator.language, { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? currency;
-  } catch {
-    return currency; // not a code Intl takes
-  }
-}
-
 /**
  * What the cost figures could not count: the fill-ups, and the upkeep entries, paid in a currency other
  * than the rider's. A rate or an average cannot be in two currencies, so those are left out of it, and
@@ -66,7 +58,7 @@ export function leftOutText(currency: string, fills: { currency: string }[], ent
   if (!f.length && !e.length) return "";
   const codes = [...new Set([...f, ...e].map((x) => x.currency))];
   const what = [f.length ? `${f.length} ${f.length === 1 ? "fill-up" : "fill-ups"}` : "", e.length ? `${e.length} upkeep ${e.length === 1 ? "entry" : "entries"}` : ""].filter(Boolean).join(" and ");
-  return `${what} in ${codes.length === 1 ? currencySign(codes[0]) : "other currencies"} ${f.length + e.length === 1 ? "is" : "are"} not in the cost figures.`;
+  return `${what} in ${codes.length === 1 ? currencySymbol(codes[0]) : "other currencies"} ${f.length + e.length === 1 ? "is" : "are"} not in the cost figures.`;
 }
 
 /** "a", "a and b", "a, b and c". */
@@ -79,7 +71,7 @@ const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).jo
  * of theirs, so nothing can be changed and the rider is told that they stay.
  */
 export function restateAsk(from: string, to: string, plan: RestatePlan<{ amountMinor?: number; currency: string; unmoneySentAt?: number }>): { title: string; lines: string[]; action: string; alternative?: string } | null {
-  const old = currencySign(from), next = currencySign(to);
+  const old = currencySymbol(from), next = currencySymbol(to);
   const parts = [plan.fills, plan.upkeep, plan.budgets];
   const changing = parts.map((p) => p.change.filter((c) => c.minor !== undefined));
   const [fills, entries, budgets] = parts.map((p, i) => changing[i].length + p.stay.length);
