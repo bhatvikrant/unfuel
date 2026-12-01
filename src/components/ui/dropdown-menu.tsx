@@ -2,6 +2,7 @@ import * as React from "react"
 import { cn } from "cn"
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 import { CheckIcon, ChevronRightIcon } from "lucide-react"
+import { play } from "@/lib/sound"
 
 function DropdownMenu({
   onOpenChange,
@@ -11,6 +12,7 @@ function DropdownMenu({
     <DropdownMenuPrimitive.Root
       data-slot="dropdown-menu"
       onOpenChange={(open) => {
+        if (open) play("tock")
         onOpenChange?.(open)
       }}
       {...props}

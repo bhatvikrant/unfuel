@@ -118,17 +118,18 @@ export async function userDay(ctx: MutationCtx, userId: Id<"users">): Promise<st
  * the call then fails; a retry of the same fill-up reuses it and is not counted again.
  */
 export const claimAi = internalMutation({
-  args: { userId: v.id("users"), fillUpId: v.id("fillUps"), model: v.string(), cap: v.number() },
+  args: { userId: v.id("users"), fillUpId: v.optional(v.id("fillUps")), model: v.string(), cap: v.number() },
   handler: async (ctx, { userId, fillUpId, model, cap }): Promise<Id<"aiReads"> | null> => {
     if (!(await ctx.db.get(userId))) return null;
-    const open = await ctx.db.query("aiReads").withIndex("by_fillUpId", (q) => q.eq("fillUpId", fillUpId)).order("desc").first();
+    // no fill-up: a vehicle's papers (ai.readVehicleDoc), which has nothing to retry
+    const open = fillUpId && (await ctx.db.query("aiReads").withIndex("by_fillUpId", (q) => q.eq("fillUpId", fillUpId)).order("desc").first());
     if (open && (open.outcome === "started" || open.outcome === "error")) return open._id;
     const day = await userDay(ctx, userId);
     const month = day.slice(0, 7);
     const used = await ctx.db.query("aiReads").withIndex("by_userId_and_day", (q) => q.eq("userId", userId).gte("day", `${month}-01`).lte("day", `${month}-31`)).take(cap);
     if (used.length >= cap) return null;
     return await ctx.db.insert("aiReads", {
-      userId, fillUpId, day, feature: "read", model, attempts: 0, outcome: "started", issues: [], corrected: [], kinds: {},
+      userId, fillUpId, day, feature: fillUpId ? "read" : "doc", model, attempts: 0, outcome: "started", issues: [], corrected: [], kinds: {},
       inputTokens: 0, outputTokens: 0, cacheWriteTokens: 0, cacheReadTokens: 0, costUsd: 0, latencyMs: 0,
     });
   },
