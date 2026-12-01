@@ -63,7 +63,7 @@ test("with fill-ups in two currencies a sum gives a figure for each, a cost figu
   await expect(month(page, "October 2026")).toContainText("¥1,500 · 318 km");
   // the stretch that ended on 10 November burnt the yen fill-up's fuel: its cost is in yen, not "₹0.04/km"
   await page.getByRole("link", { name: /10 Nov/ }).click();
-  await expect(page.getByText("≈ 43.5 km/l · ¥4/km")).toBeVisible();
+  await expect(page.getByText("≈ 43.5 km/l · ¥3.7/km")).toBeVisible();
 
   // Stats: sums per currency, rates and averages in rupees alone
   await page.goto("/stats");
@@ -81,7 +81,7 @@ test("with fill-ups in two currencies a sum gives a figure for each, a cost figu
   // the rider moves to yen: the sums read the same, the cost figures now count the yen fill-up alone
   await ridesIn(page, "JPY");
   await page.goto("/");
-  await expect(figures(page)).toContainText("¥4/km");
+  await expect(figures(page)).toContainText("¥3.7/km");
   await expect(figures(page)).toContainText("next fill-up");
   await expect(figures(page)).not.toContainText("₹2,281");
   await expect(page.getByText("2 fill-ups in ₹ are not in the cost figures.")).toBeVisible();
@@ -91,7 +91,9 @@ test("with fill-ups in two currencies a sum gives a figure for each, a cost figu
   await page.goto("/stats");
   await expect(fact(page, "Spent")).toContainText("₹2,050 · ¥1,500");
   await expect(fact(page, "Usual fill-up")).toContainText("¥1,500");
-  await expect(chart(page, "Cost per km")).toContainText("¥4/km");
+  await expect(chart(page, "Cost per km")).toContainText("¥3.7/km");
+  // ¥3.7 of fuel and the ¥5,000 service over the 830 km ridden: under ten yen it keeps its tenth too, where it read "¥10/km"
+  await expect(fact(page, "All in, per km")).toContainText("¥9.7/km");
   // one yen fill-up is no price to chart and no month to cost; the distance is not money and stays
   await expect(page.getByRole("heading", { name: "Price per L" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Fuel cost per month" })).toHaveCount(0);
