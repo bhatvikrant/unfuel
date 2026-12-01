@@ -10,7 +10,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode
 import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
-import { normalizeDecimal } from "@convex/lib/money";
+import { latinDigits, normalizeDecimal } from "@convex/lib/money";
 import { BODIES, bodyOf, cleanPlate, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
 import { useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -118,7 +118,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
   const ownColour = !!d.color && !PAINTS.some(([hex]) => hex === d.color);
 
-  const num = (s: string) => (s.trim() ? Number(s) : undefined);
+  const num = (s: string) => (s.trim() ? Number(latinDigits(s)) : undefined);
   const cc = num(d.cc), tank = num(normalizeDecimal(d.tank, true)), year = num(d.year);
   const bad = {
     cc: cc !== undefined && !(Number.isInteger(cc) && cc >= 1 && cc <= 20_000),
