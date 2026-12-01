@@ -98,7 +98,7 @@ export default function HomePage() {
   const due = f.dues[0] && f.dues[0].date <= daysFromNow(DUE_AHEAD_DAYS) ? f.dues[0] : null;
   const budget = f.budget;
   const latest = f.fills.filter((x) => x.status === "done")[0];
-  const priceMove = f.facts.price && f.facts.prevPrice ? f.facts.price / f.facts.prevPrice - 1 : 0;
+  const priceMove = f.facts.priceMove;
   const add = <Button size="lg" className="h-11 gap-2 px-5 text-[15px]" asChild><Link to="/add"><Camera className="size-4.5" /> Add fill-up</Link></Button>;
 
   return (
@@ -173,7 +173,7 @@ export default function HomePage() {
               </div>
             </Card>
           ) : null}
-          {Math.abs(priceMove) >= 0.005 && f.facts.price ? (
+          {priceMove ? (
             <Card className="flex items-center gap-3 text-sm">
               <Chip icon={priceMove > 0 ? TrendingUp : TrendingDown} tone={priceMove > 0 ? "warn" : "good"} />
               <p className="min-w-0">
