@@ -4,7 +4,7 @@
  * per litre are three views of two numbers: type any two and the third is worked out.
  */
 import { useCallback, useState, type ReactNode } from "react";
-import { parseMoney, minorToDecimalString } from "@convex/lib/money";
+import { commaIsDecimal, decimalsError, parseMoney, minorToDecimalString } from "@convex/lib/money";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,7 +30,7 @@ export function withRead(s: FormState, r: DeviceRead, currency: string, vehicles
     amount: r.amountMinor ? minorToDecimalString(r.amountMinor, currency) : s.amount,
     quantity: r.quantityMilli ? String(r.quantityMilli / 1000) : s.quantity,
   };
-  const a = num(next.amount), q = num(next.quantity);
+  const a = num(next.amount, commaIsDecimal(currency)), q = num(next.quantity, true);
   return a && q ? { ...next, price: trim(a / q, priceDigits(currency)), derived: "price" } : next;
 }
 
@@ -41,8 +41,8 @@ export type FillValues = { vehicleId: string; date: string; time?: string; odome
 export function readForm(s: FormState, currency: string): { values: FillValues } | { error: string } {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date)) return { error: "Pick the date" };
   const amountMinor = parseMoney(s.amount, currency);
-  if (!amountMinor || amountMinor <= 0) return { error: "Type the amount paid" };
-  const q = num(s.quantity);
+  if (!amountMinor || amountMinor <= 0) return { error: decimalsError(s.amount, currency) ?? "Type the amount paid" };
+  const q = num(s.quantity, true);
   if (!q) return { error: "Type how much fuel went in" };
   const odo = s.odometer.trim() ? num(s.odometer) : undefined;
   if (odo === null) return { error: "That odometer reading does not look right" };

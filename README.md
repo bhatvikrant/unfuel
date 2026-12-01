@@ -92,6 +92,8 @@ The e2e suite also holds that a form's label names its currency the way the amou
 
 And that an amount the fill form works out from fuel and price is one its currency can hold, whole yen or a dinar's three decimals, and is saved as the box shows it: on Add, on a fill-up's own page and on "Fix it" (`tests/e2e/worked-out.spec.ts`).
 
+And that a number typed with a comma is read as it was meant: in dinars an amount, a price, an Upkeep cost and a budget typed the way Tunisia writes them ("75,750") are dinars and millimes, not thousands of dinars, a comma in the Fuel box is a decimal mark, a comma before three digits is still a thousands separator in rupees and yen, and an amount with more decimals than its currency has is refused in words that say so (`tests/e2e/comma.spec.ts`).
+
 Not covered by any test: a real AI read (needs a key and sample photos; `convex/lib/fuelRead.ts` has the request, and the checks on its answer are tested), and Google Places against the real API (the picking rules are tested).
 
 The suite's browser is in India's time zone whatever the machine's is (`playwright.config.ts`): a new account's currency starts from where its device is, and the tests type and read rupees. `tests/e2e/first-currency.spec.ts` sets devices of its own: a new rider in Japan and in Kuwait is shown yen and dinars as the last step of the first vehicle and types the first bill in them, a wrong guess is changed at the step, a device with nothing to go by has to choose, and an account from before the question is asked once, and only while it holds no amount.
