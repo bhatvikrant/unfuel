@@ -962,10 +962,10 @@ test("an UnMoney link must be UnMoney's, and only its last four characters come 
   delete process.env.UNMONEY_HOSTS;
 
   await a.as.mutation(api.settings.setUnMoney, { url: good, auto: true });
-  expect((await a.as.query(api.settings.get, {})).unmoney).toEqual({ tail: "1234", auto: true });
+  expect((await a.as.query(api.settings.get, {})).unMoney).toEqual({ tail: "1234", auto: true });
   expect(JSON.stringify(await a.as.query(api.settings.get, {}))).not.toContain("abcdefghijklmnop");
   await a.as.mutation(api.settings.setUnMoney, { clear: true });
-  expect((await a.as.query(api.settings.get, {})).unmoney).toBeNull();
+  expect((await a.as.query(api.settings.get, {})).unMoney).toBeNull();
 });
 
 test("a fill-up is sent to UnMoney once, as its endpoint expects it; a refusal is shown, not retried", async () => {
@@ -986,7 +986,7 @@ test("a fill-up is sent to UnMoney once, as its endpoint expects it; a refusal i
   expect(sent).toHaveLength(1);
   expect(sent[0].url).toBe(link);
   expect(sent[0].body).toEqual({ v: 1, source: "unfuel", ref: id, amount: "1000.00", currency: "INR", date: "2026-11-01", time: "18:04", note: "Fuel", description: "9.43 L petrol · My vehicle", category: "Fuel" });
-  expect((await a.as.query(api.fillUps.get, { id }))?.unmoneySentAt).toBeGreaterThan(0);
+  expect((await a.as.query(api.fillUps.get, { id }))?.unMoneySentAt).toBeGreaterThan(0);
   await expect(a.as.mutation(api.fillUps.sendToUnMoney, { id })).rejects.toThrow(/already in UnMoney/);
 
   // every fill-up, once the switch is on; what UnMoney says when it refuses is what the rider sees
@@ -995,16 +995,55 @@ test("a fill-up is sent to UnMoney once, as its endpoint expects it; a refusal i
   const second = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-05" });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(sent).toHaveLength(2);
-  expect(await a.as.query(api.fillUps.get, { id: second })).toMatchObject({ unmoneyError: "This fill-up is in INR and your UnMoney is in USD." });
-  expect((await a.as.query(api.fillUps.get, { id: second }))?.unmoneySentAt).toBeUndefined();
+  expect(await a.as.query(api.fillUps.get, { id: second })).toMatchObject({ unMoneyError: "This fill-up is in INR and your UnMoney is in USD." });
+  expect((await a.as.query(api.fillUps.get, { id: second }))?.unMoneySentAt).toBeUndefined();
 
   // UnMoney down: tried again three times, then said so
   answer = () => new Response("oops", { status: 503 });
   const third = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-09" });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(sent).toHaveLength(6);
-  expect((await a.as.query(api.fillUps.get, { id: third }))?.unmoneyError).toBe("UnMoney could not be reached");
+  expect((await a.as.query(api.fillUps.get, { id: third }))?.unMoneyError).toBe("UnMoney could not be reached");
   vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test("migrations:unMoneyNames moves the old unmoney names to the new ones, and a link pasted again in between wins", async () => {
+  vi.useFakeTimers();
+  const { t, user } = setup();
+  const [a, b] = [await user("a@x"), await user("b@x")];
+  const link = (tail: string) => `https://brilliant-cheetah-609.convex.site/unfuel/abcdefghijklmnop${tail}`;
+  const sent = await a.as.mutation(api.fillUps.createManual, typed);
+  const refused = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-05" });
+  const plain = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-09" });
+  const row = (userId: Id<"users">) => t.run(async (ctx) => (await ctx.db.query("settings").withIndex("by_userId", (q) => q.eq("userId", userId)).unique())!);
+  // as production holds them before the rename
+  for (const u of [a, b]) {
+    await u.as.mutation(api.settings.setUnMoney, { url: link("1234"), auto: true });
+    const s = await row(u.id);
+    await t.run((ctx) => ctx.db.patch(s._id, { unmoney: s.unMoney, unMoney: undefined }));
+  }
+  await t.run(async (ctx) => {
+    await ctx.db.patch(sent, { unmoneySentAt: 5 });
+    await ctx.db.patch(refused, { unmoneyError: "No" });
+  });
+  expect((await a.as.query(api.settings.get, {})).unMoney).toBeNull();
+  await b.as.mutation(api.settings.setUnMoney, { url: link("5678") });
+
+  await t.mutation(internal.migrations.unMoneyNames, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect((await a.as.query(api.settings.get, {})).unMoney).toEqual({ tail: "1234", auto: true });
+  expect((await b.as.query(api.settings.get, {})).unMoney).toEqual({ tail: "5678", auto: false });
+  expect(await a.as.query(api.fillUps.get, { id: sent })).toMatchObject({ unMoneySentAt: 5 });
+  expect(await a.as.query(api.fillUps.get, { id: refused })).toMatchObject({ unMoneyError: "No" });
+  const docs = [await row(a.id), await row(b.id), ...(await Promise.all([sent, refused, plain].map((id) => t.run((ctx) => ctx.db.get(id)))))];
+  expect(Object.keys(Object.assign({}, ...docs)).filter((k) => k.startsWith("unmoney"))).toEqual([]);
+  expect(Object.keys((await t.run((ctx) => ctx.db.get(plain)))!).filter((k) => /money/i.test(k))).toEqual([]);
+
+  // again: nothing left to move
+  expect(await t.mutation(internal.migrations.unMoneyNames, {})).toBe(0);
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect((await a.as.query(api.settings.get, {})).unMoney).toEqual({ tail: "1234", auto: true });
   vi.useRealTimers();
 });
 
@@ -1253,7 +1292,7 @@ test("a fill-up in the currency its bill names is the bill's and stays, waiting 
   const { t, user, photo } = setup();
   const rider = await user("rider@x", { aiEnabled: true });
   const typedOne = await rider.as.mutation(api.fillUps.createManual, typed);
-  await t.run((ctx) => ctx.db.patch(typedOne, { unmoneySentAt: 1_700_000_000_000 }));
+  await t.run((ctx) => ctx.db.patch(typedOne, { unMoneySentAt: 1_700_000_000_000 }));
   const make = async (date: string) => rider.as.mutation(api.fillUps.createFromPhotos, { date, photoIds: [await photo(rider.as)] });
   const apply = (fillUpId: Id<"fillUps">, fields: { amountMinor: number; quantityMilli?: number; currency?: string }, issues: string[] = []) => t.mutation(internal.fillUps.applyRead, { fillUpId, kinds: { bill: 1 }, printed: {}, issues, fields });
   // two bills that name dollars: one still waiting, one the rider has saved as it stands
@@ -1270,7 +1309,7 @@ test("a fill-up in the currency its bill names is the bill's and stays, waiting 
   await rider.as.mutation(api.currency.restate, { from: "INR", to: "JPY" });
   expect(await rows(typedOne, held, saved, waiting, unread)).toEqual(["done 1000 JPY", "review 4000 USD", "done 5000 USD", "review 900 JPY", "reading undefined JPY"]);
   // UnMoney has it as ₹1,000 and takes a fill-up once: it is still marked sent
-  expect((await rider.as.query(api.fillUps.get, { id: typedOne }))?.unmoneySentAt).toBe(1_700_000_000_000);
+  expect((await rider.as.query(api.fillUps.get, { id: typedOne }))?.unMoneySentAt).toBe(1_700_000_000_000);
 
   // the rider moves to dollars and keeps: the dollar bills are now in the account's currency, and are the bills' still
   await rider.as.mutation(api.settings.update, { currency: "USD" });

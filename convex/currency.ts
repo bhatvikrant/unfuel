@@ -46,7 +46,7 @@ export const restateMore = internalMutation({
 /**
  * Move the account to `to`, and give what it holds in `from` the same figures in `to`: the fill-ups of every vehicle, whatever
  * their state, the upkeep entries, and each vehicle's budget. A fill-up already sent to UnMoney changes here only: UnMoney takes
- * a fill-up once (convex/unmoney.ts). The account, its budgets, its upkeep entries and its first BATCH fill-ups change together;
+ * a fill-up once (convex/unMoney.ts). The account, its budgets, its upkeep entries and its first BATCH fill-ups change together;
  * a longer log's other fill-ups follow within moments.
  */
 export const restate = mutation({

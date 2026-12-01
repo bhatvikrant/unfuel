@@ -5,7 +5,7 @@ import { OfflineStore } from "@/offline/store";
 import type { Op } from "@/offline/types";
 
 const me = { id: "user1", ai: false };
-const settings = { currency: "INR", efficiencyUnit: "km/l", theme: "system", fullTankDefault: true, currentVehicleId: "veh1", unmoney: null } as unknown as Settings;
+const settings = { currency: "INR", efficiencyUnit: "km/l", theme: "system", fullTankDefault: true, currentVehicleId: "veh1", unMoney: null } as unknown as Settings;
 const vehicle = { _id: "veh1", _creationTime: 1, userId: "user1", name: "Activa", kind: "scooter", fuelType: "petrol", order: 0 } as unknown as Vehicle;
 const cached: Record<string, unknown> = { "settings:get": settings, "vehicles:list": [vehicle] };
 const ctx: PrepareCtx = { me, read: (name) => cached[name] };

@@ -81,7 +81,7 @@ docs/              prd.md, erd.md
 users            // Convex Auth authTables: name?, email?, image?, plus
                  aiEnabled?                     // set by admin.setAi
 settings         userId, currency, currencyChosen? (the rider has said which they pay in), efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
-                 currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unmoney?: { url, auto }
+                 currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unMoney?: { url, auto }
                  accent?, tint?, pattern?, corners?, trueBlack? (bool)   // the Style page: keys of src/lib/theme.ts
                  index by_user
 vehicles         userId, name, kind ("bike"|"scooter"|"car"|"other"), fuelType ("petrol"|"diesel"|"cng"),
@@ -100,7 +100,7 @@ fillUps          userId, vehicleId, status ("reading" | "review" | "done"),
                  lat?, lng?, accuracyM?, locationSource? ("device" | "photo" | "manual"), locatedOn? (when the location was fixed, "YYYY-MM-DDTHH:mm" or the day alone),
                  photoIds: Id<"_storage">[]  (at most 4),
                  read?: { model, kinds[], printed: {amount?, quantity?, unitPrice?, date?, odometer?, station?}, issues[] },
-                 readAttempts, unmoneySentAt?, unmoneyError?, deletedAt?
+                 readAttempts, unMoneySentAt?, unMoneyError?, deletedAt?
                  index by_user_vehicle_date (userId, vehicleId, date), by_user_status (userId, status), by_station
 stations         userId, placeId?, lat?, lng?,
                  billName?, billBrand?, billAddress?, customName?,
@@ -159,8 +159,8 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | `fillUps.update` | m | edits any field; an amount comes with the `currency` its form showed, and the fill-up takes it; completes a `review` |
 | `fillUps.remove` / `restore` | m | soft delete |
 | `fillUps.retryRead` | m | reschedules the read |
-| `fillUps.sendToUnMoney` | m | the Send to UnMoney button; schedules `unmoney.send` |
-| `unmoney.send` | internal action | post a fill-up to the rider's UnMoney link (section 10) |
+| `fillUps.sendToUnMoney` | m | the Send to UnMoney button; schedules `unMoney.send` |
+| `unMoney.send` | internal action | post a fill-up to the rider's UnMoney link (section 10) |
 | `settings.setUnMoney` | m | save or clear the link and the automatic switch |
 | `settings.chooseCurrency` | m | the answer to "Which currency do you pay in?": taken once, and only while the account holds no amount; queued offline |
 | `ai.readFillUp` | internal action | the Claude call (section 7) |
@@ -392,11 +392,11 @@ This is my reading of the policy page; the full Terms of Service were not read. 
 
 One mechanism for both the one-tap and the automatic case: UnFuel's server posts the fill-up to the rider's private UnMoney link. No browser redirect, so it works for fill-ups read while the app is closed.
 
-- `settings.unmoney?: { url, auto }`. The link is a secret: it is stored on the server, checked to be `https://<host>/unfuel/<token>` on an allowed UnMoney host (`UNMONEY_HOSTS`, default the production Convex site of UnMoney), and returned to the client only as "connected" and the last four characters.
-- `unmoney.send` (internal action) posts `{ v: 1, source: "unfuel", ref: <fillUp id>, amount: "1000.00", currency, date, time?, note: "Fuel", description, category: "Fuel" }` as JSON. A 2xx stores `fillUps.unmoneySentAt`; the same `ref` is safe to send twice (UnMoney must treat `ref` as an idempotency key). Any other answer is retried after 1 minute, 10 minutes, 1 hour, then left as `unmoneyError` with a Retry button.
-- Scheduled by the mutation that makes a fill-up `done` when `auto` is on, and by `fillUps.sendToUnMoney` (the button) when it is off. Never sent twice once `unmoneySentAt` is set.
+- `settings.unMoney?: { url, auto }`. The link is a secret: it is stored on the server, checked to be `https://<host>/unfuel/<token>` on an allowed UnMoney host (`UNMONEY_HOSTS`, default the production Convex site of UnMoney), and returned to the client only as "connected" and the last four characters.
+- `unMoney.send` (internal action) posts `{ v: 1, source: "unfuel", ref: <fillUp id>, amount: "1000.00", currency, date, time?, note: "Fuel", description, category: "Fuel" }` as JSON. A 2xx stores `fillUps.unMoneySentAt`; the same `ref` is safe to send twice (UnMoney must treat `ref` as an idempotency key). Any other answer is retried after 1 minute, 10 minutes, 1 hour, then left as `unMoneyError` with a Retry button.
+- Scheduled by the mutation that makes a fill-up `done` when `auto` is on, and by `fillUps.sendToUnMoney` (the button) when it is off. Never sent twice once `unMoneySentAt` is set.
 
-The **UnMoney side** is built on the branch `feat/unfuel-link` of the UnMoney repo (not committed or deployed): More › UnFuel makes the link and asks which payment method and expense category fill-ups go to; `POST /unfuel/<token>` (`convex/unfuel.ts` there) adds each fill-up as a real expense through UnMoney's own reducer, once per `ref`. It answers in one plain sentence, which UnFuel shows when the answer is a refusal (another currency, a deleted payment method, a link turned off) instead of retrying. The contract is written up in UnMoney's `docs/specs/unfuel-link.md` and tested on both sides with the same payload.
+The **UnMoney side** is built on the branch `feat/unfuel-link` of the UnMoney repo (not committed or deployed): More › UnFuel makes the link and asks which payment method and expense category fill-ups go to; `POST /unfuel/<token>` (`convex/unFuel.ts` there) adds each fill-up as a real expense through UnMoney's own reducer, once per `ref`. It answers in one plain sentence, which UnFuel shows when the answer is a refusal (another currency, a deleted payment method, a link turned off) instead of retrying. The contract is written up in UnMoney's `docs/specs/unfuel-link.md` and tested on both sides with the same payload.
 
 ## 11. Installable app
 

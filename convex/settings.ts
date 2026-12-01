@@ -37,7 +37,7 @@ export async function changeCurrency(ctx: MutationCtx, row: Doc<"settings">, cur
 }
 
 /** The hosts an UnMoney link may point at: only UnMoney's own, so the server never posts a rider's fill-ups anywhere else. */
-const unmoneyHosts = () => (env.UNMONEY_HOSTS ?? "brilliant-cheetah-609.convex.site").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+const unMoneyHosts = () => (env.UNMONEY_HOSTS ?? "brilliant-cheetah-609.convex.site").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
 
 /**
  * `https://<an UnMoney host>/unfuel/<token>`, or an error saying what is wrong with it. Plain http is
@@ -48,7 +48,7 @@ export function checkUnMoneyUrl(text: string): string {
   let url: URL;
   try { url = new URL(text.trim()); } catch { throw new ConvexError("That is not a link"); }
   const loopback = url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
-  if (!(url.protocol === "https:" || loopback) || !unmoneyHosts().includes(url.host.toLowerCase())) throw new ConvexError("That is not an UnMoney link");
+  if (!(url.protocol === "https:" || loopback) || !unMoneyHosts().includes(url.host.toLowerCase())) throw new ConvexError("That is not an UnMoney link");
   if (!/^\/unfuel\/[A-Za-z0-9_-]{16,128}$/.test(url.pathname) || url.search || url.hash) throw new ConvexError("That UnMoney link is not complete");
   return url.toString();
 }
@@ -71,7 +71,7 @@ export const get = query({
       corners: s?.corners ?? LOOK.corners,
       trueBlack: s?.trueBlack ?? LOOK.trueBlack,
       currentVehicleId: s?.currentVehicleId ?? null,
-      unmoney: s?.unmoney ? { tail: s.unmoney.url.slice(-4), auto: s.unmoney.auto } : null,
+      unMoney: s?.unMoney ? { tail: s.unMoney.url.slice(-4), auto: s.unMoney.auto } : null,
     };
   },
 });
@@ -136,16 +136,16 @@ export const chooseCurrency = mutation({
   },
 });
 
-/** Save or clear the UnMoney link and whether every fill-up is sent (convex/unmoney.ts). */
+/** Save or clear the UnMoney link and whether every fill-up is sent (convex/unMoney.ts). */
 export const setUnMoney = mutation({
   args: { url: v.optional(v.string()), auto: v.optional(v.boolean()), clear: v.optional(v.boolean()) },
   handler: async (ctx, { url, auto, clear }) => {
     const userId = await requireUserId(ctx);
     const row = await ensureSettings(ctx, userId);
-    if (clear) { await ctx.db.patch("settings", row._id, { unmoney: undefined }); return null; }
-    const link = url !== undefined ? checkUnMoneyUrl(url) : row.unmoney?.url;
+    if (clear) { await ctx.db.patch("settings", row._id, { unMoney: undefined }); return null; }
+    const link = url !== undefined ? checkUnMoneyUrl(url) : row.unMoney?.url;
     if (!link) throw new ConvexError("Paste your UnMoney link first");
-    await ctx.db.patch("settings", row._id, { unmoney: { url: link, auto: auto ?? row.unmoney?.auto ?? false } });
+    await ctx.db.patch("settings", row._id, { unMoney: { url: link, auto: auto ?? row.unMoney?.auto ?? false } });
     return null;
   },
 });

@@ -11,7 +11,7 @@ const app = defineApp({
     ANTHROPIC_MODEL: v.optional(v.string()),
     // Station search (convex/places.ts): a key with Places API (New) enabled.
     GOOGLE_MAPS_API_KEY: v.optional(v.string()),
-    // Hosts an UnMoney link may point at, comma separated (convex/unmoney.ts).
+    // Hosts an UnMoney link may point at, comma separated (convex/unMoney.ts).
     UNMONEY_HOSTS: v.optional(v.string()),
   },
 });
