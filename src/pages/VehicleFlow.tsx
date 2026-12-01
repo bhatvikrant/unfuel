@@ -30,8 +30,8 @@ import { cn } from "@/lib/utils";
 
 const STEPS = ["Type", "Shape", "Name", "Colour", "Plate", "Details"] as const;
 const SHAPES = (Object.keys(BODIES) as Body[]);
-/** What a read of the vehicle's papers can fill in (convex/lib/vehicleRead.ts), as the rider is told it. */
-const READ_NAMES = { body: "shape", name: "name", color: "colour", plate: "number plate", fuelType: "fuel", engineCc: "engine size", year: "year" } as const;
+/** What a read of the vehicle's papers can fill in (convex/lib/vehicleRead.ts): the form's field, what the rider is told it is, and the step it is on. */
+const READ_FIELDS = { body: ["shape", 1], name: ["name", 2], color: ["colour", 3], plate: ["number plate", 4], fuelType: ["fuel", 5], cc: ["engine size", 5], year: ["year", 5] } as const;
 const HINTS = { 2: "Royal Enfield Meteor 350", 4: "Mercedes-Benz C-Class" } as const;
 
 /** The newest model year a vehicle can have: next year's are sold this year. */
@@ -141,19 +141,26 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
     setReached((r) => Math.max(r, to));
   }
 
-  /** Fill the form in from a photo of the vehicle's papers. Nothing is saved: the rider still goes through the steps. */
+  /**
+   * Fill the form in from a photo of the vehicle's papers. Nothing is saved: the rider still goes through the steps, or
+   * presses Save. A vehicle being changed keeps every answer it has: only what is still empty is filled in.
+   */
   async function readPapers(file: File) {
     setReading(true);
     try {
       const photo = await optimisePhoto(file);
-      const read = await readDoc({ photo: await photo.arrayBuffer(), mediaType: photo.type });
-      const { engineCc, year, ...same } = read;
+      const { engineCc, year, ...same } = await readDoc({ photo: await photo.arrayBuffer(), mediaType: photo.type });
+      const read: Partial<Draft> = { ...same, ...(engineCc ? { cc: String(engineCc) } : {}), ...(year ? { year: String(year) } : {}) };
+      const keys = (Object.keys(READ_FIELDS) as (keyof typeof READ_FIELDS)[]).filter((k) => k in read && !(editing && d[k]));
+      if (!keys.length) { toast.message("Everything it could read is already filled in"); return; }
+      const fill = Object.fromEntries(keys.map((k) => [k, read[k]])) as Partial<Draft>;
       // the shape read may be on the other side of the two-wheeler / four-wheeler choice
-      if (same.body && BODIES[same.body].wheels !== wheels) setOther(d.body);
-      set({ ...same, ...(engineCc ? { cc: String(engineCc) } : {}), ...(year ? { year: String(year) } : {}) });
-      setReached(STEPS.length - 1);
-      go(1);
-      toast.success(`Filled in its ${new Intl.ListFormat("en-GB", { type: "conjunction" }).format((Object.keys(READ_NAMES) as (keyof typeof READ_NAMES)[]).filter((k) => k in read).map((k) => READ_NAMES[k]))}. Check each step.`);
+      if (fill.body && BODIES[fill.body].wheels !== wheels) setOther(d.body);
+      set(fill);
+      setReached((r) => Math.max(r, STEPS.length - 1));
+      // a new vehicle goes on to its next step; one being changed opens on the first thing filled in
+      go(editing ? READ_FIELDS[keys[0]][1] : 1);
+      toast.success(`Filled in its ${new Intl.ListFormat("en-GB", { type: "conjunction" }).format(keys.map((k) => READ_FIELDS[k][0]))}. ${editing ? "Check it, then save." : "Check each step."}`);
     } catch (e) {
       toast.error(errorText(e));
     } finally {
@@ -229,11 +236,11 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
               {step > 0 ? <Button type="button" variant="ghost" size="icon" className="pointer-coarse:after:-bottom-[6px]" aria-label="Back" onClick={() => go(step - 1)}><ChevronLeft className="size-5" /></Button>
                 : first ? <span /> : <Button type="button" variant="ghost" size="icon" className="pointer-coarse:after:-bottom-[6px]" aria-label="Close" onClick={onClose}><X className="size-5" /></Button>}
               {first ? <Button type="button" variant="ghost" size="sm" className="text-muted-foreground pointer-coarse:after:-top-[10px] pointer-coarse:after:-bottom-2" onClick={() => void leave()}>Sign out</Button>
-                : editing ? <Button type="button" variant="ghost" size="sm" className="pointer-coarse:after:-top-[10px] pointer-coarse:after:-bottom-2" disabled={busy} onClick={() => void save()}>Save</Button> : null}
+                : editing ? <Button type="button" variant="ghost" size="sm" className="pointer-coarse:after:-top-[10px] pointer-coarse:after:-bottom-2" disabled={busy || reading} onClick={() => void save()}>Save</Button> : null}
             </div>
             <nav aria-label="Steps" className="flex shrink-0 gap-1 px-6">
               {steps.map((name, i) => (
-                <button key={name} type="button" disabled={i > reached} aria-label={`Step ${i + 1} of ${steps.length}: ${name}`} aria-current={i === step ? "step" : undefined} onClick={() => go(i)} className="group flex-1 py-3 outline-none disabled:cursor-default">
+                <button key={name} type="button" disabled={i > reached || reading} aria-label={`Step ${i + 1} of ${steps.length}: ${name}`} aria-current={i === step ? "step" : undefined} onClick={() => go(i)} className="group flex-1 py-3 outline-none disabled:cursor-default">
                   <span className={cn("block h-[3px] rounded-full transition-colors duration-200 group-focus-visible:ring-3 group-focus-visible:ring-ring/50", i === step ? "bg-foreground" : i <= reached ? "bg-foreground/35" : "bg-border")} />
                 </button>
               ))}
@@ -254,14 +261,14 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                   </div>
                 ) : null}
 
-                {/* only where AI reading is on for the account (convex/users.ts me), and only for a vehicle being added */}
-                {step === 0 && !editing && f.me?.ai ? (
+                {/* only where AI reading is on for the account (convex/users.ts me) */}
+                {step === 0 && f.me?.ai ? (
                   <div className="space-y-2">
                     <input ref={papers} type="file" accept="image/*" className="hidden" data-testid="papers-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void readPapers(file); }} />
                     <Button type="button" variant="outline" className="h-11 w-full gap-2 text-base pointer-coarse:after:-inset-y-1" disabled={reading} aria-busy={reading} onClick={() => papers.current?.click()}>
                       {reading ? <><Loader2 aria-hidden className="size-4 animate-spin" />Reading…</> : "Fill in from a document"}
                     </Button>
-                    <p className="text-sm text-muted-foreground">A photo of its registration certificate fills in what it can read. The photo is not kept.</p>
+                    <p className="text-sm text-muted-foreground">A photo of its registration certificate fills in what {editing ? "is still empty" : "it can read"}. The photo is not kept.</p>
                   </div>
                 ) : null}
 
