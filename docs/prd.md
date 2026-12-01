@@ -237,6 +237,8 @@ The two apps stay separate: Unfuel only knows the link. This needs a matching ch
 
 "Type it instead" on the Add screen, and Edit on any fill-up, show the same form: date, odometer, amount, litres, price per litre (fill any two of the last three and the third is worked out), Full tank, station, note, optional photos. The last price per litre is offered as a starting point. A worked-out amount is rounded to the nearest unit its currency has (a whole yen, a dinar's three decimals), so it is always one that can be saved. A worked-out price keeps two decimals, and three in a currency that has three.
 
+A number may be typed with a comma, as a keyboard whose decimal key is a comma types it. One or two digits after a lone comma are decimals everywhere ("12,50"). Before three digits the comma sets off thousands ("1,250" rupees, an odometer's "12,410"), except where there are none to set off: in litres of fuel ("39,604"), after a bare zero ("0,859"), and in an amount or a price of a currency with three decimals, where "101,000" is 101 dinars, as Tunisia writes them. That holds for a thousands comma typed the English way too: "1,250" under dinars is 1.250 dinars, since nothing tells it from "101,000" (decided on 2026-12-01). The Iraqi dinar is not one of those: its three decimals are not in use, and a bill there is "25,000". A comma after thousands set off by points is the decimal mark ("1.250,5"). An amount with more decimals than its currency has is not saved, and the answer says why: "An amount in JPY has no decimals".
+
 ## 14. Feature list
 
 | Feature | Area | Priority |

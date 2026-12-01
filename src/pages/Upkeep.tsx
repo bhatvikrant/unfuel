@@ -8,7 +8,7 @@ import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { currencySymbol } from "@/lib/format";
-import { minorToDecimalString, normalizeDecimal, parseMoney } from "@convex/lib/money";
+import { decimalsError, minorToDecimalString, normalizeDecimal, parseMoney } from "@convex/lib/money";
 import { entryName, KIND_NAMES, KINDS, type Kind } from "@convex/lib/upkeep";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Field } from "@/components/fill/FillForm";
@@ -83,7 +83,7 @@ export default function UpkeepPage() {
     if (!d || !open || !f.vehicle || busy || deleting.current) return; // not open: a second tap that lands while it fades out
     const amountMinor = d.amount.trim() ? parseMoney(d.amount, currency) : undefined;
     const odometerM = metres(d.odometer), nextOdometerM = metres(d.nextKm);
-    if (amountMinor === null) return void toast.error("That amount does not look right");
+    if (amountMinor === null) return void toast.error(decimalsError(d.amount, currency) ?? "That amount does not look right");
     if (Number.isNaN(odometerM) || Number.isNaN(nextOdometerM)) return void toast.error("That odometer reading does not look right");
     const fields = {
       kind: d.kind, title: d.title.trim() || undefined, date: d.date, amountMinor: amountMinor || undefined, odometerM,

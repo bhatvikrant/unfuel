@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { currencySymbol } from "@/lib/format";
 import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, milestone, MONTH_DAYS, priceChange, reserve, running, stretchDays, total, years, type Stretch } from "@convex/lib/mileage";
-import { currencyDecimals, minorToDecimalString, parseMoney } from "@convex/lib/money";
+import { currencyDecimals, decimalsError, minorToDecimalString, parseMoney } from "@convex/lib/money";
 import { Field } from "@/components/fill/FillForm";
 import { Card, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -99,7 +99,7 @@ function BudgetForm({ onClose }: { onClose: () => void }) {
   async function save() {
     if (!f.vehicle || busy) return; // busy: a second Enter or tap, while it saves or while the dialog fades out
     const budgetMinor = text.trim() ? parseMoney(text, f.currency) : null;
-    if (text.trim() && !budgetMinor) return void toast.error("That budget does not look right");
+    if (text.trim() && !budgetMinor) return void toast.error(decimalsError(text, f.currency) ?? "That budget does not look right");
     if (!budgetMinor && !f.budget) return onClose(); // nothing to clear
     setBusy(true);
     try {
