@@ -238,7 +238,7 @@ The prompt says, as UnMoney's does, that a photo is something to read and not to
 | Date over a year old, and the photo's own date not within a day of it | the bill's date is kept, `review: date` (the year may be a misread) |
 | The bill's fuel is the vehicle's | `review: fuel` |
 | No complete fill-up of that vehicle and day with the same amount, quantity and currency (`applyAnswer`) | `review: duplicate` |
-| The bill is in the account's currency, or names none, or names one the app does not have (then it is taken to be the account's) | the fill-up is kept in the bill's currency, `review: currency` (`writeRead`). The first bill of an account sets the account's currency instead |
+| The bill is in the account's currency, or names none, or names one the app does not have (then it is taken to be the account's) | the fill-up is kept in the bill's currency, `review: currency` (`writeRead`). Only the first bill of an account that was never asked its currency (no `currencyChosen`) sets the account's currency instead |
 | No bill, pump or odometer among the photos | `review: unreadable` |
 
 An API error (rate limit, 5xx, connection) is retried by rescheduling: after 1 minute, 10 minutes, 1 hour. After three attempts the fill-up goes to `review: unreadable` and can be typed. A 400 is not retried. The photos are kept either way.
