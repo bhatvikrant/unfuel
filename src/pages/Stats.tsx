@@ -99,16 +99,25 @@ function Follow({ active, activeIndex, onAt }: { active?: boolean; activeIndex?:
  * figure) until a pointer, a finger or the arrow keys are on the chart, then rolls to the point they
  * are on, with a quiet tick for each point crossed. Off the chart it goes back; on touch the point stays.
  * The chart puts `follow` in its tooltip, and gets the index of that point to mark it (bars dim the others).
+ *
+ * The head is one line high whatever it holds, so the chart never moves under the pointer. Where the figure leaves
+ * the title no room, the title's tail gives way whole, as a unit does on Home: "Fuel cost" beside "KWD 1.276/month"
+ * on a narrow phone, or beside a point being read, where it read "Fuel cost per mo…". The tail is what follows the
+ * first " per ", " by " or bracket; a screen reader still reads it. Only a name too long by itself ends in an ellipsis.
  */
 function Chart({ title, hint, value, footer, read, children }: { title: string; hint?: string; value?: string; footer?: React.ReactNode; read: (i: number) => Point | undefined; children: (follow: ReactElement, at: number | null) => ReactElement }) {
   const [at, setAt] = useState<number | null>(null);
   const [follow] = useState(() => <Follow onAt={(i) => { setAt(i); if (i !== null) play("tick"); }} />);
   const point = at === null ? undefined : read(at);
   const shown = point?.value ?? value;
+  const [, name, tail] = /^(.+?)( (?:per|by) .+| \(.+\))$/.exec(title) ?? [null, title, ""];
   return (
     <Card>
       <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <h2 className="min-w-0 truncate text-sm font-medium">{title}</h2>
+        <h2 className="h-5 min-w-0 overflow-hidden text-sm font-medium text-ellipsis">
+          <span className="whitespace-nowrap">{name}</span>
+          {tail ? <><wbr /><span className="whitespace-nowrap">{tail}</span></> : null}
+        </h2>
         {shown ? (
           <span className="flex shrink-0 items-baseline gap-1.5 text-sm">
             {point ? <span className="text-xs text-muted-foreground">{point.label}</span> : null}
