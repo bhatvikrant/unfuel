@@ -20,6 +20,7 @@ import { CURRENCY_QUESTION, CurrencyBox } from "@/components/CurrencyAsk";
 import { PaintDot } from "@/components/vehicle/VehicleMenu";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
 import { useMutation, useOffline } from "@/lib/convex";
+import { focusAgain } from "@/lib/focus";
 import { errorText, FUEL_NAMES, UNIT } from "@/lib/format";
 import { useFuel, type Vehicle } from "@/lib/fuel";
 import { useLeave } from "@/lib/leave";
@@ -118,7 +119,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const ownColour = !!d.color && !PAINTS.some(([hex]) => hex === d.color);
 
   const num = (s: string) => (s.trim() ? Number(latinDigits(s)) : undefined);
-  const cc = num(d.cc), tank = num(normalizeDecimal(d.tank)), year = num(d.year);
+  const cc = num(d.cc), tank = num(normalizeDecimal(d.tank, true)), year = num(d.year);
   const bad = {
     cc: cc !== undefined && !(Number.isInteger(cc) && cc >= 1 && cc <= 20_000),
     tank: tank !== undefined && !(tank > 0 && tank <= 1000),
@@ -138,6 +139,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
     const name = d.name.trim() || `My ${BODIES[d.body].noun}`;
     const fields = { name, kind: BODIES[d.body].kind, fuelType: d.fuelType, body: d.body };
     const tankMilli = tank === undefined ? undefined : Math.round(tank * 1000);
+    const by = document.activeElement;
     setBusy(true);
     try {
       // the currency first: should the vehicle then fail, pressing again sets it once more and nothing is half done
@@ -150,6 +152,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
       setSpin((n) => n + 1);
     } catch (e) {
       toast.error(errorText(e));
+      focusAgain(by);
     } finally {
       setBusy(false);
     }
