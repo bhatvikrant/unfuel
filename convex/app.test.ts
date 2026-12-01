@@ -334,6 +334,31 @@ test("the first bill sets the account's currency; a later bill in another does n
   expect(await rider.as.query(api.fillUps.get, { id: second })).toMatchObject({ status: "review", amountMinor: 5000, currency: "EUR", read: { issues: ["currency"] } });
 });
 
+test("a rider who has said which currency they pay in keeps it: their first bill in another waits for a look in its own", async () => {
+  const { t, user, photo } = setup();
+  const bill = async (r: Awaited<ReturnType<typeof user>>, currency: string) => {
+    const fillUpId = await r.as.mutation(api.fillUps.createFromPhotos, { date: "2026-11-01", photoIds: [await photo(r.as)] });
+    const status = await t.mutation(internal.fillUps.applyRead, { fillUpId, kinds: { bill: 1 }, printed: {}, issues: [], fields: { amountMinor: 5000, quantityMilli: 12_000, currency } });
+    return { status, stored: (await r.as.query(api.fillUps.get, { id: fillUpId }))! };
+  };
+  // at the question a first vehicle ends on, and under More: either is the rider's own word
+  const asked = await user("asked@x", { aiEnabled: true });
+  await asked.as.mutation(api.settings.chooseCurrency, { currency: "KWD" });
+  const more = await user("more@x", { aiEnabled: true });
+  await more.as.mutation(api.settings.update, { currency: "JPY" });
+  for (const [r, own] of [[asked, "KWD"], [more, "JPY"]] as const) {
+    // the account has no fill-up yet, and its first bill is in dollars: the account does not move, and the bill is not saved unasked
+    const first = await bill(r, "USD");
+    expect(first.status, own).toBe("review");
+    expect(first.stored, own).toMatchObject({ status: "review", amountMinor: 5000, currency: "USD", read: { issues: ["currency"] } });
+    expect(await r.as.query(api.settings.get, {}), own).toMatchObject({ currency: own, currencyChosen: true });
+    // a bill in the currency they chose is saved as any clean read is
+    const second = await bill(r, own);
+    expect(second.status, own).toBe("done");
+    expect(second.stored.currency, own).toBe(own);
+  }
+});
+
 test("a bill in another currency is kept in its own, never as an amount of the rider's, and waits for the rider to confirm it", async () => {
   vi.useFakeTimers(); // no read is made behind the test: each answer is handed over below
   const { t, user, photo } = setup();
