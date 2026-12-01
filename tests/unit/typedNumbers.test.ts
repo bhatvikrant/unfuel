@@ -22,6 +22,9 @@ test("in a currency with three decimals a lone comma is the decimal mark, howeve
   expect(parseMoney("12,5", "OMR")).toBe(12_500);
   expect(parseMoney("45,50", "JOD")).toBe(45_500);
   expect(parseMoney("7,", "LYD")).toBe(7_000);
+  // so a thousands comma typed the English way is one too: "1,250" is 1.250 dinars, not 1,250. Nothing tells it from
+  // "101,000", and the owner chose this reading over the phone's own number format (1 Dec 2026)
+  expect(parseMoney("1,250", "KWD")).toBe(1_250);
   // thousands set off by a space, as the app itself writes them on a phone in French: a plain one, and the narrow one it prints
   expect(parseMoney("1 250,500", "TND")).toBe(1_250_500);
   expect(parseMoney(`1${String.fromCharCode(0x202f)}250,500`, "TND")).toBe(1_250_500);
