@@ -33,6 +33,21 @@ const cut = (page: Page) => figures(page).evaluate((section) => [...section.quer
 /** A chart's card on Stats, by its title. */
 const chart = (page: Page, title: string) => page.getByRole("heading", { name: title, exact: true }).locator("xpath=ancestor::section[1]");
 const axis = (page: Page, title: string) => chart(page, title).locator(".recharts-yAxis-tick-labels text");
+/** A chart's title as its one line shows it, whether that line is cut at its edge, and how far under the card's top the chart starts. */
+const head = (page: Page, title: string) => chart(page, title).evaluate((card) => {
+  const h2 = card.querySelector("h2")!, box = h2.getBoundingClientRect();
+  let reads = "", cut = false;
+  const walker = document.createTreeWalker(h2, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    if (!r.width || r.top >= box.bottom - 1) continue; // wrapped out of sight
+    reads += node.textContent;
+    cut ||= r.right > box.right + 0.5;
+  }
+  return { reads, cut, chartTop: Math.round(card.querySelector("[data-slot=chart]")!.getBoundingClientRect().top - card.getBoundingClientRect().top) };
+});
 /** The axis labels of a chart that begin left of the drawing they belong to: the axis has no room for them. */
 const clipped = (page: Page, title: string) => chart(page, title).evaluate((card) => {
   const edge = card.querySelector("svg")!.getBoundingClientRect().left;
@@ -93,6 +108,21 @@ test("in dinars Home's figures are whole on a narrow phone, an average and a cos
   // the price did not move by a fils: its axis is in fils, around it. It read "0.1", five times
   await expect.soft(axis(page, "Price per L")).toHaveText(["0.083", "0.084", "0.085", "0.086", "0.087"]);
   for (const title of ["Mileage (km/l)", "Cost per km", "Price per L", "Fuel cost per month", "Distance per month"]) expect.soft(await clipped(page, title), title).toEqual([]);
+
+  // A chart's head is one line high. Where the figure leaves the title no room, the title's tail gives way whole: at 320 px it read "Fuel cost per mo…"
+  const month = chart(page, "Fuel cost per month");
+  expect.soft(await head(page, "Fuel cost per month")).toMatchObject({ reads: "Fuel cost per month", cut: false });
+  await page.setViewportSize({ width: 320, height: 800 });
+  const rest = await head(page, "Fuel cost per month");
+  expect.soft(rest).toMatchObject({ reads: "Fuel cost", cut: false });
+  // while a bar is read the figure is longer still: the title is as it was, and the chart has not moved under the pointer
+  await month.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await expect(async () => { // again, if the chart was still being drawn at its new width when it was measured
+    const plot = (await month.locator(".recharts-cartesian-grid").boundingBox())!;
+    await page.mouse.move(plot.x + plot.width - 12, plot.y + plot.height / 2);
+    await expect(month.locator("h2 + span > span").first()).toHaveText(/^[A-Z][a-z]+ \d{4}$/, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  expect.soft(await head(page, "Fuel cost per month")).toEqual(rest);
 });
 
 test("in dollars a change under one dollar says its cents, a cost per km its tenth of a cent, and the axes tell their gridlines apart", async ({ browser }) => {
