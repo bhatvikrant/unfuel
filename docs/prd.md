@@ -101,6 +101,10 @@ Each fill-up has a **Full tank** switch (off by default until the rider turns it
 
 Cost per km uses the same stretches: money spent on the fuel burnt divided by the distance.
 
+Money is never added across currencies. A fill-up keeps the currency it was paid in, and an account can hold more than one: the rider changed theirs under More, or a bill was in another. A sum (what was spent, a month's total in History, other costs) gives a figure for each currency. A rate or an average (cost per km, cost per month, the price chart, the usual fill-up, a station's price) is one figure, so it counts only what was paid in the rider's current currency, and Home, Stats and Stations say in one line what was left out: "2 fill-ups in ₹ are not in the cost figures." Mileage, distance and litres count every fill-up. Decided on 2026-11-30.
+
+Changing the currency under More asks about the amounts the account already holds in the old one, when it holds any. "Change them" gives every fill-up, upkeep entry and budget in the old currency the same figure in the new one (₹1,000 becomes ¥1,000): for a rider who typed under a currency that was never theirs (the rupees every account was handed before the app asked, or a guess from the device that was confirmed and wrong; section 11). "Keep them" leaves each in its own, for a rider who moved country. Closed unanswered, the currency stays as it was. Nothing is converted. An amount the new currency cannot hold stays as it is, and the question names it before the rider answers (yen has no ¥1,500.50). A fill-up already sent to UnMoney changes here and not there, and the question says how many. A fill-up in the currency its bill named is the bill's, waiting or saved, and is left alone. Decided on 2026-11-30.
+
 After the first fill-up there is no mileage yet. The home screen says so plainly ("One more fill-up and you will see your mileage") and shows what is known: price per litre, litres, station.
 
 ## 8. Screens
@@ -133,7 +137,7 @@ Charts (Stats screen, per vehicle, for 3 months, 12 months or all time):
 - Cost per km over time
 - Mileage against the days each tank lasted, one dot per tank, from five tanks
 - Price per litre over time, drawn as steps, with what the latest change adds to a usual fill-up
-- Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share. With a monthly fuel budget set for the vehicle (from this chart), a dashed line marks it and the months over it are counted
+- Fuel cost per month: each fill-up spread over the days since the one before, so a month with no fill-up has its share. With a monthly fuel budget set for the vehicle (from this chart), a dashed line marks it and the months over it are counted. The budget is kept with the currency it was set in: while the rider is in another it is not shown or compared, and it is there again when they are back
 - Distance per month: each tank's distance spread over the days it lasted
 
 Facts:
@@ -211,6 +215,8 @@ Finding the station needs a connection. A fill-up saved offline keeps its locati
 
 The first thing a new account does is add its vehicle: nothing else in the app opens until it has one. The flow is a few short steps under a 3D model that changes with each answer: two- or four-wheeler, shape (scooter, commuter, cruiser, sports, adventure; hatchback, sedan, SUV), name, colour, number plate, then fuel (petrol, diesel, CNG), engine size, tank size and year. Only the first two steps ask for anything; a vehicle left unnamed is called after its shape ("My cruiser"). An account still on the "My vehicle" it used to be handed goes through the same flow, which sets that vehicle up in place.
 
+A new account's first vehicle ends on one step more: "Which currency do you pay in?". The answer is already there, picked from where the device says it is (the country of its time zone, or of its language when the clock names none), and one tap confirms it; a rider who pays in another changes it there. With nothing to go by (the country pays in a currency Unfuel does not offer, or the device names no country) nothing is chosen, and the vehicle is not added until the rider has picked. Until this, every account started in rupees and nobody was asked, so a rider outside India typed their first bills under ₹, and one in Kuwait could not type a bill at all as printed (1.200 dinars: rupees have two decimals). An account from that time that holds no amount yet (no fill-up, upkeep entry or budget) is asked the same question once, before any other screen, the next time it opens the app on a device that points to another currency than its rupees; a device in India, or one with nothing to go by, changes nothing. An account that holds an amount is never asked: its currency is changed under More. The answer counts once: a second one, from a device that was offline or had not heard, changes nothing. Decided on 2026-12-01, from four choices (ask with nothing chosen; guess and only say so where the first amount is typed; guess and confirm as a step; leave it). It replaces "rupees by default" in section 18.
+
 With more than one vehicle, the current one's name is a picker: on Home, and at the foot of the sidebar on a wide screen. The choice is kept with the account. A vehicle can be archived (hidden, its fill-ups kept), the only one too: the app then asks for a vehicle and offers the archived ones back. Or it can be deleted for good with its fill-ups; deleting asks for the vehicle's name to be typed first, and offers archiving where that would do.
 
 With more than one vehicle, Home and Stats show the current one, with a switcher at the top. A new fill-up goes to the current vehicle; when a photo's odometer reading fits another vehicle far better, Unfuel asks which one it was.
@@ -229,7 +235,7 @@ The two apps stay separate: Unfuel only knows the link. This needs a matching ch
 
 ## 13. Typing it instead
 
-"Type it instead" on the Add screen, and Edit on any fill-up, show the same form: date, odometer, amount, litres, price per litre (fill any two of the last three and the third is worked out), Full tank, station, note, optional photos. The last price per litre is offered as a starting point.
+"Type it instead" on the Add screen, and Edit on any fill-up, show the same form: date, odometer, amount, litres, price per litre (fill any two of the last three and the third is worked out), Full tank, station, note, optional photos. The last price per litre is offered as a starting point. A worked-out amount is rounded to the nearest unit its currency has (a whole yen, a dinar's three decimals), so it is always one that can be saved. A worked-out price keeps two decimals, and three in a currency that has three.
 
 ## 14. Feature list
 
@@ -321,7 +327,7 @@ Confirmed on 2026-11-27. These now stand as decisions alongside section 17.
 
 1. **Save without asking** when the checks pass, with Edit and Undo, instead of a confirm step every time.
 2. **"The UI SDK from Vercel"** is taken to mean shadcn/ui with the Geist typeface, which is what UnMoney and UnSplit already use.
-3. **Kilometres and litres only** in version 1 (km/l, with l/100 km as a display option); currency picked from the first bill, rupees by default.
+3. **Kilometres and litres only** in version 1 (km/l, with l/100 km as a display option); currency picked from the first bill, rupees by default. A later bill in another currency is not saved unasked: it waits as "Needs a look" in the bill's own currency, for the rider to confirm (decided on 2026-11-30).
 4. **Anyone with a Google account can sign up.** AI reading is off until the superadmin turns it on for the account (changed on 2026-11-27; it was on for everyone), and capped at 60 fill-ups a month for accounts that have it.
 5. **Photos are kept** with the fill-up so the rider can check a reading later. They are deleted with the fill-up or the account.
 6. **Stations are private** to each account, even though each is now tied to a Google place.

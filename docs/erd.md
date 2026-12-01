@@ -64,7 +64,7 @@ docs/              prd.md, erd.md
 
 ## 3. Conventions
 
-- **Money**: integer minor units plus an ISO currency code (`amountMinor: 100000` is ₹1,000.00). As in both apps.
+- **Money**: integer minor units plus an ISO currency code (`amountMinor: 100000` is ₹1,000.00). As in both apps. A row keeps the currency it was saved in, so an account can hold more than one (the rider changed theirs, or a bill was in another). Amounts in different currencies are never added: a sum is a figure per currency (`moneyTotals`), and a rate or an average counts only the rows in the rider's current currency (`paid` and `costed` in `src/lib/fuel.tsx`; a stretch carries the currency of its cost), and the screen says what was left out (`leftOutText`). A change of currency can take the earlier amounts with it, as the same figures and never as a conversion (`convex/lib/restate.ts`). An edit typed before such a change and sent after it is never read as an amount of the new currency: a fill-up's lands in the currency it was typed in ("A typed amount carries its currency", further down), and an upkeep entry's cost, which says the currency it was typed in too, becomes the same figure in the entry's own (`upkeep.update`).
 - **Fuel quantity**: integer thousandths (`quantityMilli: 9430` is 9.43 L, or kg for CNG). Sums never touch floats.
 - **Odometer**: integer metres (`odometerM`). Whole kilometres are what people type; metres leave room for tenths and for miles later.
 - **Price per litre** is not stored. It is `amountMinor / quantityMilli`. The printed rate is used once, to check the read.
@@ -79,13 +79,13 @@ docs/              prd.md, erd.md
 ```ts
 users            // Convex Auth authTables: name?, email?, image?, plus
                  aiEnabled?                     // set by admin.setAi
-settings         userId, currency, efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
+settings         userId, currency, currencyChosen? (the rider has said which they pay in), efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
                  currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unmoney?: { url, auto }
                  accent?, tint?, pattern?, corners?, trueBlack? (bool)   // the Style page: keys of src/lib/theme.ts
                  index by_user
 vehicles         userId, name, kind ("bike"|"scooter"|"car"|"other"), fuelType ("petrol"|"diesel"|"cng"),
                  tankMilli?, body? (the shape, which picks the 3D model and decides kind), color? ("#rrggbb"),
-                 plate?, engineCc?, year?, budgetMinor? (monthly fuel budget), order, deletedAt?
+                 plate?, engineCc?, year?, budgetMinor? + budgetCurrency? (monthly fuel budget, in the currency it was set in), order, deletedAt?
                  index by_user
 upkeep           userId, vehicleId, kind ("service"|"insurance"|"emission"|"tyres"|"repair"|"other"), title?,
                  date, amountMinor?, currency, odometerM?, note?,
@@ -146,20 +146,22 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | Function | Kind | Does |
 | --- | --- | --- |
 | `users.me` | q | current user, with `ai` (may use photo reading) and `superadmin` |
-| `settings.get` / `update` | q / m | creates defaults on first read |
-| `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | `update` also sets or clears the monthly fuel budget |
-| `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field; not queued offline |
+| `settings.get` / `update` | q / m | creates defaults on first read; a change of currency leaves every row in its own, and first marks a budget that has no currency yet as one of the old (`changeCurrency`) |
+| `currency.restate` | m | the change of currency that takes the earlier amounts with it, when the rider answers "Change them" under More: the account's fill-ups, upkeep entries and budgets in the old currency get the same figures in the new one (`restatePlan` says which change and which stay). The account, its budgets, its upkeep entries and its first 500 fill-ups change in one transaction, a longer log's other fill-ups in batches right after (`restateMore`); not queued offline |
+| `vehicles.list` / `create` / `update` / `archive` / `restore` | q / m | `update` also sets or clears the monthly fuel budget, with the currency the app typed it in |
+| `upkeep.list` / `create` / `update` / `remove` | q / m | costs other than fuel and their reminders; an edit sends every field and keeps the entry's currency, so the page reads and writes its cost in that one, not the rider's. It also says which currency the cost was typed in: an entry given another since takes the same figure in its own, or the edit is refused; not queued offline |
 | `fillUps.list` | q | every live fill-up of one vehicle, newest first |
 | `fillUps.pending` | q | fill-ups in `reading` or `review` across vehicles |
 | `fillUps.get` | q | one fill-up with photo URLs |
 | `fillUps.createFromPhotos` | m | inserts as `reading`, schedules the read; idempotent by `clientKey` |
-| `fillUps.createManual` | m | inserts as `done`, with optional photos and `source` `manual` or `device`; idempotent by `clientKey` |
-| `fillUps.update` | m | edits any field; completes a `review` |
+| `fillUps.createManual` | m | inserts as `done`, with optional photos and `source` `manual` or `device`, in the `currency` the form typed the amount in (a copy of the app that names none gets the account's); idempotent by `clientKey` |
+| `fillUps.update` | m | edits any field; an amount comes with the `currency` its form showed, and the fill-up takes it; completes a `review` |
 | `fillUps.remove` / `restore` | m | soft delete |
 | `fillUps.retryRead` | m | reschedules the read |
 | `fillUps.sendToUnmoney` | m | the Send to UnMoney button; schedules `unmoney.send` |
 | `unmoney.send` | internal action | post a fill-up to the rider's UnMoney link (section 10) |
 | `settings.setUnmoney` | m | save or clear the link and the automatic switch |
+| `settings.chooseCurrency` | m | the answer to "Which currency do you pay in?": taken once, and only while the account holds no amount; queued offline |
 | `ai.readFillUp` | internal action | the Claude call (section 7) |
 | `fillUps.readContext` / `applyRead` | internal q / m | what the action needs, and what it writes |
 | `stations.list` / `rename` / `merge` / `remove` | q / m | `rename` sets `customName` |
@@ -235,7 +237,8 @@ The prompt says, as UnMoney's does, that a photo is something to read and not to
 | Date a real date, not after tomorrow, not older than ten years | capture date is used instead |
 | Date over a year old, and the photo's own date not within a day of it | the bill's date is kept, `review: date` (the year may be a misread) |
 | The bill's fuel is the vehicle's | `review: fuel` |
-| No complete fill-up of that vehicle and day with the same amount and quantity (`applyAnswer`) | `review: duplicate` |
+| No complete fill-up of that vehicle and day with the same amount, quantity and currency (`applyAnswer`) | `review: duplicate` |
+| The bill is in the account's currency, or names none, or names one the app does not have (then it is taken to be the account's) | the fill-up is kept in the bill's currency, `review: currency` (`writeRead`). The first bill of an account sets the account's currency instead |
 | No bill, pump or odometer among the photos | `review: unreadable` |
 
 An API error (rate limit, 5xx, connection) is retried by rescheduling: after 1 minute, 10 minutes, 1 hour. After three attempts the fill-up goes to `review: unreadable` and can be typed. A 400 is not retried. The photos are kept either way.
@@ -272,6 +275,7 @@ Ported from `unsplit/src/offline/`:
 - **Outbox**: every write goes through `useMutation` from `@/lib/convex` into a durable queue. Offline it returns at once with a temporary id.
 - **Overlay** (`overlay.ts`): lays queued writes over cached results, so a new fill-up shows in History, Home and Stats before it has synced. Unfuel's overlay covers fill-up create, update, remove and restore; vehicle create, update and archive; station rename; settings update. This file is rewritten for Unfuel's functions; the rest is copied.
 - **Sync**: drains the queue in order when the socket is up, maps temporary ids to real ones, reports a rejected write in a toast. Create mutations carry the op id as `clientKey` (`convex/lib/idempotency.ts`), so a replay after a reload cannot make a second fill-up.
+- **A typed amount carries its currency.** A write can reach the server long after it was typed, and the account's currency can change on another device meanwhile, so the form sends the currency it parsed the amount in (`fillUps.createManual`, `fillUps.update`) and the server keeps that one: ¥1,500 typed offline is never stored as 1500 paise. The overlay shows the same currency, so the row does not change when it syncs. A fill-up the server refused is kept with its op, and "Fix it" reads and saves its amount in the op's currency, not the rider's of the moment.
 
 New for Unfuel, since UnSplit's outbox cannot hold files (pattern from UnMoney's photo queue):
 

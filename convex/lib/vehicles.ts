@@ -11,6 +11,9 @@ export const BODIES = {
 } as const;
 export type Body = keyof typeof BODIES;
 
+/** A rider has a handful of vehicles; this is far more than anyone keeps. It bounds every read of an account's vehicles. */
+export const MAX_VEHICLES = 50;
+
 /** The shape to show a vehicle in: its own, or for one set up before shapes existed, the nearest to its kind. */
 export const bodyOf = (v: { body?: Body; kind: string }): Body => v.body ?? (v.kind === "car" ? "hatchback" : v.kind === "scooter" ? "scooter" : "commuter");
 

@@ -8,6 +8,7 @@ import { ConvexError, v, type ObjectType } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { own, requireUserId } from "./lib/access";
 import { isRealDate } from "./lib/fuelRead";
+import { MOST, restated } from "./lib/restate";
 import { upkeepKind } from "./schema";
 import { ensureSettings } from "./settings";
 
@@ -39,7 +40,7 @@ function clean(a: Fields) {
   if (a.nextDate !== undefined && !isRealDate(a.nextDate)) throw new ConvexError("That due date does not look right");
   return {
     kind: a.kind, title: cut(a.title, 60), date: a.date,
-    amountMinor: whole(a.amountMinor, 100_000_000_000, "amount"),
+    amountMinor: whole(a.amountMinor, MOST.upkeep, "amount"),
     odometerM: whole(a.odometerM, 10_000_000_000, "odometer reading"),
     nextDate: a.nextDate,
     nextOdometerM: whole(a.nextOdometerM, 10_000_000_000, "odometer reading"),
@@ -69,11 +70,22 @@ export const create = mutation({
 });
 
 export const update = mutation({
-  args: { id: v.id("upkeep"), ...fields },
-  handler: async (ctx, { id, ...args }) => {
+  args: {
+    id: v.id("upkeep"),
+    /** The currency the cost was typed in. A copy of the app that does not say means the entry's own. */
+    currency: v.optional(v.string()),
+    ...fields,
+  },
+  handler: async (ctx, { id, currency, ...args }) => {
     const userId = await requireUserId(ctx);
-    await own(ctx, userId, id);
-    await ctx.db.patch("upkeep", id, clean(args));
+    const before = await own(ctx, userId, id);
+    const entry = clean(args);
+    // The cost is in the currency it was typed in. An entry's own changes in one way only, a change of currency that took the amounts with it
+    // (convex/currency.ts: they were in the new one all along), so a cost typed under the old one, in a dialog left open on another device,
+    // is that figure in the entry's own. One the entry's currency cannot hold is refused.
+    const amountMinor = entry.amountMinor === undefined ? undefined : restated(entry.amountMinor, currency ?? before.currency, before.currency, MOST.upkeep);
+    if (amountMinor === null) throw new ConvexError("This entry is in another currency now. Open it again to edit it.");
+    await ctx.db.patch("upkeep", id, { ...entry, amountMinor });
     return null;
   },
 });

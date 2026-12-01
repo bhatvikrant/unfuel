@@ -24,8 +24,9 @@ export default function FillPage() {
   const fill = fuel.allFills.find((f) => f._id === id);
   if (fuel.loading) return <PageHeader title="Fill-up" back="/history" />;
   if (!fill) return <><PageHeader title="Fill-up" back="/history" /><Empty title="This fill-up is not here">It may have been deleted, or belongs to another account.</Empty></>;
-  // a fresh form when the fill-up changes under it (an AI read arriving, a sync giving it its real id)
-  return <Detail key={`${fill._id}:${fill.status}`} fill={fill} fuel={fuel} />;
+  // a fresh form when the fill-up changes under it (an AI read arriving, a sync giving it its real id, its amount given another
+  // currency from another device: the box would keep "1000.00" under a label that now says ¥)
+  return <Detail key={`${fill._id}:${fill.status}:${fill.currency}`} fill={fill} fuel={fuel} />;
 }
 
 function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
@@ -43,7 +44,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   const restore = useMutation(api.fillUps.restore);
   const retry = useMutation(api.fillUps.retryRead);
   const send = useMutation(api.fillUps.sendToUnmoney);
-  const form = useFillForm(formOf(fill));
+  const form = useFillForm(formOf(fill), fill.currency);
   // the station is found a moment after the read: a Station field the rider has not touched follows it
   const found = useRef(fill.stationId ?? null);
   const { setForm } = form;
@@ -72,7 +73,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
       const v = parsed.values;
       await update({
         id: fill._id, vehicleId: v.vehicleId as Id<"vehicles">, date: v.date, time: v.time ?? null, odometerM: v.odometerM ?? null,
-        amountMinor: v.amountMinor, quantityMilli: v.quantityMilli, fullTank: v.fullTank, missedBefore: v.missedBefore, note: v.note ?? null,
+        amountMinor: v.amountMinor, currency: v.currency, quantityMilli: v.quantityMilli, fullTank: v.fullTank, missedBefore: v.missedBefore, note: v.note ?? null,
         // only sent when the rider changed it: an untouched station stays the server's to detect
         ...(v.stationId !== (fill.stationId ?? null) ? { stationId: v.stationId as Id<"stations"> | null } : {}),
       });
@@ -141,7 +142,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
           <Card className="space-y-2 border border-warn/40 text-sm">
             <div className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4 shrink-0 text-warn" />Needs a look</div>
             <ul className="list-disc pl-5 text-muted-foreground">{(issues.length ? issues : ["amount"]).map((i) => <li key={i}>{ISSUES[i] ?? i}</li>)}</ul>
-            <p className="text-muted-foreground">It is not in your figures until it has an amount and a quantity. Fill in what is missing and save.</p>
+            <p className="text-muted-foreground">{fill.amountMinor && fill.quantityMilli ? "It is not in your figures until you have looked it over. Check it and save." : "It is not in your figures until it has an amount and a quantity. Fill in what is missing and save."}</p>
             {/* side by side or wrapped, the two are 8px apart: on touch each gives up the sides that can face the other and takes as much on its free one, so both stay 44px tall */}
             <div className="flex flex-wrap gap-2 pt-1">
               {urls.length ? <Button size="sm" variant="outline" className="pointer-coarse:not-last:after:-top-[13px] pointer-coarse:not-last:after:-right-[5px] pointer-coarse:not-last:after:-bottom-[5px]" disabled={busy !== null} onClick={() => void readHere()}>{busy === "read" ? "Reading…" : "Try reading on this device"}</Button> : null}
@@ -153,7 +154,8 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
         {stretch ? (
           <Card className="text-sm">
             <div className="text-xs text-muted-foreground">{stretch.exact ? "This tank, full to full" : "This stretch, an estimate"}</div>
-            <div className="mt-1 text-lg font-semibold tabular">{stretch.exact ? "" : "≈ "}{mileage(stretch, fuel.unit, fuelType)} · {perKm(stretch, fill.currency)}</div>
+            {/* the cost is in the currency its fuel was paid in, which is the fill-up before's for an estimate; fuel paid for in two currencies has no cost to give */}
+            <div className="mt-1 text-lg font-semibold tabular">{stretch.exact ? "" : "≈ "}{mileage(stretch, fuel.unit, fuelType)}{stretch.currency ? ` · ${perKm(stretch, stretch.currency)}` : ""}</div>
             <div className="text-muted-foreground tabular">{km(stretch.distanceM)} on {quantity(stretch.fuelMilli, fuelType)}</div>
           </Card>
         ) : null}

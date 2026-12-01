@@ -10,6 +10,11 @@
  *    for a rider who refuels by amount at about the same tank level, off for any single stretch
  *    otherwise, which is why the headline averages five of them.
  * A fill-up marked "missed one before this" breaks the chain: no stretch crosses it.
+ *
+ * Money: an account can hold fill-ups paid in more than one currency (the rider changed theirs, or a
+ * bill was in another). Amounts in different currencies are never added: a stretch says which currency
+ * its cost is in, `months`, `years`, `facts` and the station figures take the one currency to count,
+ * and `running` and `priceChange` are handed only the fill-ups paid in it (src/lib/fuel.tsx).
  */
 
 export type Fill = {
@@ -19,6 +24,8 @@ export type Fill = {
   odometerM?: number;
   quantityMilli: number;
   amountMinor: number;
+  /** What `amountMinor` is an amount of. */
+  currency: string;
   fullTank: boolean;
   missedBefore: boolean;
   stationId?: string;
@@ -35,6 +42,8 @@ export type Stretch = {
   distanceM: number;
   fuelMilli: number;
   costMinor: number;
+  /** What `costMinor` is an amount of. None when its fuel was paid for in more than one currency: the cost is then no figure at all. */
+  currency?: string;
   exact: boolean;
   /** The station whose fuel was burnt: where the stretch began. */
   stationId?: string;
@@ -67,17 +76,20 @@ export function stretches(input: Fill[]): Stretch[] {
     if (f.odometerM !== undefined && f.odometerM > last) { anchors.push(i); last = f.odometerM; }
   });
   const sum = (from: number, to: number) => {
-    let fuelMilli = 0, costMinor = 0;
-    for (let i = from; i <= to; i++) { fuelMilli += fills[i].quantityMilli; costMinor += fills[i].amountMinor; }
-    return { fuelMilli, costMinor };
+    let fuelMilli = 0, costMinor = 0, currency: string | undefined = fills[from].currency;
+    for (let i = from; i <= to; i++) {
+      fuelMilli += fills[i].quantityMilli; costMinor += fills[i].amountMinor;
+      if (fills[i].currency !== currency) currency = undefined;
+    }
+    return { fuelMilli, costMinor, currency };
   };
   /** No fill-up after `a` up to `b` says one was missed before it. */
   const unbroken = (a: number, b: number) => { for (let i = a + 1; i <= b; i++) if (fills[i].missedBefore) return false; return true; };
   const out: Stretch[] = [];
   const emit = (a: number, b: number, exact: boolean) => {
-    const { fuelMilli, costMinor } = exact ? sum(a + 1, b) : sum(a, b - 1);
+    const { fuelMilli, costMinor, currency } = exact ? sum(a + 1, b) : sum(a, b - 1);
     const distanceM = fills[b].odometerM! - fills[a].odometerM!;
-    if (fuelMilli > 0 && distanceM > 0) out.push({ id: fills[b].id, fromId: fills[a].id, fromDate: fills[a].date, date: fills[b].date, distanceM, fuelMilli, costMinor, exact, stationId: fills[a].stationId });
+    if (fuelMilli > 0 && distanceM > 0) out.push({ id: fills[b].id, fromId: fills[a].id, fromDate: fills[a].date, date: fills[b].date, distanceM, fuelMilli, costMinor, currency, exact, stationId: fills[a].stationId });
   };
   let k = 0;
   while (k < anchors.length - 1) {
@@ -146,9 +158,12 @@ export type Month = { month: string; spendMinor: number; fuelMilli: number; dist
  *  - distanceM, costMinor: what was ridden and burnt that month. A stretch's distance, and a fill-up's
  *    cost, are spread evenly over the days since the fill-up before, so a month with no fill-up has its
  *    share. The first fill-up's cost is in no month: its fuel was burnt before the record began.
+ * With a `currency`, spendMinor and costMinor count only the fill-ups paid in it; the days a fill-up
+ * covers, the fuel and the distance are the same whatever it was paid in.
  */
-export function months(input: Fill[], list: Stretch[]): Month[] {
+export function months(input: Fill[], list: Stretch[], currency?: string): Month[] {
   const fills = sortFills(input);
+  const paid = (f: Fill) => (currency === undefined || f.currency === currency ? f.amountMinor : 0);
   const by = new Map<string, Month>();
   const at = (m: string) => by.get(m) ?? by.set(m, { month: m, spendMinor: 0, fuelMilli: 0, distanceM: 0, costMinor: 0, fills: 0 }).get(m)!;
   const spread = (from: string, to: string, add: (m: Month, share: number) => void) => {
@@ -156,8 +171,8 @@ export function months(input: Fill[], list: Stretch[]): Month[] {
     for (let i = 0; i < days; i++) add(at(dateOf(first + i).slice(0, 7)), 1 / days);
   };
   fills.forEach((f, i) => {
-    const m = at(f.date.slice(0, 7)); m.spendMinor += f.amountMinor; m.fuelMilli += f.quantityMilli; m.fills++;
-    if (i) spread(fills[i - 1].date, f.date, (x, share) => { x.costMinor += f.amountMinor * share; });
+    const m = at(f.date.slice(0, 7)); m.spendMinor += paid(f); m.fuelMilli += f.quantityMilli; m.fills++;
+    if (i) spread(fills[i - 1].date, f.date, (x, share) => { x.costMinor += paid(f) * share; });
   });
   for (const s of list) spread(s.fromDate, s.date, (x, share) => { x.distanceM += s.distanceM * share; });
   return [...by.values()].sort((a, b) => a.month.localeCompare(b.month))
@@ -227,18 +242,21 @@ export type Facts = {
   avgDistanceM: number | null;
   avgDays: number | null;
   avgFillMinor: number | null;
-  /** Minor units per litre at the newest fill-up, and at the one before it. */
+  /** Minor units per litre at the newest fill-up, and at the one before it when that was paid in the same currency. */
   price: number | null;
   prevPrice: number | null;
 };
 
-export function facts(input: Fill[], list: Stretch[]): Facts {
+/** With a `currency`, spendMinor and avgFillMinor count only the fill-ups paid in it. */
+export function facts(input: Fill[], list: Stretch[], currency?: string): Facts {
   const fills = sortFills(input);
+  const paid = currency === undefined ? fills : fills.filter((f) => f.currency === currency);
   const price = (f?: Fill) => (f && f.quantityMilli > 0 ? f.amountMinor / (f.quantityMilli / 1000) : null);
   const byRate = [...list].sort((a, b) => kmPerUnit(a) - kmPerUnit(b));
   const n = fills.length;
+  const spendMinor = paid.reduce((s, f) => s + f.amountMinor, 0);
   return {
-    spendMinor: fills.reduce((s, f) => s + f.amountMinor, 0),
+    spendMinor,
     fuelMilli: fills.reduce((s, f) => s + f.quantityMilli, 0),
     distanceM: list.reduce((s, x) => s + x.distanceM, 0),
     fills: n,
@@ -246,9 +264,9 @@ export function facts(input: Fill[], list: Stretch[]): Facts {
     worst: byRate[0] ?? null,
     avgDistanceM: list.length ? list.reduce((s, x) => s + x.distanceM, 0) / list.length : null,
     avgDays: n > 1 ? (dayNumber(fills[n - 1].date) - dayNumber(fills[0].date)) / (n - 1) : null,
-    avgFillMinor: n ? fills.reduce((s, f) => s + f.amountMinor, 0) / n : null,
+    avgFillMinor: paid.length ? spendMinor / paid.length : null,
     price: price(fills[n - 1]),
-    prevPrice: price(fills[n - 2]),
+    prevPrice: fills[n - 2]?.currency === fills[n - 1]?.currency ? price(fills[n - 2]) : null,
   };
 }
 
@@ -263,9 +281,9 @@ export type Year = { year: string; distanceM: number; costMinor: number; rate: R
  * Each calendar year, oldest first: distance and fuel cost as `months` spreads them, and the
  * mileage of the stretches that ended in it. The first and last year are part years.
  */
-export function years(fills: Fill[], list: Stretch[]): Year[] {
+export function years(fills: Fill[], list: Stretch[], currency?: string): Year[] {
   const by = new Map<string, Year>();
-  for (const m of months(fills, list)) {
+  for (const m of months(fills, list, currency)) {
     const year = m.month.slice(0, 4);
     const y = by.get(year) ?? by.set(year, { year, distanceM: 0, costMinor: 0, rate: null }).get(year)!;
     y.distanceM += m.distanceM; y.costMinor += m.costMinor;
@@ -321,27 +339,29 @@ export const STATION_MIN_FILLS = 3;
 /**
  * Per station: visits, average price, and the mileage of the stretches that began there against
  * the vehicle's overall figure (0.04 is 4% better). A hint only: a tank mixes fuel from several stations.
+ * With a `currency`, the price is that of the fill-ups paid in it; the visits and the mileage count them all.
  */
-export const stationFigures = (fills: Fill[], list: Stretch[]): StationFigure[] =>
-  figuresBy(fills, list, (id) => id).map(({ key, ...x }) => ({ stationId: key, ...x }));
+export const stationFigures = (fills: Fill[], list: Stretch[], currency?: string): StationFigure[] =>
+  figuresBy(fills, list, (id) => id, currency).map(({ key, ...x }) => ({ stationId: key, ...x }));
 
 /** The same by oil company, which gathers enough fill-ups sooner. `brandOf` names a station's, or nothing when it is not known. */
-export const brandFigures = (fills: Fill[], list: Stretch[], brandOf: (stationId: string) => string | undefined): BrandFigure[] =>
-  figuresBy(fills, list, brandOf).map(({ key, ...x }) => ({ brand: key, ...x }));
+export const brandFigures = (fills: Fill[], list: Stretch[], brandOf: (stationId: string) => string | undefined, currency?: string): BrandFigure[] =>
+  figuresBy(fills, list, brandOf, currency).map(({ key, ...x }) => ({ brand: key, ...x }));
 
-function figuresBy(fills: Fill[], list: Stretch[], keyOf: (stationId: string) => string | undefined) {
+function figuresBy(fills: Fill[], list: Stretch[], keyOf: (stationId: string) => string | undefined, currency?: string) {
   const overall = total(list);
   const key = (stationId?: string) => (stationId ? keyOf(stationId) : undefined);
   const keys = [...new Set(fills.map((f) => key(f.stationId)).filter((x): x is string => !!x))];
   return keys.map((k) => {
     const here = fills.filter((f) => key(f.stationId) === k);
-    const fuel = here.reduce((s, f) => s + f.quantityMilli, 0);
+    const paid = currency === undefined ? here : here.filter((f) => f.currency === currency);
+    const fuel = paid.reduce((s, f) => s + f.quantityMilli, 0);
     const rate = total(list.filter((s) => key(s.stationId) === k));
     const enough = here.length >= STATION_MIN_FILLS;
     return {
       key: k,
       visits: here.length,
-      pricePerUnit: fuel > 0 ? here.reduce((s, f) => s + f.amountMinor, 0) / (fuel / 1000) : null,
+      pricePerUnit: fuel > 0 ? paid.reduce((s, f) => s + f.amountMinor, 0) / (fuel / 1000) : null,
       rate: enough ? rate : null,
       versus: enough && rate && overall && kmPerUnit(overall) > 0 ? kmPerUnit(rate) / kmPerUnit(overall) - 1 : null,
     };

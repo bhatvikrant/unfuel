@@ -7,12 +7,14 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { aiAllowed, own, requireUser, requireUserId, type Ctx } from "./lib/access";
+import { CURRENCY_CODES } from "./lib/currencies";
 import { PHOTO_MAX_COUNT, isRealDate, parseAnswer, readHints, sameBill, validateRead, type ReadContext } from "./lib/fuelRead";
 import { idempotent } from "./lib/idempotency";
-import { plateKey } from "./lib/vehicles";
+import { MOST } from "./lib/restate";
+import { MAX_VEHICLES, plateKey } from "./lib/vehicles";
 import { fillSource, locationSource } from "./schema";
-import { ensureSettings, settingsOf } from "./settings";
-import { MAX_VEHICLES, vehicleFor } from "./vehicles";
+import { changeCurrency, ensureSettings, settingsOf } from "./settings";
+import { vehicleFor } from "./vehicles";
 
 /**
  * shortcut: one query returns every fill-up of the account (about 1 KB each), so the app can work
@@ -43,6 +45,18 @@ function checkPlace(p: { lat?: number; lng?: number; accuracyM?: number; locatio
   if (p.lat === undefined || p.lng === undefined) return {};
   if (!(Math.abs(p.lat) <= 90) || !(Math.abs(p.lng) <= 180)) throw new ConvexError("That location does not look right");
   return { lat: p.lat, lng: p.lng, accuracyM: p.accuracyM !== undefined && p.accuracyM >= 0 ? Math.round(p.accuracyM) : undefined, locationSource: p.locationSource ?? "device", locatedOn: p.locatedOn && /^\d{4}-\d{2}-\d{2}(T([01]\d|2[0-3]):[0-5]\d)?$/.test(p.locatedOn) && isRealDate(p.locatedOn.slice(0, 10)) ? p.locatedOn : undefined };
+}
+
+/**
+ * The currency an amount was typed in: the form names it, because the account's can have changed by the time the server
+ * runs the mutation (it waits in the outbox while the device is offline). A copy of the app from before forms named
+ * it sends none, and means `fallback`. Any other must be one the app has; `fallback` itself is what the amount would
+ * have been given anyway, so an account whose own is not on the list (a bill set it, before bills were checked) can still save.
+ */
+function typedIn(currency: string | undefined, fallback: string): string {
+  if (currency === undefined || currency === fallback) return fallback;
+  if (!CURRENCY_CODES.has(currency)) throw new ConvexError("Unknown currency");
+  return currency;
 }
 
 /** Each photo must be one the caller uploaded and claimed (convex/files.ts). */
@@ -161,6 +175,8 @@ export const createManual = mutation({
     odometerM: v.optional(v.number()),
     quantityMilli: v.number(),
     amountMinor: v.number(),
+    /** The currency `amountMinor` was typed in. A copy of the app that does not say means the account's. */
+    currency: v.optional(v.string()),
     fullTank: v.boolean(),
     missedBefore: v.optional(v.boolean()),
     note: v.optional(v.string()),
@@ -187,8 +203,8 @@ export const createManual = mutation({
         userId, vehicleId, status: "done", source,
         date: args.date, time: args.time, odometerM,
         quantityMilli: whole(args.quantityMilli, 1_000_000, "fuel quantity")!,
-        amountMinor: whole(args.amountMinor, 1_000_000_000, "amount")!,
-        currency: settings.currency, fullTank: args.fullTank, missedBefore: args.missedBefore ?? false,
+        amountMinor: whole(args.amountMinor, MOST.fill, "amount")!,
+        currency: typedIn(args.currency, settings.currency), fullTank: args.fullTank, missedBefore: args.missedBefore ?? false,
         note: cut(args.note, 500), photoIds, ...checkPlace(args),
         stationId: args.stationId, stationSetBy: args.stationId ? "user" : undefined,
         billStation: args.billStation && { name: cut(args.billStation.name, 80), brand: cut(args.billStation.brand, 40), address: cut(args.billStation.address, 160) },
@@ -214,6 +230,8 @@ export const update = mutation({
     odometerM: v.optional(v.union(v.number(), v.null())),
     quantityMilli: v.optional(v.number()),
     amountMinor: v.optional(v.number()),
+    /** The currency `amountMinor` was typed in. A copy of the app that does not say means the fill-up's own. */
+    currency: v.optional(v.string()),
     fullTank: v.optional(v.boolean()),
     missedBefore: v.optional(v.boolean()),
     note: v.optional(v.union(v.string(), v.null())),
@@ -229,13 +247,16 @@ export const update = mutation({
     const odometerM = args.odometerM === undefined ? before.odometerM : whole(args.odometerM ?? undefined, 2_000_000_000, "odometer reading");
     if (odometerM !== before.odometerM || date !== before.date || vehicleId !== before.vehicleId) await checkOdometer(ctx, userId, vehicleId, date, odometerM, id);
     const quantityMilli = args.quantityMilli === undefined ? before.quantityMilli : whole(args.quantityMilli, 1_000_000, "fuel quantity");
-    const amountMinor = args.amountMinor === undefined ? before.amountMinor : whole(args.amountMinor, 1_000_000_000, "amount");
+    const amountMinor = args.amountMinor === undefined ? before.amountMinor : whole(args.amountMinor, MOST.fill, "amount");
+    // an amount comes with the currency its form showed: the fill-up's can have changed since (a read gives it the bill's)
+    const typed = typedIn(args.currency, before.currency);
+    const currency = args.amountMinor === undefined ? before.currency : typed;
     if (args.stationId) await own(ctx, userId, args.stationId);
     const station = args.stationId === undefined ? {} : { stationId: args.stationId ?? undefined, stationSetBy: "user" as const };
     const complete = !!quantityMilli && !!amountMinor;
     if (before.status === "done" && !complete) throw new ConvexError("A fill-up needs an amount and a quantity");
     const after = {
-      vehicleId, date, time, odometerM, quantityMilli, amountMinor,
+      vehicleId, date, time, odometerM, quantityMilli, amountMinor, currency,
       fullTank: args.fullTank ?? before.fullTank,
       missedBefore: args.missedBefore ?? before.missedBefore,
       note: args.note === undefined ? before.note : cut(args.note ?? undefined, 500),
@@ -336,10 +357,13 @@ export const purgeDeleted = internalMutation({
 
 // ---- for the AI read (convex/ai.ts) ----
 
-/** What a read of `f` is checked against, were it a fill-up of `vehicle` on `date`. */
+/**
+ * What a read of `f` is checked against, were it a fill-up of `vehicle` on `date`. The currency is the account's as it is
+ * now, not the one the fill-up was given when it was added: a bill is in another currency when it is not in the rider's.
+ */
 async function contextOf(ctx: Ctx, f: Doc<"fillUps">, vehicle: Doc<"vehicles">, today: string, date = f.date): Promise<ReadContext> {
   return {
-    today, captureDate: f.date, captureTime: f.time, currency: f.currency, fuelType: vehicle.fuelType, tankMilli: vehicle.tankMilli,
+    today, captureDate: f.date, captureTime: f.time, currency: (await settingsOf(ctx, f.userId))?.currency ?? f.currency, fuelType: vehicle.fuelType, tankMilli: vehicle.tankMilli,
     ...(await neighbours(ctx, f.userId, vehicle._id, date, f._id)),
   };
 }
@@ -374,25 +398,31 @@ type Read = { model?: string; vehicleId?: Id<"vehicles">; fields: typeof readFie
 
 /**
  * Write what a read made of the photos. Saved as complete when nothing needs a look; otherwise left
- * for the rider with the reasons.
+ * for the rider with the reasons, which are returned with the outcome.
+ *
+ * The amount a read gives is in the bill's currency, or in the account's when the bill names none
+ * (lib/fuelRead.ts), and the fill-up is kept in that currency: an amount is never given another's code.
+ * The first bill of an account sets the account's currency, so nobody is asked for it up front. A later
+ * bill in another currency is the rider's to confirm: it waits as "Needs a look", in the bill's currency.
  */
-async function writeRead(ctx: MutationCtx, f: Doc<"fillUps">, { model, vehicleId, fields, kinds, printed, issues }: Read): Promise<"done" | "review"> {
+async function writeRead(ctx: MutationCtx, f: Doc<"fillUps">, { model, vehicleId, fields, kinds, printed, issues }: Read): Promise<{ status: "done" | "review"; issues: string[] }> {
   const { stationName, stationBrand, stationAddress, currency, ...values } = fields;
-  const done = issues.length === 0 && !!values.amountMinor && !!values.quantityMilli;
-  // the first bill sets the account's currency: nobody is asked for it up front
-  let cur = f.currency;
-  if (currency && currency !== f.currency) {
+  const settings = await ensureSettings(ctx, f.userId);
+  // an amount the rider typed before this read, which the read did not replace, stays in the currency it was typed in
+  const typed = !values.amountMinor && !!f.amountMinor;
+  if (!typed && currency && currency !== settings.currency) {
     const others = await ctx.db.query("fillUps").withIndex("by_userId_and_status", (q) => q.eq("userId", f.userId).eq("status", "done")).first();
-    const settings = await ensureSettings(ctx, f.userId);
-    if (!others) { cur = currency; await ctx.db.patch("settings", settings._id, { currency }); }
+    if (others) issues = [...issues, "currency"];
+    else await changeCurrency(ctx, settings, currency);
   }
+  const done = issues.length === 0 && !!values.amountMinor && !!values.quantityMilli;
   await ctx.db.patch("fillUps", f._id, {
-    ...values, vehicleId: vehicleId ?? f.vehicleId, currency: cur, status: done ? "done" : "review",
+    ...values, vehicleId: vehicleId ?? f.vehicleId, currency: typed ? f.currency : currency ?? settings.currency, status: done ? "done" : "review",
     billStation: stationName || stationBrand ? { name: stationName, brand: stationBrand, address: stationAddress } : f.billStation,
     read: { model, kinds, printed, issues },
   });
   await afterDone(ctx, f._id);
-  return done ? "done" : "review";
+  return { status: done ? "done" : "review", issues };
 }
 
 /** A read that gave nothing (AI off, the cap, an error). A fill-up the rider completed while it was being read is left alone. */
@@ -401,7 +431,7 @@ export const applyRead = internalMutation({
   handler: async (ctx, { fillUpId, ...read }): Promise<"done" | "review" | null> => {
     const f = await ctx.db.get(fillUpId);
     if (!f || f.deletedAt || f.status !== "reading") return null;
-    return await writeRead(ctx, f, read);
+    return (await writeRead(ctx, f, read)).status;
   },
 });
 
@@ -421,10 +451,12 @@ export const applyAnswer = internalMutation({
     const named = hints.plate ? (await ctx.db.query("vehicles").withIndex("by_userId", (q) => q.eq("userId", f.userId)).take(MAX_VEHICLES)).find((x) => !x.deletedAt && x.plate && plateKey(x.plate) === hints.plate) : undefined;
     const vehicle = named ?? (await ctx.db.get(f.vehicleId));
     if (!vehicle) return null;
-    const read = validateRead(raw, await contextOf(ctx, f, vehicle, today, hints.date));
+    const context = await contextOf(ctx, f, vehicle, today, hints.date);
+    const read = validateRead(raw, context);
     const sameDay = await ctx.db.query("fillUps").withIndex("by_userId_and_vehicleId_and_date", (q) => q.eq("userId", f.userId).eq("vehicleId", vehicle._id).eq("date", read.fields.date)).take(50);
-    if (sameDay.some((x) => x._id !== f._id && !x.deletedAt && x.status === "done" && sameBill(x, read.fields))) read.issues.push("duplicate");
-    const status = await writeRead(ctx, f, { model, vehicleId: vehicle._id, ...read });
-    return { status, issues: read.issues, kinds: read.kinds };
+    // the same figures in another currency are another bill
+    if (sameDay.some((x) => x._id !== f._id && !x.deletedAt && x.status === "done" && x.currency === (read.fields.currency ?? context.currency) && sameBill(x, read.fields))) read.issues.push("duplicate");
+    const written = await writeRead(ctx, f, { model, vehicleId: vehicle._id, ...read });
+    return { ...written, kinds: read.kinds };
   },
 });
