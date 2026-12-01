@@ -155,6 +155,12 @@ Facts:
 
 Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year (beside the budget, when one is set). Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps).
 
+How these figures are written, where a currency's unit is worth much or its sign is a word:
+
+- An average or an estimate (a month's cost, a year's, what a dearer litre adds to a fill-up) is written to the whole unit, where the small change is noise: "₹1,277". Not where the whole unit says too little. In a currency of three decimals an average under a hundred keeps them, "KWD 1.276" a month (a Kuwaiti dinar is some 270 rupees, and whole dinars read "KWD 1"); from a hundred it is whole again. Under one unit the decimals stay in any currency: "about $0.06 more", not "about $0 more". A budget in a three-decimal currency reads as it was typed.
+- A currency an English browser writes as a word ("KWD", "PKR") is a unit in Home's three figures: it stands small behind its number, "0.003 KWD/km", and wraps out of sight with the other units where a phone has no room for it, so the number is whole at 320 px. In front of its number it took half the line ("KWD 0.…"). The note under a figure is written the same way, "at 0.085 KWD/L". A sign stays where it is: "₹2.59/km".
+- A chart's axis labels each gridline with the value it stands at. The charts that zoom in on their values (mileage, cost per km, price) put their gridlines on round steps. A price axis is never finer than the currency's smallest unit, so a price that did not move is a level line and not its rounding drawn large; a cost per km axis is never finer than a tenth of it; and neither is finer than the fourth figure of its values (a rupiah price of 10,000 is charted to the ten rupiah). Every axis on the page has one width, the longest label's.
+
 Insights, shown as cards on Home when they apply:
 
 - **Mileage is dropping.** When the average of the last three stretches is 10% or more below the average of the stretches before them, say so, say since when, and suggest the usual causes (tyre pressure, air filter, service due, a change of route). The dip is marked on the mileage chart.
