@@ -20,6 +20,12 @@ export const bodyOf = (v: { body?: Body; kind: string }): Body => v.body ?? (v.k
 /** What a vehicle wears before it has a colour: bare silver. */
 export const PRIMER = "#b9bcc0";
 
+/** The paints the form offers, with their names; any other colour is the rider's own. */
+export const PAINTS = [
+  ["#16171a", "Black"], ["#f3f2ee", "White"], ["#b9bcc0", "Silver"], ["#5d6268", "Grey"], ["#b3261e", "Red"], ["#7a1f2b", "Maroon"],
+  ["#1f4e8c", "Blue"], ["#2c5a4a", "Green"], ["#e2a400", "Yellow"], ["#d4601a", "Orange"],
+] as const;
+
 /** Whether an account has a vehicle to track: a live one that has been through the add-a-vehicle flow. Until it has, the app shows nothing but that flow. */
 export const hasVehicle = (vehicles: { body?: Body; deletedAt?: number }[]) => vehicles.some((v) => !v.deletedAt && !!v.body);
 

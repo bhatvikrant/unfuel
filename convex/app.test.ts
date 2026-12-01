@@ -1336,3 +1336,28 @@ test("an edit typed before a change of currency and sent after it is never read 
   await a.as.mutation(api.upkeep.update, { id: entry, ...service, currency: "INR" });
   expect(await cost()).toBe("undefined JPY");
 });
+
+test("a vehicle's papers are read only for an account with AI on, and each read is counted against the month", async () => {
+  const { t, user } = setup();
+  const off = await user("off@x"), on = await user("on@x", { aiEnabled: true });
+  const photo = new Uint8Array(10).buffer;
+  await expect(t.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/signed in/);
+  await expect(off.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/not on for this account/);
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "application/pdf" })).rejects.toThrow(/cannot be read/);
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo: new Uint8Array(2 * 1024 * 1024 + 1).buffer, mediaType: "image/webp" })).rejects.toThrow(/cannot be read/);
+  expect(await t.run((ctx) => ctx.db.query("aiReads").collect())).toHaveLength(0);
+
+  const answer = { name: "Royal Enfield Meteor 350", plate: "MH12AB1234", fuel: "petrol", engineCc: 349.34, year: 2023, colour: null, body: "cruiser" };
+  vi.stubGlobal("fetch", async () => Response.json({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1000, output_tokens: 100 } }));
+  expect(await on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).toEqual({ name: "Royal Enfield Meteor 350", plate: "MH12AB1234", fuelType: "petrol", engineCc: 349, year: 2023, body: "cruiser" });
+  const [row] = await t.run((ctx) => ctx.db.query("aiReads").collect());
+  expect(row).toMatchObject({ userId: on.id, feature: "doc", outcome: "saved", attempts: 1, inputTokens: 1000, outputTokens: 100 });
+  expect(row.costUsd).toBeGreaterThan(0);
+  // nothing was saved but the count: the form is the rider's to finish
+  expect(await on.as.query(api.vehicles.list, {})).toHaveLength(0);
+
+  // the month's cap is shared with fill-up reads
+  await t.run(async (ctx) => { for (let i = 1; i < READ_MONTHLY_CAP; i++) await ctx.db.insert("aiReads", { ...row, _id: undefined, _creationTime: undefined } as never); });
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/used up/);
+  vi.unstubAllGlobals();
+});
