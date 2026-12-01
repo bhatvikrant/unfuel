@@ -2,15 +2,16 @@
  * Charts and facts for the current vehicle, all worked out on the device from its fill-ups
  * (src/lib/fuel.tsx), so they show offline too. Estimates are drawn lighter than exact figures.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Link } from "react-router";
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, ReferenceLine, Scatter, XAxis, YAxis } from "recharts";
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Rectangle, ReferenceLine, Scatter, XAxis, YAxis, type BarShapeProps } from "recharts";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { currencySymbol } from "@/lib/format";
 import { CO2_KG_PER_UNIT, costPerKm, kmPerUnit, milestone, MONTH_DAYS, priceChange, reserve, running, stretchDays, total, years, type Stretch } from "@convex/lib/mileage";
 import { currencyDecimals, decimalsError, minorToDecimalString, parseMoney } from "@convex/lib/money";
 import { Field } from "@/components/fill/FillForm";
+import { RollingNumber } from "@/components/RollingNumber";
 import { Card, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
@@ -20,6 +21,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMutation } from "@/lib/convex";
 import { day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyTotals, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
+import { play } from "@/lib/sound";
 
 const PERIODS = [{ key: "3m", label: "3 months", months: 3 }, { key: "12m", label: "12 months", months: 12 }, { key: "all", label: "All", months: 0 }] as const;
 type PeriodKey = (typeof PERIODS)[number]["key"];
@@ -51,26 +53,49 @@ const fade = (id: string, color: string) => (
 );
 const tick = (n: number) => (Math.abs(n) >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n * 10) / 10));
 
-function Chart({ title, hint, value, footer, children }: { title: string; hint?: string; value?: string; footer?: React.ReactNode; children: React.ReactElement }) {
+/** One point of a chart, as the card's headline shows it. */
+type Point = { label: string; value: string };
+
+/** Sits where a chart's tooltip would and draws nothing: it tells the card which point the pointer, the finger or the arrow keys are on. */
+function Follow({ active, activeIndex, onAt }: { active?: boolean; activeIndex?: string | number | null; onAt: (i: number | null) => void }) {
+  const i = active && activeIndex != null ? Number(activeIndex) : null;
+  useEffect(() => onAt(i), [i, onAt]);
+  return null;
+}
+
+/**
+ * A chart in a card. The figure beside the title is the readout: it shows `value` (the period's own
+ * figure) until a pointer, a finger or the arrow keys are on the chart, then rolls to the point they
+ * are on, with a quiet tick for each point crossed. Off the chart it goes back; on touch the point stays.
+ * The chart puts `follow` in its tooltip, and gets the index of that point to mark it (bars dim the others).
+ */
+function Chart({ title, hint, value, footer, read, children }: { title: string; hint?: string; value?: string; footer?: React.ReactNode; read: (i: number) => Point | undefined; children: (follow: ReactElement, at: number | null) => ReactElement }) {
+  const [at, setAt] = useState<number | null>(null);
+  const [follow] = useState(() => <Follow onAt={(i) => { setAt(i); if (i !== null) play("tick"); }} />);
+  const point = at === null ? undefined : read(at);
+  const shown = point?.value ?? value;
   return (
     <Card>
       <div className="flex min-w-0 items-baseline justify-between gap-3">
         <h2 className="min-w-0 truncate text-sm font-medium">{title}</h2>
-        {value ? <span className="shrink-0 text-sm font-semibold tabular">{value}</span> : null}
+        {shown ? (
+          <span className="flex shrink-0 items-baseline gap-1.5 text-sm">
+            {point ? <span className="text-xs text-muted-foreground">{point.label}</span> : null}
+            <RollingNumber value={shown} className="font-semibold" />
+          </span>
+        ) : null}
       </div>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {/* the chart takes its width from the card and never pushes it wider */}
-      <ChartContainer config={config} className="mt-3 h-48 w-full min-w-0 touch-pan-y">{children}</ChartContainer>
+      <ChartContainer config={config} className="mt-3 h-48 w-full min-w-0 touch-pan-y">{children(follow, point ? at : null)}</ChartContainer>
       {footer}
     </Card>
   );
 }
 
-function Tip({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-md border bg-popover px-2.5 py-1.5 text-xs shadow-pop"><div className="text-muted-foreground">{label}</div><div className="font-medium tabular">{value}</div></div>;
-}
+/** A bar, lighter while another one is being read. */
+const bar = (at: number | null) => (p: BarShapeProps) => <Rectangle {...p} fillOpacity={at === null || at === p.index ? 1 : 0.4} />;
 
-/** A fact, its figure and a note on one line. Where a phone is too narrow for that, the note drops under the figure, and a figure with no room beside its label takes the line below whole: nothing is cut, and no figure is split. */
 function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-end gap-x-3 py-2 text-sm">
@@ -175,14 +200,16 @@ export default function StatsPage() {
   const litres = fills.reduce((n, x) => n + x.quantityMilli, 0);
   // distance is not money: this chart shows whatever the fill-ups were paid in, under the cost chart or, when that has nothing to draw, in its place
   const distance = monthly.some((m) => m.distance) ? (
-    <Chart title="Distance per month" hint="Each tank’s distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined}>
+    <Chart title="Distance per month" hint="Each tank’s distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined} read={(i) => monthly[i] && { label: monthly[i].name, value: km(monthly[i].distance * 1000) }}>
+      {(follow, at) => (
       <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
         <YAxis {...axis} width={44} tickFormatter={tick} />
-        <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.name} value={km(payload[0].payload.distance * 1000)} /> : null)} />
-        <Bar dataKey="distance" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
+        <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={follow} />
+        <Bar dataKey="distance" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} shape={bar(at)} {...draw} />
       </BarChart>
+      )}
     </Chart>
   ) : null;
   const best = [...list].sort((a, b) => kmPerUnit(b) - kmPerUnit(a))[0] as Stretch | undefined;
@@ -199,28 +226,32 @@ export default function StatsPage() {
 
         {points.length ? (
           <>
-            <Chart title={`Mileage (${unit})`} hint="Each stretch, with the average of the last five as a line. Estimates are the hollow dots." value={overall ? `${overall.exact ? "" : "≈ "}${mileage(overall, f.unit, f.fuel)}` : undefined}>
+            <Chart title={`Mileage (${unit})`} hint="Each stretch, with the average of the last five as a line. Estimates are the hollow dots." value={overall ? `${overall.exact ? "" : "≈ "}${mileage(overall, f.unit, f.fuel)}` : undefined} read={(i) => points[i] && { label: points[i].label, value: `${points[i].s.exact ? "" : "≈ "}${mileage(points[i].s, f.unit, f.fuel)}` }}>
+              {(follow) => (
               <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
                 <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
-                <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={`${payload[0].payload.s.exact ? "" : "≈ "}${mileage(payload[0].payload.s, f.unit, f.fuel)}`} /> : null)} />
+                <ChartTooltip content={follow} />
                 {fade("fade-mileage", "var(--brand)")}
-                <Area dataKey="average" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-mileage)" dot={false} {...draw} />
+                <Area dataKey="average" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-mileage)" dot={false} activeDot={false} {...draw} />
                 <Scatter dataKey="exact" fill="var(--brand)" {...draw} />
                 <Scatter dataKey="estimate" fill="var(--background)" stroke="var(--brand)" strokeWidth={1.5} {...draw} />
               </ComposedChart>
+              )}
             </Chart>
             {costs.length ? (
-              <Chart title="Cost per km" value={cost ? perKm(cost, f.currency) : undefined}>
+              <Chart title="Cost per km" value={cost ? perKm(cost, f.currency) : undefined} read={(i) => costs[i] && { label: costs[i].label, value: perKm(costs[i].s, f.currency) }}>
+                {(follow) => (
                 <ComposedChart data={costs} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
                   <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
-                  <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={perKm(payload[0].payload.s, f.currency)} /> : null)} />
+                  <ChartTooltip content={follow} />
                   {fade("fade-cost", "var(--brand)")}
                   <Area dataKey="cost" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-cost)" dot={{ r: 2.5, fill: "var(--brand)" }} {...draw} />
                 </ComposedChart>
+                )}
               </Chart>
             ) : null}
           </>
@@ -229,16 +260,18 @@ export default function StatsPage() {
         )}
 
         {points.length >= TANK_LIFE_MIN ? (
-          <Chart title="Mileage by how long a tank lasted" hint="One dot per tank, by the days it took to use. Short trips and long gaps between rides tend to cost mileage.">
+          <Chart title="Mileage by how long a tank lasted" hint="One dot per tank, by the days it took to use. Short trips and long gaps between rides tend to cost mileage." read={(i) => points[i] && { label: `${points[i].days} ${points[i].days === 1 ? "day" : "days"}, to ${points[i].label}`, value: `${points[i].s.exact ? "" : "≈ "}${mileage(points[i].s, f.unit, f.fuel)}` }}>
+            {(follow) => (
             <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid vertical={false} />
               {/* whole days: tanks that lasted within a few days of each other get a tick a day, not quarters of one */}
               <XAxis dataKey="days" type="number" {...axis} tickMargin={8} domain={["auto", "auto"]} allowDecimals={false} tickCount={Math.min(5, Math.max(...days) - Math.min(...days) + 1)} tickFormatter={(n: number) => `${n} d`} />
               <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
-              <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={`${payload[0].payload.days} ${payload[0].payload.days === 1 ? "day" : "days"}, to ${payload[0].payload.label}`} value={`${payload[0].payload.s.exact ? "" : "≈ "}${mileage(payload[0].payload.s, f.unit, f.fuel)}`} /> : null)} />
+              <ChartTooltip content={follow} />
               <Scatter dataKey="exact" fill="var(--brand)" {...draw} />
               <Scatter dataKey="estimate" fill="var(--background)" stroke="var(--brand)" strokeWidth={1.5} {...draw} />
             </ComposedChart>
+            )}
           </Chart>
         ) : null}
 
@@ -247,15 +280,18 @@ export default function StatsPage() {
             title={`Price per ${UNIT[f.fuel]}`}
             hint={moved ? `${percent(moved.move)} ${moved.move > 0 ? "dearer" : "cheaper"} since ${day(moved.since)}: about ${moneyWhole(Math.abs(moved.perUnitMinor) * (litres / fills.length / 1000), f.currency)} ${moved.move > 0 ? "more" : "less"} for your usual ${quantity(litres / fills.length, f.fuel)}.` : undefined}
             value={money(prices[prices.length - 1].value * one, f.currency)}
+            read={(i) => prices[i] && { label: prices[i].label, value: money(prices[i].value * one, f.currency) }}
           >
+            {(follow) => (
             <ComposedChart data={prices} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
               <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
-              <ChartTooltip cursor={false} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.label} value={money(payload[0].payload.value * one, f.currency)} /> : null)} />
+              <ChartTooltip content={follow} />
               {fade("fade-price", "var(--brand)")}
               <Area dataKey="value" type="stepAfter" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-price)" dot={false} {...draw} />
             </ComposedChart>
+            )}
           </Chart>
         ) : null}
 
@@ -265,6 +301,7 @@ export default function StatsPage() {
               title="Fuel cost per month"
               hint="Each fill-up spread over the days since the one before, so a month with no fill-up still counts."
               value={run ? `${moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency)}/month` : undefined}
+              read={(i) => monthly[i] && { label: monthly[i].name, value: moneyWhole(monthly[i].cost * one, f.currency) }}
               footer={(
                 <p className="mt-3 text-xs text-muted-foreground">
                   {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${moneyWhole(budget, f.currency)} budget, the dashed line. ` : null}
@@ -272,15 +309,17 @@ export default function StatsPage() {
                 </p>
               )}
             >
+              {(follow, at) => (
               <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
                 <YAxis {...axis} width={44} tickFormatter={tick} />
                 {/* the axis stretches to the budget, so its line is on the chart even when no month came near it */}
                 {budget ? <ReferenceLine y={budget / one} stroke="var(--muted-foreground)" strokeDasharray="4 4" ifOverflow="extendDomain" /> : null}
-                <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={({ active, payload }) => (active && payload?.[0] ? <Tip label={payload[0].payload.name} value={moneyWhole(payload[0].payload.cost * one, f.currency)} /> : null)} />
-                <Bar dataKey="cost" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} {...draw} />
+                <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={follow} />
+                <Bar dataKey="cost" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} shape={bar(at)} {...draw} />
               </BarChart>
+              )}
             </Chart>
             {distance}
           </>

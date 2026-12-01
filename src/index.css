@@ -284,8 +284,10 @@ nav { user-select: none; }
 
 /*
   Motion. The app itself moves only in answer to a touch: a button gives under the finger
-  (ui/button.tsx), a menu grows from what opened it (ui/dropdown-menu.tsx). Screens and lists that
-  are simply there when a page opens do not play an entrance.
+  (ui/button.tsx), a menu grows from what opened it (ui/dropdown-menu.tsx), a chart's figure rolls to
+  the point being read (components/RollingNumber.tsx), a photo just picked lands in its strip
+  (.pop-in). Screens and lists that are simply there when a page opens do not play an entrance.
+  Sound follows the same rule (lib/sound.ts).
   The landing page is seen once, so it gets one: its parts arrive in reading order (.enter, by --i),
   and the example's odometer rolls up to its reading (.odo-digit, by --d). With reduced motion
   nothing travels: the parts fade in and the odometer already shows its number.
@@ -294,11 +296,14 @@ nav { user-select: none; }
 @media (prefers-reduced-motion: no-preference) {
   /* a step of the add-a-vehicle flow (pages/VehicleFlow.tsx) arrives from the side it was asked for: --from is 1 going on, -1 going back */
   .step-in { animation: step-in 260ms var(--ease-out-quint) backwards; }
+  .pop-in { animation: pop-in 200ms var(--ease-out-quint) backwards; }
   .enter { animation: enter 700ms var(--ease-out-quint) backwards; animation-delay: calc(var(--i, 0) * 70ms); }
   .odo-digit { animation: odo-roll 1400ms var(--ease-out-quint) backwards; animation-delay: calc(500ms + var(--n, 0) * 90ms); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .enter, .step-in { animation: fade-in 200ms ease-out backwards; }
+  .enter, .step-in, .pop-in { animation: fade-in 200ms ease-out backwards; }
+  /* a figure being read off a chart changes at once */
+  [data-slot="rolling-digit"] { transition: none !important; }
   /* menus, dialogs and sheets (tw-animate-css) keep their fade and lose the zoom and the slide */
   [data-slot] {
     --tw-enter-scale: 1 !important; --tw-enter-translate-x: 0 !important; --tw-enter-translate-y: 0 !important;
@@ -310,6 +315,7 @@ nav { user-select: none; }
 }
 @keyframes enter { from { opacity: 0; transform: translateY(10px); } }
 @keyframes step-in { from { opacity: 0; transform: translateX(calc(var(--from, 1) * 14px)); } }
+@keyframes pop-in { from { opacity: 0; transform: scale(0.9); } }
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes odo-roll { from { transform: translateY(0); } }
