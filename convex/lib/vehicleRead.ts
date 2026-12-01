@@ -13,6 +13,10 @@ const COLOURS = PAINTS.map(([, name]) => name.toLowerCase());
 /** The papers as a PDF (a certificate downloaded from a government app): read as it is, up to this size. */
 export const DOC_PDF_TYPE = "application/pdf";
 export const DOC_PDF_MAX_BYTES = 4 * 1024 * 1024;
+/** The longest PDF read, in input tokens (a size says nothing of its pages): with an answer of 4,000 at most, no read costs over about half a US cent on Haiku 5.5. */
+export const DOC_PDF_MAX_TOKENS = 30_000;
+/** Document reads a month for an account without AI reading on. One with it on shares its fill-ups' READ_MONTHLY_CAP. */
+export const DOC_MONTHLY_CAP = 10;
 /** Whether the bytes begin as every PDF does: what a file says it is proves nothing. */
 export const isPdf = (bytes: Uint8Array) => bytes.length > 4 && String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-";
 
@@ -51,7 +55,6 @@ export const DOC_OUTPUT_SCHEMA = {
   },
 } as const;
 
-// shortcut: a PDF's pages are not counted, so a long one costs more tokens (bounded by its size and the monthly cap); count them if PDF reads get dear.
 export function docRequest(model: string, file: { mediaType: PhotoMediaType | typeof DOC_PDF_TYPE; base64: string }): Anthropic.MessageCreateParamsNonStreaming {
   const source = { type: "base64" as const, data: file.base64 };
   return {
