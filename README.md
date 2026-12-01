@@ -95,6 +95,8 @@ The e2e suite also holds that a form's label names its currency the way the amou
 
 And that a withdrawn currency ends the list with its year, that on a 320 px phone its name gives way in both currency boxes and the year does not, and that an amount in it is typed, kept and printed (`tests/e2e/labels.spec.ts`).
 
+And that a rider with stations reads them whole on a narrow phone: where the currency is written as a word a station's average price has its number first, whole at 320, 360 and 390 px ("0.085 KWD/L", which read "KWD 0.0…"), the stations list's sentence under a name and Home's line under the vehicle's name take a second line where one has no room for them, and in rupees the price is drawn as it was (`tests/e2e/stations.spec.ts`).
+
 And that an amount the fill form works out from fuel and price is one its currency can hold, whole yen or a dinar's three decimals, and is saved as the box shows it: on Add, on a fill-up's own page and on "Fix it" (`tests/e2e/worked-out.spec.ts`).
 
 And that a rider who pays a round amount at one price is not told that the price changed, on Home or over Stats' chart of the price, and is told when it does; and that a figure of litres with its end cut off, by a pump that shows 0.4899 L as 0.48 or by a rider who types 3.18 as 3.1, is not a change of price either (`tests/e2e/price.spec.ts`). The rule is in `tests/unit/mileage.test.ts`: a change is half a percent or more that is left after what the figures of both bills allow, ₹100 for 0.97 L and ₹200 for 1.93 L being one price.

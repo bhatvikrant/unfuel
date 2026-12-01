@@ -41,7 +41,7 @@ export async function otherDevice(browser: Browser, email: string): Promise<Page
   return page;
 }
 
-export type Typed = { date: string; amount: string; fuel: string; odometer?: string; note?: string; photo?: boolean };
+export type Typed = { date: string; amount: string; fuel: string; odometer?: string; note?: string; photo?: boolean; station?: string };
 
 /** Add a fill-up by typing it, as a rider would. */
 export async function addTyped(page: Page, f: Typed) {
@@ -53,6 +53,13 @@ export async function addTyped(page: Page, f: Typed) {
   await page.getByLabel("Fuel in L").fill(f.fuel);
   if (f.odometer) await page.getByLabel("Odometer in km").fill(f.odometer);
   if (f.note) await page.getByPlaceholder("Serviced, highway trip…").fill(f.note);
+  if (f.station) {
+    await page.getByRole("button", { name: "Choose the fuel station" }).click();
+    await page.getByRole("combobox", { name: "Fuel station" }).fill(f.station);
+    // one of the rider's own once it is there, added by its name the first time
+    await page.getByRole("option", { name: f.station, exact: true }).or(page.getByRole("option", { name: `Use “${f.station}”` })).first().click();
+    await expect(page.getByRole("button", { name: f.station, exact: true })).toBeVisible();
+  }
   await page.getByRole("button", { name: "Save fill-up" }).click();
   await expect(page).toHaveURL("/");
 }
