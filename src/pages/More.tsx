@@ -72,7 +72,7 @@ const steps = {
   ],
 };
 
-/** "Install app", under the name; gone once Unfuel is running as an installed app. Where the browser has no install dialog, the steps. */
+/** "Install app", under the name; gone once UnFuel is running as an installed app. Where the browser has no install dialog, the steps. */
 function InstallRow() {
   const install = useInstall();
   const [open, setOpen] = useState(false);
@@ -88,7 +88,7 @@ function InstallRow() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Install Unfuel</DialogTitle>
+            <DialogTitle>Install UnFuel</DialogTitle>
             <DialogDescription>It then opens from your home screen like any other app, and works without a connection.</DialogDescription>
           </DialogHeader>
           <ol className="space-y-3">
@@ -181,7 +181,7 @@ export default function MorePage() {
         <Group title="Data">
           <Row label="Export as a spreadsheet" sub="Every fill-up, as a CSV file."><Button variant="outline" size="sm" onClick={() => void exportCsv()}><Download />Export</Button></Row>
           {/* nothing until the settings have loaded, rather than a wrong "Off" */}
-          <Nav to="/more/unmoney" icon={Wallet} label="UnMoney" sub="Fill-ups become expenses" value={s ? (s.unmoney ? "On" : "Off") : undefined} />
+          <Nav to="/more/unmoney" icon={Wallet} label="UnMoney" sub="Fill-ups become expenses" value={s ? (s.unMoney ? "On" : "Off") : undefined} />
         </Group>
 
         {f.me?.superadmin ? (
@@ -196,7 +196,7 @@ export default function MorePage() {
         </Group>
 
         <footer className="space-y-1 px-1 text-xs text-muted-foreground">
-          <p>Unfuel · works offline and syncs across your devices</p>
+          <p>UnFuel · works offline and syncs across your devices</p>
           <p><Link to="/privacy" className="relative underline underline-offset-2 hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5">Privacy policy</Link></p>
           <p className="tabular-nums">Version {import.meta.env.VITE_APP_VERSION ?? "dev"}</p>
         </footer>

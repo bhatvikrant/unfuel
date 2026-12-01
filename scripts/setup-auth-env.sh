@@ -2,7 +2,7 @@
 # Generates a fresh JWT key pair and sets JWT_PRIVATE_KEY, JWKS and SITE_URL.
 #   ./scripts/setup-auth-env.sh          -> the deployment in .env.local (anonymous local by default)
 #   ./scripts/setup-auth-env.sh --cloud  -> the cloud dev deployment in .env.cloud.local
-#   ./scripts/setup-auth-env.sh --prod   -> Unfuel's production deployment
+#   ./scripts/setup-auth-env.sh --prod   -> UnFuel's production deployment
 # SITE_URL defaults to http://localhost:5173; set SITE_URL=https://... for production.
 # Re-running rotates the keys, which signs everyone out of that deployment.
 set -euo pipefail

@@ -26,14 +26,14 @@ export default function VehiclesPage() {
 
   /** Archiving hides a vehicle and keeps its fill-ups. The last one can go too, but that empties the app, so it asks. */
   async function archive(v: Vehicle, asked = false) {
-    if (live.length === 1 && !asked && !(await confirm({ title: `Archive ${v.name}?`, description: "It is your only vehicle, so Unfuel will ask you to add one or bring this one back. Its fill-ups are kept.", action: "Archive", destructive: false }))) return;
+    if (live.length === 1 && !asked && !(await confirm({ title: `Archive ${v.name}?`, description: "It is your only vehicle, so UnFuel will ask you to add one or bring this one back. Its fill-ups are kept.", action: "Archive", destructive: false }))) return;
     run(() => setArchived({ id: v._id, archived: true }));
   }
 
   /** Deleting is for good and takes the fill-ups with it, so it asks for the vehicle's name to be typed, and offers archiving in its place. */
   async function destroy(v: Vehicle) {
     const n = count(v._id);
-    const description = `${n ? `Its ${n} ${n === 1 ? "fill-up is" : "fill-ups are"} deleted with it, photos included. ` : ""}This cannot be undone.${!v.deletedAt && live.length === 1 ? " It is your only vehicle, so Unfuel will ask you to add one." : ""}`;
+    const description = `${n ? `Its ${n} ${n === 1 ? "fill-up is" : "fill-ups are"} deleted with it, photos included. ` : ""}This cannot be undone.${!v.deletedAt && live.length === 1 ? " It is your only vehicle, so UnFuel will ask you to add one." : ""}`;
     const answer = v.deletedAt
       ? await confirm({ title: `Delete ${v.name}?`, description, action: "Delete", typed: v.name })
       : await confirm({ title: `Delete ${v.name}?`, description: `${description} Archiving it hides it and keeps its fill-ups.`, action: "Delete", alternative: "Archive instead", typed: v.name });

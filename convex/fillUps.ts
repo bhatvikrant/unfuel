@@ -99,8 +99,8 @@ async function afterDone(ctx: MutationCtx, id: Id<"fillUps">) {
   if (!f.stationId && f.stationSetBy !== "user" && (f.lat !== undefined || f.billStation?.name)) {
     await ctx.scheduler.runAfter(0, internal.places.detect, { fillUpId: id });
   }
-  if (f.status === "done" && !f.unmoneySentAt && (await settingsOf(ctx, f.userId))?.unmoney?.auto) {
-    await ctx.scheduler.runAfter(0, internal.unmoney.send, { fillUpId: id, attempt: 0 });
+  if (f.status === "done" && !f.unMoneySentAt && (await settingsOf(ctx, f.userId))?.unMoney?.auto) {
+    await ctx.scheduler.runAfter(0, internal.unMoney.send, { fillUpId: id, attempt: 0 });
   }
 }
 
@@ -315,17 +315,17 @@ export const retryRead = mutation({
   },
 });
 
-/** The "Send to UnMoney" button (convex/unmoney.ts). */
-export const sendToUnmoney = mutation({
+/** The "Send to UnMoney" button (convex/unMoney.ts). */
+export const sendToUnMoney = mutation({
   args: { id: v.id("fillUps") },
   handler: async (ctx, { id }) => {
     const userId = await requireUserId(ctx);
     const f = await own(ctx, userId, id);
     if (f.status !== "done") throw new ConvexError("Finish the fill-up first");
-    if (f.unmoneySentAt) throw new ConvexError("This fill-up is already in UnMoney");
-    if (!(await settingsOf(ctx, userId))?.unmoney) throw new ConvexError("Connect UnMoney first, under More");
-    await ctx.db.patch("fillUps", id, { unmoneyError: undefined });
-    await ctx.scheduler.runAfter(0, internal.unmoney.send, { fillUpId: id, attempt: 0 });
+    if (f.unMoneySentAt) throw new ConvexError("This fill-up is already in UnMoney");
+    if (!(await settingsOf(ctx, userId))?.unMoney) throw new ConvexError("Connect UnMoney first, under More");
+    await ctx.db.patch("fillUps", id, { unMoneyError: undefined });
+    await ctx.scheduler.runAfter(0, internal.unMoney.send, { fillUpId: id, attempt: 0 });
     return null;
   },
 });

@@ -43,7 +43,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   const remove = useMutation(api.fillUps.remove);
   const restore = useMutation(api.fillUps.restore);
   const retry = useMutation(api.fillUps.retryRead);
-  const send = useMutation(api.fillUps.sendToUnmoney);
+  const send = useMutation(api.fillUps.sendToUnMoney);
   const form = useFillForm(formOf(fill), fill.currency);
   // the station is found a moment after the read: a Station field the rider has not touched follows it
   const found = useRef(fill.stationId ?? null);
@@ -170,13 +170,13 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
           </form>
         </Card>
 
-        {fill.status === "done" && fuel.settings?.unmoney ? (
+        {fill.status === "done" && fuel.settings?.unMoney ? (
           <Card className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <div className="min-w-0">
-              <div className="font-medium">{fill.unmoneySentAt ? "Sent to UnMoney" : fill.unmoneyError ? "Not sent to UnMoney yet" : "UnMoney"}</div>
-              <p className="text-muted-foreground">{fill.unmoneySentAt ? "Editing it here does not change it there." : fill.unmoneyError ?? (fuel.settings.unmoney.auto ? "It is sent on its own in a moment." : "Log this fill-up there as an expense.")}</p>
+              <div className="font-medium">{fill.unMoneySentAt ? "Sent to UnMoney" : fill.unMoneyError ? "Not sent to UnMoney yet" : "UnMoney"}</div>
+              <p className="text-muted-foreground">{fill.unMoneySentAt ? "Editing it here does not change it there." : fill.unMoneyError ?? (fuel.settings.unMoney.auto ? "It is sent on its own in a moment." : "Log this fill-up there as an expense.")}</p>
             </div>
-            {!fill.unmoneySentAt && !local ? <Button variant="outline" onClick={act(() => send({ id: fill._id as Id<"fillUps"> }), "Sending to UnMoney…")}><Send />{fill.unmoneyError ? "Try again" : "Send to UnMoney"}</Button> : null}
+            {!fill.unMoneySentAt && !local ? <Button variant="outline" onClick={act(() => send({ id: fill._id as Id<"fillUps"> }), "Sending to UnMoney…")}><Send />{fill.unMoneyError ? "Try again" : "Send to UnMoney"}</Button> : null}
           </Card>
         ) : null}
       </Page>

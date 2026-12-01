@@ -97,6 +97,6 @@ is missing, so never wrap it in your own fallback.
 ## Logo
 
 Props: `className`, `size` (default `24`), `wordmark` (default `true`). Use
-it for the mark everywhere; never draw the drop or type "Unfuel" as a
+it for the mark everywhere; never draw the drop or type "UnFuel" as a
 heading beside an icon.
 

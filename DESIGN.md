@@ -1,4 +1,4 @@
-# Unfuel design system
+# UnFuel design system
 
 Paper and ink. The page is a warm near-white, text and the main button are
 near-black, and every grey between them carries the same faint warmth (hue 85).

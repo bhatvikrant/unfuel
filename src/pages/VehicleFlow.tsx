@@ -119,7 +119,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const screen = editing && vehicle ? vehicle.name : "Add vehicle";
   useEffect(() => {
     const before = document.title;
-    document.title = `${screen} · Unfuel`;
+    document.title = `${screen} · UnFuel`;
     return () => { document.title = before; };
   }, [screen]);
   const wheels = BODIES[d.body].wheels;
@@ -221,7 +221,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
             <div className="flex flex-1 flex-col justify-center gap-2 overflow-y-auto px-6 py-8 md:flex-none">
               <h1 className="enter text-3xl font-semibold tracking-tight" style={{ "--i": 4 } as CSSProperties}>{done}</h1>
               <p className="enter text-sm text-muted-foreground tabular" style={{ "--i": 5 } as CSSProperties}>{[BODIES[d.body].label, FUEL_NAMES[d.fuelType], cc ? `${cc} cc` : "", plate].filter(Boolean).join(" · ")}</p>
-              {first ? <p className="enter mt-3 max-w-sm text-sm text-muted-foreground" style={{ "--i": 6 } as CSSProperties}>Log a fill-up with its odometer reading, and from the second one on Unfuel works out its mileage and cost per km.</p> : null}
+              {first ? <p className="enter mt-3 max-w-sm text-sm text-muted-foreground" style={{ "--i": 6 } as CSSProperties}>Log a fill-up with its odometer reading, and from the second one on UnFuel works out its mileage and cost per km.</p> : null}
             </div>
             <div className="enter flex flex-col gap-2 px-6 pt-2 pb-[calc(1.25rem+env(safe-area-inset-bottom))]" style={{ "--i": 7 } as CSSProperties}>
               {first ? (
@@ -340,7 +340,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                       <Field id="v-tank" label={`Tank, ${UNIT[d.fuelType]}`} error={checked && bad.tank}><Input id="v-tank" className="h-10" inputMode="decimal" value={d.tank} aria-invalid={checked && bad.tank} placeholder="15" onChange={(e) => set({ tank: e.target.value })} /></Field>
                       <Field id="v-year" label="Year" error={checked && bad.year}><Input id="v-year" className="h-10" inputMode="numeric" value={d.year} aria-invalid={checked && bad.year} placeholder="2023" onChange={(e) => set({ year: e.target.value })} /></Field>
                     </div>
-                    <p className="text-sm text-muted-foreground">All optional. Tank size lets Unfuel estimate your range.</p>
+                    <p className="text-sm text-muted-foreground">All optional. Tank size lets UnFuel estimate your range.</p>
                   </div>
                 ) : null}
 

@@ -132,7 +132,7 @@ export const countPage = internalQuery({
         if (f.lat !== undefined) add("fill:withLocation");
         if (f.fullTank) add("fill:fullTank");
         if (f.note) add("fill:withNote");
-        if (f.unmoneySentAt) add("fill:handedOff");
+        if (f.unMoneySentAt) add("fill:handedOff");
         if (f.stationId) add("fill:withStation");
         if (f._creationTime >= since) add(`day:${dayAt(f._creationTime, tzOffset)}`);
         add(`hour:h${hourAt(f._creationTime, tzOffset)}`);
@@ -162,7 +162,7 @@ export const userBasics = internalQuery({
     const devices = await ctx.db.query("usageDevices").withIndex("by_userId_and_deviceId", (q) => q.eq("userId", userId)).take(50);
     const device = devices.sort((a, b) => b.lastSeenAt - a.lastSeenAt)[0];
     return {
-      settings: settings && { currency: settings.currency, theme: settings.theme, efficiencyUnit: settings.efficiencyUnit, unmoney: !!settings.unmoney, unmoneyAuto: !!settings.unmoney?.auto },
+      settings: settings && { currency: settings.currency, theme: settings.theme, efficiencyUnit: settings.efficiencyUnit, unMoney: !!settings.unMoney, unMoneyAuto: !!settings.unMoney?.auto },
       signIns: sessions.length,
       lastSignInAt: sessions.reduce<number | undefined>((m, s) => Math.max(m ?? 0, s._creationTime), undefined),
       // the user's own clock, for "created per day / hour"; India's when they never reported one
@@ -264,8 +264,8 @@ export const refreshUser = internalAction({
           fullTankRider: total > 0 && (fill.fullTank ?? 0) * 2 >= total,
           severalVehicles: Object.values(kinds).reduce((a, b) => a + b, 0) > 1,
           notes: (fill.withNote ?? 0) > 0,
-          unmoney: !!s?.unmoney,
-          unmoneyAuto: !!s?.unmoneyAuto,
+          unMoney: !!s?.unMoney,
+          unMoneyAuto: !!s?.unMoneyAuto,
         },
         prefs: s ? { currency: s.currency, theme: s.theme, efficiencyUnit: s.efficiencyUnit } : {},
         vehicleKinds: kinds,

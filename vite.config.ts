@@ -52,8 +52,8 @@ export default defineConfig({
       includeAssets: ["*.svg", "*.png"],
       manifest: {
         id: "/",
-        name: "Unfuel",
-        short_name: "Unfuel",
+        name: "UnFuel",
+        short_name: "UnFuel",
         description: "Know what your vehicle really costs to run: mileage and cost per km from two photos.",
         theme_color: "#fbfaf9",
         background_color: "#fbfaf9",

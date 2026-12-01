@@ -65,7 +65,7 @@ test("a plan takes the rows in the old currency: each with its new figure, those
 test("the question says what is in the old currency, what one of them becomes, what stays and what UnMoney keeps; nothing is asked when no amount is in it", () => {
   // currencies other than the rupee are written the browser's way
   vi.stubGlobal("navigator", { language: "en-US" });
-  const inr = (amountMinor?: number, more: { unmoneySentAt?: number } = {}) => ({ amountMinor, currency: "INR", ...more });
+  const inr = (amountMinor?: number, more: { unMoneySentAt?: number } = {}) => ({ amountMinor, currency: "INR", ...more });
   const ask = (to: string, fills: ReturnType<typeof inr>[], upkeep: ReturnType<typeof inr>[] = [], budgets: ReturnType<typeof inr>[] = []) => restateAsk("INR", to, restatePlan("INR", to, fills, upkeep, budgets));
 
   // no amount in rupees: a row waiting for its figures is not asked about
@@ -98,7 +98,7 @@ test("the question says what is in the old currency, what one of them becomes, w
   expect(ask("JPY", [inr(100_000), inr()])?.lines[0]).toBe("1 fill-up is in ₹.");
 
   // already in UnMoney: said only of those that change here
-  const sent = { unmoneySentAt: 1 };
+  const sent = { unMoneySentAt: 1 };
   expect(ask("JPY", [inr(100_000, sent), inr(120_000, sent), inr(110_000), inr(150_050, sent)])?.lines[3]).toBe("2 are already in UnMoney, and stay in ₹ there.");
   expect(ask("JPY", [inr(100_000, sent), inr(110_000)])?.lines[2]).toBe("1 is already in UnMoney, and stays in ₹ there.");
   expect(ask("JPY", [inr(100_000, sent)])?.lines[2]).toBe("It is already in UnMoney, and stays in ₹ there.");

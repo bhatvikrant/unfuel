@@ -143,7 +143,7 @@ const listed = (parts: string[]) => (parts.length > 1 ? `${parts.slice(0, -1).jo
  * in the old currency, so it is not asked about. `alternative` is the keeping. With none, the new currency can hold no figure
  * of theirs, so nothing can be changed and the rider is told that they stay.
  */
-export function restateAsk(from: string, to: string, plan: RestatePlan<{ amountMinor?: number; currency: string; unmoneySentAt?: number }>): { title: string; lines: string[]; action: string; alternative?: string } | null {
+export function restateAsk(from: string, to: string, plan: RestatePlan<{ amountMinor?: number; currency: string; unMoneySentAt?: number }>): { title: string; lines: string[]; action: string; alternative?: string } | null {
   const old = currencySymbol(from), next = currencySymbol(to);
   const parts = [plan.fills, plan.upkeep, plan.budgets];
   const changing = parts.map((p) => p.change.filter((c) => c.minor !== undefined));
@@ -161,7 +161,7 @@ export function restateAsk(from: string, to: string, plan: RestatePlan<{ amountM
   }
   lines.push(`${one ? "Was it" : "Were they"} ${next} all along? Then change ${them}, and ${moneyShort(change[0].row.amountMinor!, from)} becomes ${moneyShort(change[0].minor!, to)}. If ${one ? "it really is" : "they really are"} ${old}, keep ${them}.`);
   if (stay.length) lines.push(stay.length === 1 ? `${odd} cannot be written in ${next}, so it stays in ${old}.` : `${stay.length} of them cannot be written in ${next}, so they stay in ${old}. ${odd} is one.`);
-  const sent = plan.fills.change.filter((c) => c.minor !== undefined && c.row.unmoneySentAt).length;
+  const sent = plan.fills.change.filter((c) => c.minor !== undefined && c.row.unMoneySentAt).length;
   if (sent) lines.push(`${one ? "It is" : `${sent} ${sent === 1 ? "is" : "are"}`} already in UnMoney, and ${sent === 1 ? "stays" : "stay"} in ${old} there.`);
   return { title: `Change earlier amounts to ${next} too?`, lines, action: `Change ${them} to ${next}`, alternative: `Keep ${them} in ${old}` };
 }

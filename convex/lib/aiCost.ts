@@ -5,7 +5,7 @@
  */
 
 /**
- * Which part of Unfuel made the call, with the name the superadmin dashboard shows for it. A new
+ * Which part of UnFuel made the call, with the name the superadmin dashboard shows for it. A new
  * feature is added here and nowhere else: the aiReads table (convex/schema.ts) and the dashboard's
  * totals, columns and charts (src/pages/admin) are all built from this list.
  */

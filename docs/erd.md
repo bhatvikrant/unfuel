@@ -1,4 +1,4 @@
-# Unfuel: engineering requirements
+# UnFuel: engineering requirements
 
 Status: built, first version · 2026-11-27. Section 23 lists what differs from the sections above.
 Companion: [prd.md](prd.md) (product requirements)
@@ -32,9 +32,9 @@ Same as UnMoney and UnSplit. Versions are the ones both apps pin today.
 
 One database. No server of our own. No new npm dependency that neither app already has. One new outside service: Google Places, for stations (section 9).
 
-### Where the two apps differ, and which one Unfuel follows
+### Where the two apps differ, and which one UnFuel follows
 
-| Topic | UnMoney | UnSplit | Unfuel |
+| Topic | UnMoney | UnSplit | UnFuel |
 | --- | --- | --- | --- |
 | Offline | Full local replica, shared op reducer (`shared/ops.ts`, `src/lib/store.tsx`, `convex/sync.ts`, about 4,400 lines) | Query cache + outbox + overlay (`src/offline/`, about 1,900 lines) | **UnSplit** (your choice), plus a photo queue it does not have |
 | Shared pure code | `shared/` | `convex/lib/`, imported by the client through the `@convex` alias | **UnSplit**, since the offline code expects it |
@@ -49,7 +49,7 @@ One database. No server of our own. No new npm dependency that neither app alrea
 | Superadmin dashboard | `/admin`, own usage tables (`shared/admin.ts`, `convex/usage.ts`, `convex/admin.ts`, `src/pages/admin/`, about 2,400 lines) | none | **UnMoney's**, adapted (section 20) |
 | Product analytics | PostHog | none | None: the dashboard covers it |
 
-Unfuel starts as a copy of UnSplit's skeleton (config, scripts, auth, offline, PWA, CI) with UnMoney's theme, AI pattern, CSP and superadmin dashboard.
+UnFuel starts as a copy of UnSplit's skeleton (config, scripts, auth, offline, PWA, CI) with UnMoney's theme, AI pattern, CSP and superadmin dashboard.
 
 ## 2. Repo layout
 
@@ -81,7 +81,7 @@ docs/              prd.md, erd.md
 users            // Convex Auth authTables: name?, email?, image?, plus
                  aiEnabled?                     // set by admin.setAi
 settings         userId, currency, currencyChosen? (the rider has said which they pay in), efficiencyUnit ("km/l" | "l/100km"), theme ("system"|"light"|"dark"),
-                 currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unmoney?: { url, auto }
+                 currentVehicleId?, fullTankDefault (bool), locationAsked (bool), unMoney?: { url, auto }
                  accent?, tint?, pattern?, corners?, trueBlack? (bool)   // the Style page: keys of src/lib/theme.ts
                  index by_user
 vehicles         userId, name, kind ("bike"|"scooter"|"car"|"other"), fuelType ("petrol"|"diesel"|"cng"),
@@ -100,7 +100,7 @@ fillUps          userId, vehicleId, status ("reading" | "review" | "done"),
                  lat?, lng?, accuracyM?, locationSource? ("device" | "photo" | "manual"), locatedOn? (when the location was fixed, "YYYY-MM-DDTHH:mm" or the day alone),
                  photoIds: Id<"_storage">[]  (at most 4),
                  read?: { model, kinds[], printed: {amount?, quantity?, unitPrice?, date?, odometer?, station?}, issues[] },
-                 readAttempts, unmoneySentAt?, unmoneyError?, deletedAt?
+                 readAttempts, unMoneySentAt?, unMoneyError?, deletedAt?
                  index by_user_vehicle_date (userId, vehicleId, date), by_user_status (userId, status), by_station
 stations         userId, placeId?, lat?, lng?,
                  billName?, billBrand?, billAddress?, customName?,
@@ -159,9 +159,9 @@ Rules enforced in mutations: a `done` fill-up has a date, a quantity above zero 
 | `fillUps.update` | m | edits any field; an amount comes with the `currency` its form showed, and the fill-up takes it; completes a `review` |
 | `fillUps.remove` / `restore` | m | soft delete |
 | `fillUps.retryRead` | m | reschedules the read |
-| `fillUps.sendToUnmoney` | m | the Send to UnMoney button; schedules `unmoney.send` |
-| `unmoney.send` | internal action | post a fill-up to the rider's UnMoney link (section 10) |
-| `settings.setUnmoney` | m | save or clear the link and the automatic switch |
+| `fillUps.sendToUnMoney` | m | the Send to UnMoney button; schedules `unMoney.send` |
+| `unMoney.send` | internal action | post a fill-up to the rider's UnMoney link (section 10) |
+| `settings.setUnMoney` | m | save or clear the link and the automatic switch |
 | `settings.chooseCurrency` | m | the answer to "Which currency do you pay in?": taken once, and only while the account holds no amount; queued offline |
 | `ai.readFillUp` | internal action | the Claude call (section 7) |
 | `fillUps.readContext` / `applyRead` | internal q / m | what the action needs, and what it writes |
@@ -275,11 +275,11 @@ Ported from `unsplit/src/offline/`:
 
 - **Cache**: the last server result of every query the UI has shown, in IndexedDB. `useQuery` from `@/lib/convex` answers from it when the live subscription has nothing.
 - **Outbox**: every write goes through `useMutation` from `@/lib/convex` into a durable queue. Offline it returns at once with a temporary id.
-- **Overlay** (`overlay.ts`): lays queued writes over cached results, so a new fill-up shows in History, Home and Stats before it has synced. Unfuel's overlay covers fill-up create, update, remove and restore; vehicle create, update and archive; station rename; settings update. This file is rewritten for Unfuel's functions; the rest is copied.
+- **Overlay** (`overlay.ts`): lays queued writes over cached results, so a new fill-up shows in History, Home and Stats before it has synced. UnFuel's overlay covers fill-up create, update, remove and restore; vehicle create, update and archive; station rename; settings update. This file is rewritten for UnFuel's functions; the rest is copied.
 - **Sync**: drains the queue in order when the socket is up, maps temporary ids to real ones, reports a rejected write in a toast. Create mutations carry the op id as `clientKey` (`convex/lib/idempotency.ts`), so a replay after a reload cannot make a second fill-up.
 - **A typed amount carries its currency.** A write can reach the server long after it was typed, and the account's currency can change on another device meanwhile, so the form sends the currency it parsed the amount in (`fillUps.createManual`, `fillUps.update`) and the server keeps that one: ¥1,500 typed offline is never stored as 1500 paise. The overlay shows the same currency, so the row does not change when it syncs. A fill-up the server refused is kept with its op, and "Fix it" reads and saves its amount in the op's currency, not the rider's of the moment. A new upkeep entry names its currency the same way (`upkeep.create`). It is not queued, but the device and the server can still differ when it is saved: the device is ahead while its own change of currency waits in the outbox behind earlier writes (a photo going up), and behind for the moment it takes to hear of a change made on another device.
 
-New for Unfuel, since UnSplit's outbox cannot hold files (pattern from UnMoney's photo queue):
+New for UnFuel, since UnSplit's outbox cannot hold files (pattern from UnMoney's photo queue):
 
 - A **blob store** in IndexedDB. `fillUps.createFromPhotos` queued offline points at local blob keys.
 - Sync handles such an op in three recorded steps: upload each blob (`files.generateUploadUrl`, then `POST`), save the returned storage id against the blob key, then send the mutation with the storage ids. A crash between steps resumes from the saved ids instead of uploading again.
@@ -390,13 +390,13 @@ This is my reading of the policy page; the full Terms of Service were not read. 
 
 ## 10. UnMoney
 
-One mechanism for both the one-tap and the automatic case: Unfuel's server posts the fill-up to the rider's private UnMoney link. No browser redirect, so it works for fill-ups read while the app is closed.
+One mechanism for both the one-tap and the automatic case: UnFuel's server posts the fill-up to the rider's private UnMoney link. No browser redirect, so it works for fill-ups read while the app is closed.
 
-- `settings.unmoney?: { url, auto }`. The link is a secret: it is stored on the server, checked to be `https://<host>/unfuel/<token>` on an allowed UnMoney host (`UNMONEY_HOSTS`, default the production Convex site of UnMoney), and returned to the client only as "connected" and the last four characters.
-- `unmoney.send` (internal action) posts `{ v: 1, source: "unfuel", ref: <fillUp id>, amount: "1000.00", currency, date, time?, note: "Fuel", description, category: "Fuel" }` as JSON. A 2xx stores `fillUps.unmoneySentAt`; the same `ref` is safe to send twice (UnMoney must treat `ref` as an idempotency key). Any other answer is retried after 1 minute, 10 minutes, 1 hour, then left as `unmoneyError` with a Retry button.
-- Scheduled by the mutation that makes a fill-up `done` when `auto` is on, and by `fillUps.sendToUnmoney` (the button) when it is off. Never sent twice once `unmoneySentAt` is set.
+- `settings.unMoney?: { url, auto }`. The link is a secret: it is stored on the server, checked to be `https://<host>/unfuel/<token>` on an allowed UnMoney host (`UNMONEY_HOSTS`, default the production Convex site of UnMoney), and returned to the client only as "connected" and the last four characters.
+- `unMoney.send` (internal action) posts `{ v: 1, source: "unfuel", ref: <fillUp id>, amount: "1000.00", currency, date, time?, note: "Fuel", description, category: "Fuel" }` as JSON. A 2xx stores `fillUps.unMoneySentAt`; the same `ref` is safe to send twice (UnMoney must treat `ref` as an idempotency key). Any other answer is retried after 1 minute, 10 minutes, 1 hour, then left as `unMoneyError` with a Retry button.
+- Scheduled by the mutation that makes a fill-up `done` when `auto` is on, and by `fillUps.sendToUnMoney` (the button) when it is off. Never sent twice once `unMoneySentAt` is set.
 
-The **UnMoney side** is built on the branch `feat/unfuel-link` of the UnMoney repo (not committed or deployed): More › Unfuel makes the link and asks which payment method and expense category fill-ups go to; `POST /unfuel/<token>` (`convex/unfuel.ts` there) adds each fill-up as a real expense through UnMoney's own reducer, once per `ref`. It answers in one plain sentence, which Unfuel shows when the answer is a refusal (another currency, a deleted payment method, a link turned off) instead of retrying. The contract is written up in UnMoney's `docs/specs/unfuel-link.md` and tested on both sides with the same payload.
+The **UnMoney side** is built on the branch `feat/unfuel-link` of the UnMoney repo (not committed or deployed): More › UnFuel makes the link and asks which payment method and expense category fill-ups go to; `POST /unfuel/<token>` (`convex/unFuel.ts` there) adds each fill-up as a real expense through UnMoney's own reducer, once per `ref`. It answers in one plain sentence, which UnFuel shows when the answer is a refusal (another currency, a deleted payment method, a link turned off) instead of retrying. The contract is written up in UnMoney's `docs/specs/unfuel-link.md` and tested on both sides with the same payload.
 
 ## 11. Installable app
 
@@ -532,7 +532,7 @@ New next to UnMoney's page:
 - **Offline health**: changes queued offline, how long they waited, rejected changes.
 - **Fuel-specific adoption**: photo against typed fill-ups, location allowed or refused, full-tank against amount riders, vehicles by type and fuel, stations per user, UnMoney hand-offs.
 
-Left out from UnMoney's page because Unfuel has no such feature: Gmail sync, payment methods, entry sources from imports and repeats.
+Left out from UnMoney's page because UnFuel has no such feature: Gmail sync, payment methods, entry sources from imports and repeats.
 
 ### 20.4 What the dashboard may read
 
@@ -655,7 +655,7 @@ The first version is built and runs. Where it differs from the sections above, t
 | Fuel type taken from the first bill | Not built: a new vehicle is petrol until edited |
 | "Which vehicle was it?" when a reading fits another vehicle better | Not built: a fill-up goes to the current vehicle; it can be moved in the form |
 | Merging two stations | In the backend (`stations.merge`), no button yet |
-| Share photos to Unfuel from the gallery (Android) | Not built (it was a could-have) |
+| Share photos to UnFuel from the gallery (Android) | Not built (it was a could-have) |
 | `fillUps.pending`, `settings.locationAsked`, `usageDaily` as flat fields | The app filters `fillUps.list`; the browser's own permission prompt is the ask; a day's counts are one `totals` record keyed by `COUNT_KEYS` |
 | `.env.example` | Not written (this session could not write files named `.env*`). The README lists every variable |
 
@@ -664,7 +664,7 @@ The first version is built and runs. Where it differs from the sections above, t
 - A fill-up deleted more than 30 days ago is removed for good with its photos (`fillUps.purgeDeleted`, daily). Until then Undo can bring it back.
 - A new fill-up the server refuses (made offline, say with an odometer that clashes with one added elsewhere) is not dropped: it is kept with its photos under "Could not sync" on Home, to fix or discard (`src/offline/store.ts` `park`).
 - `files.claim` answers `"refused"` instead of throwing for a file that is not an optimised image: an error would have rolled back the delete and left the file stored.
-- `scripts/delete-convex-preview.mjs` no longer carries UnSplit's production deployment name: it names Unfuel's own (`usable-coyote-630`), and `CONVEX_PROD_DEPLOYMENT` or `CONVEX_PROJECT_ID` override it.
+- `scripts/delete-convex-preview.mjs` no longer carries UnSplit's production deployment name: it names UnFuel's own (`usable-coyote-630`), and `CONVEX_PROD_DEPLOYMENT` or `CONVEX_PROJECT_ID` override it.
 
 ### Checked, and how
 
@@ -676,7 +676,7 @@ The first version is built and runs. Where it differs from the sections above, t
 | A fill-up and photo made offline arrive once when the connection is back | Playwright |
 | No sideways scroll on 10 screens at 320, 360, 390, 768 and 1440 px, with long names and large numbers | Playwright |
 | On-device reading of a bill (amount, litres, date, time, station name) | By hand in the browser, on a generated bill image, not a photograph |
-| UnMoney, end to end | By hand, both apps on local backends: a link made in UnMoney and pasted into Unfuel; one fill-up sent with the button and one on its own with "Send every fill-up" on arrived in UnMoney's ledger with the right date, amount and description; with the link turned off, Unfuel showed UnMoney's sentence and Try again |
+| UnMoney, end to end | By hand, both apps on local backends: a link made in UnMoney and pasted into UnFuel; one fill-up sent with the button and one on its own with "Send every fill-up" on arrived in UnMoney's ledger with the right date, amount and description; with the link turned off, UnFuel showed UnMoney's sentence and Try again |
 
 ### Not checked
 
