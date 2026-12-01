@@ -145,20 +145,107 @@ test("one exact tank 10% below the tanks before it is flagged; an estimate or to
 });
 
 test("the latest price change: since the first fill-up at the new price", () => {
-  const fills = [fill("2026-01-01", 1000, 5, 500), fill("2026-02-01", 1200, 5, 500), fill("2026-03-01", 1400, 5, 535), fill("2026-04-01", 1600, 5, 535.5)];
+  const fills = [fill("2026-01-01", 1000, 2.5, 250), fill("2026-02-01", 1200, 2.5, 250), fill("2026-03-01", 1400, 2.5, 267.5), fill("2026-04-01", 1600, 2.5, 267.75)];
   expect(priceChange(fills)).toMatchObject({ since: "2026-03-01", move: expect.closeTo(0.071, 6), perUnitMinor: expect.closeTo(710, 6) });
   expect(priceChange(fills.slice(0, 2))).toBeNull();
 });
 
+/** A bill and nothing else: the amount in the currency's smallest unit, the litres as they were written. */
+const bill = (date: string, amountMinor: number, litres: number, currency = "INR"): Fill => ({ ...fill(date, undefined, litres, 0), amountMinor, currency });
+/** What Home is told of the newest two. */
+const homeMove = (fills: Fill[]) => facts(fills, []).priceMove;
+
+test("bills printed at one price are no change of price, however far apart their rounding puts them", () => {
+  // ₹103.50 a litre every time. A pump prints ₹200 as 1.93 L and ₹100 as 0.97 L: ₹103.63 and ₹103.09 a litre, 0.52% apart
+  const fills = [bill("2026-11-15", 20000, 1.93), bill("2026-11-27", 10000, 0.97), bill("2026-11-30", 20000, 1.93)];
+  expect(priceChange(fills)).toBeNull();
+  expect(homeMove(fills)).toBe(0);
+  expect(priceChange(fills.slice(0, 2))).toBeNull();
+  expect(homeMove(fills.slice(0, 2))).toBe(0);
+});
+
+test("a change is told when half a percent of it is left after what the figures of both bills allow, dearer or cheaper", () => {
+  // ₹500 at ₹103.50 is 4.83 L, at ₹105.50 it is 4.74 L: 1.9% dearer, and 1.6% of it is left after what the two figures allow
+  const rise = [bill("2026-11-14", 50000, 4.83), bill("2026-11-29", 50000, 4.74)];
+  expect(priceChange(rise)).toMatchObject({ since: "2026-11-29", move: expect.closeTo(0.019, 3), perUnitMinor: expect.closeTo(196.5, 0) });
+  expect(homeMove(rise)).toBeCloseTo(0.019, 3);
+  const fall = [bill("2026-11-14", 50000, 4.74), bill("2026-11-29", 50000, 4.83)];
+  expect(priceChange(fall)).toMatchObject({ since: "2026-11-29", move: expect.closeTo(-0.0186, 3) });
+  expect(homeMove(fall)).toBeCloseTo(-0.0186, 3);
+  // ₹2,000 for 19.33 L, then for less. One pump reading apart: 19.21 L leaves 0.55% after what the figures allow, 19.22 L leaves 0.49%
+  expect(homeMove([bill("2026-11-14", 200000, 19.33), bill("2026-11-29", 200000, 19.21)])).toBeCloseTo(0.00625, 5);
+  expect(homeMove([bill("2026-11-14", 200000, 19.33), bill("2026-11-29", 200000, 19.22)])).toBe(0);
+});
+
+test("a small bill cannot show a small change", () => {
+  // ₹100 at ₹103.50 is 0.97 L, at ₹104.50 (1% dearer) it is 0.96 L: the two bills allow anything from one price to a rise of 2.6%
+  expect(homeMove([bill("2026-11-20", 10000, 0.97), bill("2026-11-29", 10000, 0.96)])).toBe(0);
+  // the same 1% on ₹2,000: 19.32 L, then 19.14 L
+  expect(homeMove([bill("2026-11-20", 200000, 19.32), bill("2026-11-29", 200000, 19.14)])).toBeCloseTo(0.0094, 4);
+  // and a rise the small bills do show: to ₹107.50, where ₹100 is 0.93 L
+  expect(homeMove([bill("2026-11-20", 10000, 0.97), bill("2026-11-29", 10000, 0.93)])).toBeCloseTo(0.043, 3);
+});
+
+test("the litres count to the decimal they show: a figure typed short allows more prices and proves less", () => {
+  // Kuwait, 85 fils a litre every time. The pump printed 12.35, 13.53 and 14.12 L; typed to one decimal the bills are 84.7, 85.2 and 85.1 fils a litre
+  const short = [bill("2026-10-05", 1050, 12.4, "KWD"), bill("2026-10-28", 1150, 13.5, "KWD"), bill("2026-11-30", 1200, 14.1, "KWD")];
+  expect(priceChange(short)).toBeNull();
+  expect(homeMove(short.slice(0, 2))).toBe(0);
+  expect(priceChange([bill("2026-10-05", 1050, 12.35, "KWD"), bill("2026-10-28", 1150, 13.53, "KWD"), bill("2026-11-30", 1200, 14.12, "KWD")])).toBeNull();
+  // a change that one decimal does show: 105 fils a litre, where 1.300 dinars is 12.4 L
+  expect(homeMove([short[2], bill("2026-12-01", 1300, 12.4, "KWD")])).toBeCloseTo(0.232, 3);
+
+  // 1.9 is what is kept of a pump's "1.90" and of a rider's "1.9" alike, so it is read as 1.85 to 2: after ₹200 for 1.93 L it proves nothing
+  expect(homeMove([bill("2026-11-18", 20000, 1.93), bill("2026-11-29", 20000, 1.9)])).toBe(0);
+  // a second decimal does: 1.89 L is 2.1% dearer, and 1.3% of it is left after what the figures allow
+  expect(homeMove([bill("2026-11-18", 20000, 1.93), bill("2026-11-29", 20000, 1.89)])).toBeCloseTo(0.021, 3);
+  // and a whole number is 1.5 to 3: 2 L for ₹207, then for ₹211, is no change that can be told, nor for ₹350. Two bills
+  // of 2 L prove a change when the amount more than doubles
+  expect(homeMove([bill("2026-11-18", 20700, 2), bill("2026-11-29", 21100, 2)])).toBe(0);
+  expect(homeMove([bill("2026-11-18", 20700, 2), bill("2026-11-29", 35000, 2)])).toBe(0);
+  expect(homeMove([bill("2026-11-18", 20700, 2), bill("2026-11-29", 42000, 2)])).toBeCloseTo(1.029, 3);
+});
+
+test("a figure that was cut off, not rounded, is no change of price: the litres may be a whole last decimal over it", () => {
+  // ₹102.06 a litre at a pump that cuts the litres off: ₹500 is 4.899 L, shown as 4.89, and ₹50 is 0.4899 L, shown as 0.48.
+  // Taken as rounded, 0.48 was 0.485 L at the most, ₹103.08 a litre at the least, and the two read "Fuel is 2% dearer"
+  const cut = [bill("2026-11-19", 50000, 4.89), bill("2026-11-24", 5000, 0.48)];
+  expect(homeMove(cut)).toBe(0);
+  expect(priceChange(cut)).toBeNull();
+  // the small bill first, it read "2% cheaper"
+  expect(homeMove([bill("2026-11-19", 5000, 0.48), bill("2026-11-24", 50000, 4.89)])).toBe(0);
+  // a rider who types the pump's 3.18 L as 3.1, at ₹103.50: ₹329.13 for "3.1 L" after ₹500 for 4.83 L read "3% dearer"
+  const dropped = [bill("2026-11-17", 50000, 4.83), bill("2026-11-29", 32913, 3.1)];
+  expect(homeMove(dropped)).toBe(0);
+  expect(priceChange(dropped)).toBeNull();
+  // what it gives up: 1% on ₹200 bills, 1.93 L then 1.91 L, was told and is not proved now, for a cut 1.91 may be 1.92
+  expect(homeMove([bill("2026-11-17", 20000, 1.93), bill("2026-11-29", 20000, 1.91)])).toBe(0);
+});
+
+test("since: a bill that cannot be told from today's price is taken to be at it", () => {
+  // the price rose from ₹103.50 to ₹105.50 before the ₹100 of the 20th (0.95 L), which is too small to say so; the ₹500 of the 29th (4.74 L) does
+  const fills = [bill("2026-11-01", 50000, 4.83), bill("2026-11-20", 10000, 0.95), bill("2026-11-29", 50000, 4.74)];
+  expect(homeMove(fills)).toBe(0);
+  expect(priceChange(fills)).toMatchObject({ since: "2026-11-20", move: expect.closeTo(0.019, 3) });
+});
+
+test("a fill-up with no amount or no quantity has no price to compare", () => {
+  expect(homeMove([bill("2026-11-14", 50000, 4.83), bill("2026-11-29", 0, 4.74)])).toBe(0);
+  expect(homeMove([bill("2026-11-14", 50000, 0), bill("2026-11-29", 50000, 4.74)])).toBe(0);
+  expect(homeMove([bill("2026-11-29", 50000, 4.74)])).toBe(0);
+  expect(priceChange([bill("2026-11-14", 50000, 0), bill("2026-11-29", 50000, 4.74)])).toBeNull();
+  expect(priceChange([])).toBeNull();
+});
+
 test("facts: totals, best and worst tank, averages, price change", () => {
-  const fills = [fill("2026-01-01", 1000, 5, 500), fill("2026-01-11", 1300, 5, 525), fill("2026-01-21", 1500, 5, 550)];
+  const fills = [fill("2026-01-01", 1000, 5.01, 500), fill("2026-01-11", 1300, 5.02, 525), fill("2026-01-21", 1500, 4.97, 550)];
   const s = stretches(fills);
   const f = facts(fills, s);
   expect(f).toMatchObject({ spendMinor: 157_500, fuelMilli: 15_000, distanceM: 500_000, fills: 3, avgDays: 10, avgDistanceM: 250_000 });
   expect(f.best!.distanceM).toBe(300_000);
   expect(f.worst!.distanceM).toBe(200_000);
-  expect(f.price).toBeCloseTo(11_000, 6);
-  expect(f.prevPrice).toBeCloseTo(10_500, 6);
+  // ₹525 for 5.02 L, then ₹550 for 4.97 L
+  expect(f.priceMove).toBeCloseTo(0.058, 3);
 });
 
 test("a station is compared only from three fill-ups, by the stretches that began there", () => {
@@ -256,10 +343,10 @@ test("a fill-up paid in another currency still marks the days the next one cover
 });
 
 test("the price before is one to compare with only when it was paid in the same currency", () => {
-  const fills = [yen("2026-10-01", 12000, 9.43, 1500), fill("2026-11-10", 12410, 9.5, 1000), fill("2026-11-24", 12830, 9.9, 1050)];
-  // the newest two are both in rupees
-  expect(facts(fills, stretches(fills)).prevPrice).toBeCloseTo(100_000 / 9.5, 6);
+  const fills = [yen("2026-10-01", 12000, 9.43, 1500), fill("2026-11-10", 12410, 9.51, 1000), fill("2026-11-24", 12830, 9.91, 1050)];
+  // the newest two are both in rupees: ₹105.15 a litre, then ₹105.95
+  expect(facts(fills, stretches(fills)).priceMove).toBeCloseTo(0.0076, 4);
   // yen a litre against rupees a litre is no price change
   const two = fills.slice(0, 2);
-  expect(facts(two, stretches(two))).toMatchObject({ price: expect.closeTo(100_000 / 9.5, 6), prevPrice: null });
+  expect(facts(two, stretches(two)).priceMove).toBe(0);
 });

@@ -217,17 +217,49 @@ export function lowTank(list: Stretch[]): LowTank | null {
 }
 
 const PRICE_MOVED = 0.005;
+const priced = (f?: Fill): f is Fill => !!f && f.quantityMilli > 0 && f.amountMinor > 0;
+const priceOf = (f: Fill) => f.amountMinor / (f.quantityMilli / 1000);
 /**
- * The latest change of price: back from the newest fill-up to the first priced 0.5% or more away.
- * `since` is the first fill-up at about today's price; perUnitMinor is the change per litre.
+ * The lowest and the highest price a fill-up's figures allow. A bill fixes its price only as closely as its figures are
+ * written: the amount to the currency's smallest unit, the litres to their last decimal. A pump prints two, so ₹100 for
+ * 0.97 L is anything from ₹102.04 to ₹103.63 a litre.
+ *
+ * A figure of litres is a longer one rounded, or one with its end cut off: a pump can show 0.4899 L as 0.48, and a rider
+ * types the pump's 3.18 as 3.1. So the litres are from half of the last decimal under the figure to a whole one over it,
+ * 0.97 for 0.965 to 0.98. Taken as rounded only, a cut figure read "Fuel is 2% dearer" at one price.
+ *
+ * What is stored is a number, and 12.4 is what is kept of a pump's "12.40" and of a rider's short "12.4" alike. Each
+ * bill is read by its own digits, the careful way: 12.4 is 12.35 to 12.5, and 2 is 1.5 to 3. So a rider is never told of
+ * a change their own shortening made, and one bill in ten (a printed figure that ends in a zero) is read ten times too
+ * loosely.
+ */
+function priceSpan(f: Fill): [low: number, high: number] {
+  const q = f.quantityMilli, half = (q % 10 ? 1 : q % 100 ? 10 : q % 1000 ? 100 : 1000) / 2;
+  return [(f.amountMinor - 0.5) / ((q + 2 * half) / 1000), (f.amountMinor + 0.5) / ((q - half) / 1000)];
+}
+/**
+ * How far the price moved from one fill-up to a later one, 0.019 for 1.9% dearer, when the two bills prove a change: the
+ * prices their figures allow (`priceSpan`) are still 0.5% or more apart. 0 when they do not.
+ *
+ * Amount over litres alone made a change of the rounding: ₹100 for 0.97 L and ₹200 for 1.93 L are both printed at
+ * ₹103.50 a litre and stand 0.52% apart, and the rider was told "Fuel is 1% dearer". The other side of it: a small bill
+ * cannot show a small change (₹100 for 0.97 L, then for 0.96 L, can be one price, ₹103.09 to ₹103.63, or a rise of up
+ * to 2.6%).
+ */
+function priceMove(from: Fill, to: Fill): number {
+  const [low, high] = priceSpan(from), [toLow, toHigh] = priceSpan(to);
+  return toLow / high - 1 >= PRICE_MOVED || toHigh / low - 1 <= -PRICE_MOVED ? priceOf(to) / priceOf(from) - 1 : 0;
+}
+/**
+ * The latest change of price: back from the newest fill-up to the first whose bill proves another price (`priceMove`).
+ * `since` is the first fill-up that cannot be told from today's price; perUnitMinor is the change per litre.
  */
 export function priceChange(input: Fill[]): { since: string; move: number; perUnitMinor: number } | null {
-  const priced = sortFills(input).filter((f) => f.quantityMilli > 0 && f.amountMinor > 0)
-    .map((f) => ({ date: f.date, price: f.amountMinor / (f.quantityMilli / 1000) }));
-  const now = priced[priced.length - 1];
-  for (let i = priced.length - 2; i >= 0; i--) {
-    const move = now.price / priced[i].price - 1;
-    if (Math.abs(move) >= PRICE_MOVED) return { since: priced[i + 1].date, move, perUnitMinor: now.price - priced[i].price };
+  const bills = sortFills(input).filter(priced);
+  const now = bills[bills.length - 1];
+  for (let i = bills.length - 2; i >= 0; i--) {
+    const move = priceMove(bills[i], now);
+    if (move) return { since: bills[i + 1].date, move, perUnitMinor: priceOf(now) - priceOf(bills[i]) };
   }
   return null;
 }
@@ -242,16 +274,14 @@ export type Facts = {
   avgDistanceM: number | null;
   avgDays: number | null;
   avgFillMinor: number | null;
-  /** Minor units per litre at the newest fill-up, and at the one before it when that was paid in the same currency. */
-  price: number | null;
-  prevPrice: number | null;
+  /** How far the price moved from the fill-up before the newest to the newest, when both were paid in one currency and their bills prove a change (`priceMove`): 0.019 is 1.9% dearer, 0 is nothing to tell. */
+  priceMove: number;
 };
 
 /** With a `currency`, spendMinor and avgFillMinor count only the fill-ups paid in it. */
 export function facts(input: Fill[], list: Stretch[], currency?: string): Facts {
   const fills = sortFills(input);
   const paid = currency === undefined ? fills : fills.filter((f) => f.currency === currency);
-  const price = (f?: Fill) => (f && f.quantityMilli > 0 ? f.amountMinor / (f.quantityMilli / 1000) : null);
   const byRate = [...list].sort((a, b) => kmPerUnit(a) - kmPerUnit(b));
   const n = fills.length;
   const spendMinor = paid.reduce((s, f) => s + f.amountMinor, 0);
@@ -265,8 +295,7 @@ export function facts(input: Fill[], list: Stretch[], currency?: string): Facts 
     avgDistanceM: list.length ? list.reduce((s, x) => s + x.distanceM, 0) / list.length : null,
     avgDays: n > 1 ? (dayNumber(fills[n - 1].date) - dayNumber(fills[0].date)) / (n - 1) : null,
     avgFillMinor: paid.length ? spendMinor / paid.length : null,
-    price: price(fills[n - 1]),
-    prevPrice: fills[n - 2]?.currency === fills[n - 1]?.currency ? price(fills[n - 2]) : null,
+    priceMove: priced(fills[n - 2]) && priced(fills[n - 1]) && fills[n - 2].currency === fills[n - 1].currency ? priceMove(fills[n - 2], fills[n - 1]) : 0,
   };
 }
 

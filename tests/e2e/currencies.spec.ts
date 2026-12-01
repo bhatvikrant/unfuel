@@ -43,8 +43,8 @@ test("with fill-ups in two currencies a sum gives a figure for each, a cost figu
   await addTyped(page, { date: "2026-10-01", amount: "1500", fuel: "9.43", odometer: "12000" });
   await addEntry(page, "Yen service", "5000");
   await ridesIn(page, "INR");
-  await addTyped(page, { date: "2026-11-10", amount: "1000", fuel: "9.5", odometer: "12410" });
-  await addTyped(page, { date: "2026-11-24", amount: "1050", fuel: "9.9", odometer: "12830" });
+  await addTyped(page, { date: "2026-11-10", amount: "1000", fuel: "9.51", odometer: "12410" });
+  await addTyped(page, { date: "2026-11-24", amount: "1050", fuel: "9.91", odometer: "12830" });
   await addEntry(page, "Rupee tyre", "1800");
 
   // Home, in rupees: the mileage counts both stretches, the money only what was paid in rupees.
@@ -54,7 +54,7 @@ test("with fill-ups in two currencies a sum gives a figure for each, a cost figu
   await expect(figures(page)).toContainText("₹2.38/km");
   await expect(figures(page)).toContainText("₹2,281");
   await expect(page.getByText("1 fill-up in ¥ is not in the cost figures.")).toBeVisible();
-  // both of the newest two were paid in rupees: their prices compare
+  // both of the newest two were paid in rupees: their prices compare, ₹105.15 a litre and then ₹105.95
   await expect(page.getByText("Fuel is 1% dearer")).toBeVisible();
 
   // History: each month's total in the currency its fill-ups were paid in. October read "₹15"
@@ -74,7 +74,7 @@ test("with fill-ups in two currencies a sum gives a figure for each, a cost figu
   // ₹2.38 of fuel and ₹1,800 over the 830 km ridden
   await expect(fact(page, "All in, per km")).toContainText("₹4.55/km");
   await expect(chart(page, "Cost per km")).toContainText("₹2.38/km");
-  await expect(chart(page, "Price per L")).toContainText("₹106.06");
+  await expect(chart(page, "Price per L")).toContainText("₹105.95");
   await expect(chart(page, "Fuel cost per month")).toContainText("₹2,281/month");
   await expect(page.getByText("1 fill-up and 1 upkeep entry in ¥ are not in the cost figures.")).toBeVisible();
 
