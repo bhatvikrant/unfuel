@@ -316,7 +316,7 @@ export const retryRead = mutation({
 });
 
 /** The "Send to UnMoney" button (convex/unmoney.ts). */
-export const sendToUnmoney = mutation({
+export const sendToUnMoney = mutation({
   args: { id: v.id("fillUps") },
   handler: async (ctx, { id }) => {
     const userId = await requireUserId(ctx);

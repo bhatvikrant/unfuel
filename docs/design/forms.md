@@ -100,5 +100,5 @@ Is the form submitted with something missing or wrong?
 - Never disable the submit button to signal an incomplete form. Let the
   rider tap it and tell them what is missing. `disabled` is for busy, and
   for an input that is empty when the form has exactly one input
-  (`src/pages/Unmoney.tsx:37`).
+  (`src/pages/UnMoney.tsx:37`).
 

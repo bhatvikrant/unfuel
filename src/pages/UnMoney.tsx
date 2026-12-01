@@ -11,10 +11,10 @@ import { errorText } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { Group, Row } from "./More";
 
-export default function UnmoneyPage() {
+export default function UnMoneyPage() {
   const s = useFuel().settings;
   const status = useOfflineStatus();
-  const setUnmoney = useMutation(api.settings.setUnmoney);
+  const setUnMoney = useMutation(api.settings.setUnMoney);
   const [link, setLink] = useState("");
   const run = (work: () => Promise<unknown>, ok?: string) => void work().then(() => ok && toast.success(ok)).catch((e) => toast.error(errorText(e)));
   return (
@@ -24,15 +24,15 @@ export default function UnmoneyPage() {
         <Group>
           {s?.unmoney ? (
             <>
-              <Row label="Connected" sub={`Link ending ${s.unmoney.tail}`}><Button variant="outline" size="sm" onClick={() => run(() => setUnmoney({ clear: true }), "UnMoney disconnected")}>Disconnect</Button></Row>
+              <Row label="Connected" sub={`Link ending ${s.unmoney.tail}`}><Button variant="outline" size="sm" onClick={() => run(() => setUnMoney({ clear: true }), "UnMoney disconnected")}>Disconnect</Button></Row>
               <Row label="Send every fill-up" sub="Each fill-up becomes an expense in UnMoney as soon as it is complete.">
-                <Switch checked={s.unmoney.auto} onCheckedChange={(v) => run(() => setUnmoney({ auto: v }))} aria-label="Send every fill-up to UnMoney" />
+                <Switch checked={s.unmoney.auto} onCheckedChange={(v) => run(() => setUnMoney({ auto: v }))} aria-label="Send every fill-up to UnMoney" />
               </Row>
             </>
           ) : (
             <div className="space-y-2 px-4 py-3">
               <p className="text-sm text-muted-foreground">Log fill-ups in UnMoney as expenses, one at a time or all of them. Paste your UnMoney link here.</p>
-              <form className="flex min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await setUnmoney({ url: link }); setLink(""); }, "UnMoney connected"); }}>
+              <form className="flex min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await setUnMoney({ url: link }); setLink(""); }, "UnMoney connected"); }}>
                 <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…/unfuel/…" aria-label="UnMoney link" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} className="min-w-0" />
                 <Button type="submit" disabled={!link.trim() || !status.connected}>Connect</Button>
               </form>

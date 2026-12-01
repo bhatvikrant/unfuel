@@ -950,21 +950,21 @@ test("an UnMoney link must be UnMoney's, and only its last four characters come 
   const a = await user("a@x");
   const good = "https://brilliant-cheetah-609.convex.site/unfuel/abcdefghijklmnop1234";
   for (const bad of ["not a link", "https://evil.example/unfuel/abcdefghijklmnop1234", "http://brilliant-cheetah-609.convex.site/unfuel/abcdefghijklmnop1234", "https://brilliant-cheetah-609.convex.site/unfuel/short"]) {
-    await expect(a.as.mutation(api.settings.setUnmoney, { url: bad })).rejects.toThrow(/link/);
+    await expect(a.as.mutation(api.settings.setUnMoney, { url: bad })).rejects.toThrow(/link/);
   }
   // a local UnMoney over plain http is refused unless this deployment lists it by name
   const local = "http://127.0.0.1:3211/unfuel/abcdefghijklmnop1234";
-  await expect(a.as.mutation(api.settings.setUnmoney, { url: local })).rejects.toThrow(/link/);
+  await expect(a.as.mutation(api.settings.setUnMoney, { url: local })).rejects.toThrow(/link/);
   process.env.UNMONEY_HOSTS = "127.0.0.1:3211, plain.example";
-  await a.as.mutation(api.settings.setUnmoney, { url: local });
-  await expect(a.as.mutation(api.settings.setUnmoney, { url: "http://plain.example/unfuel/abcdefghijklmnop1234" })).rejects.toThrow(/link/);
-  await expect(a.as.mutation(api.settings.setUnmoney, { url: good })).rejects.toThrow(/link/);
+  await a.as.mutation(api.settings.setUnMoney, { url: local });
+  await expect(a.as.mutation(api.settings.setUnMoney, { url: "http://plain.example/unfuel/abcdefghijklmnop1234" })).rejects.toThrow(/link/);
+  await expect(a.as.mutation(api.settings.setUnMoney, { url: good })).rejects.toThrow(/link/);
   delete process.env.UNMONEY_HOSTS;
 
-  await a.as.mutation(api.settings.setUnmoney, { url: good, auto: true });
+  await a.as.mutation(api.settings.setUnMoney, { url: good, auto: true });
   expect((await a.as.query(api.settings.get, {})).unmoney).toEqual({ tail: "1234", auto: true });
   expect(JSON.stringify(await a.as.query(api.settings.get, {}))).not.toContain("abcdefghijklmnop");
-  await a.as.mutation(api.settings.setUnmoney, { clear: true });
+  await a.as.mutation(api.settings.setUnMoney, { clear: true });
   expect((await a.as.query(api.settings.get, {})).unmoney).toBeNull();
 });
 
@@ -973,7 +973,7 @@ test("a fill-up is sent to UnMoney once, as its endpoint expects it; a refusal i
   const { t, user } = setup();
   const a = await user("a@x");
   const link = "https://brilliant-cheetah-609.convex.site/unfuel/abcdefghijklmnop1234";
-  await a.as.mutation(api.settings.setUnmoney, { url: link });
+  await a.as.mutation(api.settings.setUnMoney, { url: link });
   const id = await a.as.mutation(api.fillUps.createManual, { ...typed, time: "18:04" });
   const sent: { url: string; body: Record<string, unknown> }[] = [];
   let answer = () => new Response("Added to UnMoney.", { status: 200 });
@@ -981,16 +981,16 @@ test("a fill-up is sent to UnMoney once, as its endpoint expects it; a refusal i
 
   // the button: nothing goes on its own while "send every fill-up" is off
   expect(sent).toEqual([]);
-  await a.as.mutation(api.fillUps.sendToUnmoney, { id });
+  await a.as.mutation(api.fillUps.sendToUnMoney, { id });
   await t.finishAllScheduledFunctions(vi.runAllTimers);
   expect(sent).toHaveLength(1);
   expect(sent[0].url).toBe(link);
   expect(sent[0].body).toEqual({ v: 1, source: "unfuel", ref: id, amount: "1000.00", currency: "INR", date: "2026-11-01", time: "18:04", note: "Fuel", description: "9.43 L petrol · My vehicle", category: "Fuel" });
   expect((await a.as.query(api.fillUps.get, { id }))?.unmoneySentAt).toBeGreaterThan(0);
-  await expect(a.as.mutation(api.fillUps.sendToUnmoney, { id })).rejects.toThrow(/already in UnMoney/);
+  await expect(a.as.mutation(api.fillUps.sendToUnMoney, { id })).rejects.toThrow(/already in UnMoney/);
 
   // every fill-up, once the switch is on; what UnMoney says when it refuses is what the rider sees
-  await a.as.mutation(api.settings.setUnmoney, { auto: true });
+  await a.as.mutation(api.settings.setUnMoney, { auto: true });
   answer = () => new Response("This fill-up is in INR and your UnMoney is in USD.", { status: 422 });
   const second = await a.as.mutation(api.fillUps.createManual, { ...typed, date: "2026-11-05" });
   await t.finishAllScheduledFunctions(vi.runAllTimers);

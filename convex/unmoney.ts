@@ -11,7 +11,7 @@ import { internal } from "./_generated/api";
 import { internalAction, internalMutation, internalQuery } from "./_generated/server";
 import { minorToDecimalString } from "./lib/money";
 import { stationName } from "./lib/stations";
-import { checkUnmoneyUrl, settingsOf } from "./settings";
+import { checkUnMoneyUrl, settingsOf } from "./settings";
 
 const RETRY_AFTER_MS = [60_000, 600_000, 3_600_000];
 const UNREACHABLE = "UnMoney could not be reached";
@@ -51,7 +51,7 @@ export const send = internalAction({
     let error = UNREACHABLE;
     try {
       // checked again here: the action is the only place a rider's data leaves for another host
-      const res = await fetch(checkUnmoneyUrl(job.url), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job.body) });
+      const res = await fetch(checkUnMoneyUrl(job.url), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(job.body) });
       if (res.ok) { await ctx.runMutation(internal.unmoney.settle, { fillUpId }); return null; }
       // UnMoney said no, in a sentence of its own (the link is off, another currency, a deleted payment
       // method): trying again would get the same answer, so the rider is told instead

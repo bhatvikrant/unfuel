@@ -44,7 +44,7 @@ const unmoneyHosts = () => (env.UNMONEY_HOSTS ?? "brilliant-cheetah-609.convex.s
  * taken only for this machine's own address and only when UNMONEY_HOSTS lists it: that is a local
  * UnMoney beside a local UnFuel, for testing the two together. A cloud deployment never lists one.
  */
-export function checkUnmoneyUrl(text: string): string {
+export function checkUnMoneyUrl(text: string): string {
   let url: URL;
   try { url = new URL(text.trim()); } catch { throw new ConvexError("That is not a link"); }
   const loopback = url.protocol === "http:" && (url.hostname === "127.0.0.1" || url.hostname === "localhost");
@@ -137,13 +137,13 @@ export const chooseCurrency = mutation({
 });
 
 /** Save or clear the UnMoney link and whether every fill-up is sent (convex/unmoney.ts). */
-export const setUnmoney = mutation({
+export const setUnMoney = mutation({
   args: { url: v.optional(v.string()), auto: v.optional(v.boolean()), clear: v.optional(v.boolean()) },
   handler: async (ctx, { url, auto, clear }) => {
     const userId = await requireUserId(ctx);
     const row = await ensureSettings(ctx, userId);
     if (clear) { await ctx.db.patch("settings", row._id, { unmoney: undefined }); return null; }
-    const link = url !== undefined ? checkUnmoneyUrl(url) : row.unmoney?.url;
+    const link = url !== undefined ? checkUnMoneyUrl(url) : row.unmoney?.url;
     if (!link) throw new ConvexError("Paste your UnMoney link first");
     await ctx.db.patch("settings", row._id, { unmoney: { url: link, auto: auto ?? row.unmoney?.auto ?? false } });
     return null;
