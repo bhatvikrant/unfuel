@@ -97,6 +97,8 @@ And that a withdrawn currency ends the list with its year, that on a 320 px phon
 
 And that an amount the fill form works out from fuel and price is one its currency can hold, whole yen or a dinar's three decimals, and is saved as the box shows it: on Add, on a fill-up's own page and on "Fix it" (`tests/e2e/worked-out.spec.ts`).
 
+And that a rider who pays a round amount at one price is not told that the price changed, on Home or over Stats' chart of the price, and is told when it does (`tests/e2e/price.spec.ts`). The rule is in `tests/unit/mileage.test.ts`: a change is half a percent or more that is left after the rounding of both bills, ₹100 for 0.97 L and ₹200 for 1.93 L being one price.
+
 And that a number typed with a comma is read as it was meant: in dinars an amount, a price, an Upkeep cost and a budget typed the way Tunisia writes them ("75,750") are dinars and millimes, not thousands of dinars, a comma in the Fuel box is a decimal mark, a comma before three digits is still a thousands separator in rupees and yen, and an amount with more decimals than its currency has is refused in words that say so (`tests/e2e/comma.spec.ts`).
 
 And that a rider in dinars reads figures and not their beginnings: Home's three figures and the notes under them are whole at 320, 360 and 390 px (the currency's code stands behind its number as a unit, "0.003 KWD/km"), an average keeps its fils ("KWD 1.276" a month, "about KWD 0.006 more"), a budget reads as typed, and the charts' axes tell their gridlines apart ("0.0022 · 0.0024 · 0.0026"); and that a dollar account says the cents of a change under one dollar (`tests/e2e/figures.spec.ts`).

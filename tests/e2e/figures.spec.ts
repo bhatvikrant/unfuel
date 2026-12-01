@@ -62,15 +62,21 @@ test("in dinars Home's figures are whole on a narrow phone, an average keeps its
     expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
   }
 
-  // Stats: the fils of an average, and of what a dearer litre adds to a fill-up. They read "KWD 1/month" and "about KWD 0 more"
+  // Stats: the fils of an average. It read "KWD 1/month"
   await page.goto("/stats");
   await expect.soft(chart(page, "Fuel cost per month")).toContainText(/KWD\s1\.276\/month/);
-  await expect.soft(chart(page, "Price per L")).toContainText(/1% dearer since 28 Oct: about KWD\s0\.006 more for your usual 13\.33 L\./);
+  // one price, with the litres typed to one decimal: nothing says it changed. It read "1% dearer since 28 Oct: about KWD 0.006 more for your usual 13.33 L."
+  await expect.soft(chart(page, "Price per L")).not.toContainText(/dearer|cheaper/);
   // a label is its gridline's value, on a round step. They read "0", five times
   await expect.soft(axis(page, "Cost per km")).toHaveText(["0.0022", "0.0024", "0.0026", "0.0028", "0.003"]);
   // the price did not move by a fils: its axis is in fils, around it. It read "0.1", five times
   await expect.soft(axis(page, "Price per L")).toHaveText(["0.083", "0.084", "0.085", "0.086", "0.087"]);
   for (const title of ["Mileage (km/l)", "Cost per km", "Price per L", "Fuel cost per month", "Distance per month"]) expect.soft(await clipped(page, title), title).toEqual([]);
+
+  // a litre that did get dearer, 105 fils where it was 85: the fils of what that adds to a fill-up. Whole dinars read "about KWD 0 more"
+  await addTyped(page, { date: "2026-12-01", amount: "1.298", fuel: "12.36", odometer: "12790" });
+  await page.goto("/stats");
+  await expect.soft(chart(page, "Price per L")).toContainText(/23% dearer since 1 Dec: about KWD\s0\.261 more for your usual 13\.09 L\./);
 });
 
 test("in dollars a change under one dollar says its cents, and the axes tell their gridlines apart", async ({ browser }) => {
@@ -85,11 +91,16 @@ test("in dollars a change under one dollar says its cents, and the axes tell the
   await expect.soft(figures(page)).toContainText("$13");
   await page.goto("/stats");
   await expect.soft(chart(page, "Fuel cost per month")).toContainText("$13/month");
-  // it read "about $0 more"
-  await expect.soft(chart(page, "Price per L")).toContainText("1% dearer since 28 Oct: about $0.06 more for your usual 13.33 L.");
+  // one price, with the litres typed to one decimal: nothing says it changed. It read "1% dearer since 28 Oct: about $0.06 more for your usual 13.33 L."
+  await expect.soft(chart(page, "Price per L")).not.toContainText(/dearer|cheaper/);
   // they read "0 · 0 · 0 · 0 · 0" and "0.8 · 0.8 · 0.8 · 0.9 · 0.9"
   await expect.soft(axis(page, "Cost per km")).toHaveText(["0.022", "0.024", "0.026", "0.028", "0.03"]);
   await expect.soft(axis(page, "Price per L")).toHaveText(["0.83", "0.84", "0.85", "0.86", "0.87"]);
+
+  // a litre that did get dearer, by four cents: what that adds to a fill-up is said in cents. Whole dollars read "about $0 more"
+  await addTyped(page, { date: "2026-12-01", amount: "12.60", fuel: "14.12", odometer: "12820" });
+  await page.goto("/stats");
+  await expect.soft(chart(page, "Price per L")).toContainText("5% dearer since 1 Dec: about $0.56 more for your usual 13.53 L.");
 });
 
 test("tanks that cost alike are drawn on gridlines a tenth of a fils apart, and ones that went alike on gridlines that differ", async ({ browser }) => {
