@@ -273,7 +273,7 @@ export default function StatsPage() {
     <>
       <PageHeader title="Stats" />
       <Page className="space-y-4">
-        <ToggleGroup type="single" value={period} onValueChange={(v) => v && setPeriod(v as PeriodKey)} variant="outline" className="w-full" aria-label="Period">
+        <ToggleGroup type="single" value={period} onValueChange={(v) => { if (v) { play("tick"); setPeriod(v as PeriodKey); } }} variant="outline" className="w-full" aria-label="Period">
           {PERIODS.map((p) => <ToggleGroupItem key={p.key} value={p.key} className="relative flex-1 after:absolute after:inset-x-0 after:-inset-y-[7px]">{p.label}</ToggleGroupItem>)}
         </ToggleGroup>
 
