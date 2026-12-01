@@ -26,6 +26,15 @@ test("a fill-up typed offline shows at once, on the current vehicle, in the acco
   expect(f._id.startsWith("tmp_")).toBe(true);
 });
 
+test("a fill-up read on the device and saved offline carries what the read saw, as the server will keep it", () => {
+  // so its litres count as printed at once, and not only once it has synced (convex/lib/mileage.ts, litresPrinted)
+  const op = queue("fillUps:createManual", { ...typed, source: "device", photoKeys: ["blob1"], printed: { amountMinor: "100000", quantityMilli: "9430" } });
+  expect(list([op])[0]).toMatchObject({ source: "device", read: { kinds: {}, printed: { amountMinor: "100000", quantityMilli: "9430" }, issues: [] } });
+  // typed, or photographed for AI to read: nothing was read yet
+  expect(list([queue("fillUps:createManual", typed)])[0]).not.toHaveProperty("read");
+  expect(list([queue("fillUps:createFromPhotos", { date: "2026-11-27", photoIds: [] })])[0]).not.toHaveProperty("read");
+});
+
 test("a typed fill-up goes with the currency it was typed in, and shows in it before it syncs", () => {
   // typed as ¥1,500 on a form in yen while this device knows the account as one in rupees: a fill-up being fixed (src/pages/Add.tsx)
   const op = queue("fillUps:createManual", { ...typed, amountMinor: 1500, currency: "JPY" });

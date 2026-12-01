@@ -38,6 +38,8 @@ function fillOf(op: Op): LocalFill | null {
     stationId: a.stationId, stationSetBy: a.stationId ? "user" : undefined, billStation: a.billStation,
     lat: a.lat, lng: a.lng, accuracyM: a.accuracyM, locationSource: a.lat === undefined ? undefined : a.locationSource ?? "device", locatedOn: a.locatedOn,
     photoIds: (a.photoIds ?? []) as Fill["photoIds"], localPhotos: x.blobKeys,
+    // what the device read off the photos goes with it, as the server will keep it: its litres count as printed at once (lib/mileage.ts, litresPrinted)
+    read: !photos && a.source === "device" ? { kinds: {}, printed: a.printed ?? {}, issues: [] } : undefined,
   } as LocalFill);
 }
 
