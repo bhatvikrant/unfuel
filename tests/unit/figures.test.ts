@@ -60,7 +60,7 @@ test("a budget in a currency of three decimals reads as it was typed; elsewhere 
 
 test("a tile's figure is what stays whole and then its units; a currency written as a word goes behind its number, as the first of them", () => {
   browserIn("en-US");
-  expect(figureParts(perKm({ ...road, costMinor: 2200 }, "KWD"), "KWD")).toEqual(["0.003", " KWD", "/km"]);
+  expect(figureParts(perKm({ ...road, costMinor: 2200 }, "KWD"), "KWD")).toEqual(["0.0026", " KWD", "/km"]);
   expect(figureParts(moneyWhole(1276, "KWD"), "KWD")).toEqual(["1.276", " KWD"]);
   expect(figureParts(moneyWhole(10_127_121, "IQD"), "IQD")).toEqual(["10,127", " IQD"]);
   expect(figureParts(moneyWhole(397_300, "PKR"), "PKR")).toEqual(["3,973", " PKR"]);
@@ -70,7 +70,7 @@ test("a tile's figure is what stays whole and then its units; a currency written
 
   // a sign stays with its number: a tile in rupees, yen or dollars is what it was
   expect(figureParts(perKm({ ...road, costMinor: 220_000 }, "INR"), "INR")).toEqual(["₹2.59", "/km"]);
-  expect(figureParts(perKm({ ...road, costMinor: 4400 }, "JPY"), "JPY")).toEqual(["¥5", "/km"]);
+  expect(figureParts(perKm({ ...road, costMinor: 4400 }, "JPY"), "JPY")).toEqual(["¥5.2", "/km"]);
   expect(figureParts(moneyWhole(127_740, "INR"), "INR")).toEqual(["₹1,277"]);
   expect(figureParts(moneyWhole(1337, "USD"), "USD")).toEqual(["$13"]);
   expect(figureParts(moneyWhole(1337, "CAD"), "CAD")).toEqual(["CA$13"]);
@@ -88,18 +88,52 @@ test("a tile's figure is what stays whole and then its units; a currency written
 
 test("a rider whose language gets its numbers in English has the same parts: Arabic in Kuwait", () => {
   browserIn("ar-KW");
-  expect(figureParts(perKm({ ...road, costMinor: 2200 }, "KWD"), "KWD")).toEqual(["0.003", " KWD", "/km"]);
+  expect(figureParts(perKm({ ...road, costMinor: 2200 }, "KWD"), "KWD")).toEqual(["0.0026", " KWD", "/km"]);
   expect(wordBehind(`at ${pricePerUnit(1200, 14_100, "KWD")}`, "KWD")).toEqual(["at 0.085", " KWD", "/L"]);
 });
 
 test("a browser that writes the code behind the number already has it as a unit too", () => {
-  for (const [language, figure, month] of [["de-DE", "0,003", "1,276"], ["fr-FR", "0,003", "1,276"], ["en-GB", "0.003", "1.276"]]) {
+  for (const [language, figure, month] of [["de-DE", "0,0026", "1,276"], ["fr-FR", "0,0026", "1,276"], ["en-GB", "0.0026", "1.276"]]) {
     browserIn(language);
     const cost = figureParts(perKm({ ...road, costMinor: 2200 }, "KWD"), "KWD").map(spaced);
     expect(cost[0], language).toBe(figure);
     expect(cost.slice(1).join(""), language).toBe(" KWD/km");
     expect(figureParts(moneyWhole(1276, "KWD"), "KWD").map(spaced), language).toEqual([month, " KWD"]);
   }
+});
+
+test("a cost per km under ten of the currency's smallest unit is written to a tenth of it, and from ten on to the unit", () => {
+  browserIn("en-US");
+  // a bike in Kuwait, in the United States, in Japan and in Germany: 2.59 fils, 2.59 cents, 5.18 yen and 5.35 cents a km.
+  // To the fils, the cent and the yen they read "KWD 0.003/km", "$0.03/km", "¥5/km" and "€0.05/km"
+  expect(spaced(perKm({ ...road, costMinor: 2200 }, "KWD"))).toBe("KWD 0.0026/km");
+  expect(perKm({ ...road, costMinor: 2200 }, "USD")).toBe("$0.026/km");
+  expect(perKm({ ...road, costMinor: 4400 }, "JPY")).toBe("¥5.2/km");
+  expect(perKm({ ...road, costMinor: 4545 }, "EUR")).toBe("€0.053/km");
+  // the two points of that bike's chart, which the axis draws at 0.0024 and 0.0028: they said "KWD 0.002/km" and "KWD 0.003/km"
+  expect(spaced(perKm({ distanceM: 440_000, fuelMilli: 12_400, costMinor: 1050, exact: false }, "KWD"))).toBe("KWD 0.0024/km");
+  expect(spaced(perKm({ distanceM: 410_000, fuelMilli: 13_500, costMinor: 1150, exact: false }, "KWD"))).toBe("KWD 0.0028/km");
+  // a cost already worked out, in the smallest unit: Stats' "All in, per km"
+  expect(spaced(perKm(8.39, "KWD"))).toBe("KWD 0.0084/km");
+  expect(perKm(7.41, "USD")).toBe("$0.074/km");
+  expect(spaced(perKm(6.25, "MYR"))).toBe("MYR 0.063/km");
+
+  // from ten of the unit on it is written as money is: rupees are what they were, and so is a dinar's 31 fils
+  expect(perKm({ ...road, costMinor: 220_000 }, "INR")).toBe("₹2.59/km");
+  expect(perKm(243.9, "INR")).toBe("₹2.44/km");
+  expect(perKm(2264.7, "INR")).toBe("₹22.65/km");
+  expect(spaced(perKm(30.6, "JOD"))).toBe("JOD 0.031/km");
+  expect(spaced(perKm(203.2, "KWD"))).toBe("KWD 0.203/km");
+  expect(perKm(12.5, "USD")).toBe("$0.13/km");
+  expect(perKm(12.4, "JPY")).toBe("¥12/km");
+  // which side of ten a cost is on is asked of the rounded figure: 9.94 fils is 9.9, and 9.96 is ten
+  expect(spaced(perKm(9.94, "KWD"))).toBe("KWD 0.0099/km");
+  expect(spaced(perKm(9.96, "KWD"))).toBe("KWD 0.010/km");
+  expect(perKm(9.94, "JPY")).toBe("¥9.9/km");
+  expect(perKm(9.96, "JPY")).toBe("¥10/km");
+  // nothing spent, or no road to spend it on, is written as the currency writes nothing
+  expect(perKm({ ...road, costMinor: 0 }, "USD")).toBe("$0.00/km");
+  expect(perKm({ distanceM: 0, fuelMilli: 0, costMinor: 500, exact: false }, "JPY")).toBe("¥0/km");
 });
 
 test("in every currency the app offers the number stays whole and nothing of the amount is lost", () => {
@@ -114,6 +148,10 @@ test("in every currency the app offers the number stays whole and nothing of the
       // every digit is in the part that does not break
       expect(parts.slice(1).join(""), where).not.toMatch(/\d/);
       expect(parts[parts.length - 1], where).toMatch(/\/km$/);
+      // a cost per km with its tenth of the smallest unit: the digits stay together too, the 6 last
+      const cheap = figureParts(perKm(2.6, code), code);
+      expect(cheap[0].replace(/\D/g, ""), `${code} in ${language}: ${cheap.map(spaced).join("|")}`).toMatch(/^0*26$/);
+      expect(cheap.join(""), `${code} in ${language}`).toMatch(/\/km$/);
       if (language === "en-US") (parts.length === 3 ? words : signs).add(code);
     }
   }

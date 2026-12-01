@@ -192,7 +192,7 @@ test("an amount the new currency cannot hold stays as it is, and the question na
 
   // ¥1,000 over the 410 km it was burnt on; the fill-up that stayed is the one thing left out
   await tab(page, "Home");
-  await expect(figures(page)).toContainText("¥2/km");
+  await expect(figures(page)).toContainText("¥2.4/km");
   await expect(leftOut(page)).toHaveText("1 fill-up in ₹ is not in the cost figures.");
   await expect(fill(page, "10 Nov")).toContainText("₹1,500.50");
   await expect(fill(page, "1 Oct")).toContainText("¥1,000");

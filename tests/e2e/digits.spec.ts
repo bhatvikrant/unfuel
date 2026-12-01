@@ -64,7 +64,7 @@ test("a rider whose browser is set to Arabic reads a dinar account in English nu
 
   // the fill-up's own page: what was typed in Arabic-Indic digits is the number it was
   await row.click();
-  await expect(page.getByText(/≈ 30\.4 km\/l · KWD\s0\.003\/km/)).toBeVisible();
+  await expect(page.getByText(/≈ 30\.4 km\/l · KWD\s0\.0028\/km/)).toBeVisible();
   await expect(page.getByLabel("Amount paid")).toHaveValue("1.200");
   await expect(page.getByLabel("Fuel in L")).toHaveValue("14.1");
   await expect(page.getByLabel("Odometer in km")).toHaveValue("12410");

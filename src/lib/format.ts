@@ -181,7 +181,21 @@ export function mileage(r: Rate, unit: EfficiencyUnit, fuel: Fuel = "petrol"): s
 /** The bare number of a mileage, for charts and tiles that label the unit themselves. */
 export const mileageValue = (r: { distanceM: number; fuelMilli: number }, unit: EfficiencyUnit) => (unit === "l/100km" ? per100km(r) : kmPerUnit(r));
 export const mileageUnit = (unit: EfficiencyUnit, fuel: Fuel = "petrol") => (unit === "l/100km" ? `${UNIT[fuel]}/100 km` : `km/${UNIT[fuel].toLowerCase()}`);
-export const perKm = (r: Rate, currency: string) => `${money(costPerKm(r), currency)}/km`;
+/**
+ * A cost per km, "₹2.59/km": of a stretch, or one already worked out (the currency's smallest units per km). It is
+ * written to that unit, as money is, except where that leaves it one figure: a kilometre that costs less than ten of
+ * the unit is written to a tenth of it, "KWD 0.0026/km" for 2.6 fils, "$0.026/km", "¥5.2/km". To the fils, the cent
+ * and the yen those read "KWD 0.003/km", "$0.03/km" and "¥5/km", the same for a tank that cost 2.5 as for one that cost
+ * 3.4, and Stats' chart said "0.002" and "0.003" of points its axis drew at 0.0024 and 0.0028.
+ */
+export function perKm(cost: Rate | number, currency: string): string {
+  const minor = typeof cost === "number" ? cost : costPerKm(cost);
+  // rounded before it is asked how large it is: 9.96 fils is ten, and is written as ten is
+  const tenths = Math.round(minor * 10);
+  if (tenths <= 0 || tenths >= 100) return `${money(minor, currency)}/km`;
+  const digits = currencyDecimals(currency) + 1;
+  return `${new Intl.NumberFormat(localeFor(currency), { style: "currency", currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(tenths / 10 ** digits)}/km`;
+}
 /** Price per litre from an amount and a quantity. */
 export const pricePerUnit = (amountMinor: number, quantityMilli: number, currency: string, fuel: Fuel = "petrol") =>
   `${money(amountMinor / (quantityMilli / 1000), currency)}/${UNIT[fuel]}`;
