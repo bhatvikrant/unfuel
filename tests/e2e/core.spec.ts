@@ -44,6 +44,62 @@ test("an odometer that goes backwards is refused with the reason", async ({ page
   await expect(page).toHaveURL("/add");
 });
 
+test("a save that is refused gives keyboard focus back to the button that was pressed: Add, a fill-up, an Upkeep entry and a vehicle", async ({ page }) => {
+  // the save named by `hold` waits on the socket, as a slow connection would hold it, until `land` sends it on: as it is, or with arguments the server refuses
+  let hold = "";
+  let land = (_garbled = false) => {};
+  await page.routeWebSocket(/\/sync$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((frame) => {
+      const m = hold && typeof frame === "string" && frame.includes('"Mutation"') ? JSON.parse(frame) : null;
+      if (m?.udfPath !== hold) return server.send(frame);
+      hold = "";
+      land = (garbled = false) => server.send(garbled ? JSON.stringify({ ...m, args: [{}] }) : frame);
+    });
+    server.onMessage((frame) => ws.send(frame));
+  });
+  await signUp(page);
+  await addTyped(page, { date: "2026-01-01", amount: "1000", fuel: "9.43", odometer: "12000" });
+  await addTyped(page, { date: "2026-01-10", amount: "1000", fuel: "9.5", odometer: "12410" });
+  /**
+   * Enter on the button. Its save waits on the socket until the button has been drawn disabled, which is when the
+   * browser takes focus off it. Then the answer, a refusal: the app says why, and focus is on the button again.
+   */
+  const refused = async (button: Locator, path: string, why: string, garbled = false) => {
+    hold = path;
+    await button.press("Enter");
+    await expect.poll(() => hold).toBe("");
+    await expect(button).toBeDisabled();
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))));
+    land(garbled);
+    await expect(page.getByText(why)).toBeVisible();
+    await expect(button).toBeFocused();
+  };
+  const submit = page.locator('form button[type="submit"]');
+
+  // Add, and then a fill-up's own page: an odometer that goes backwards
+  await page.goto("/add");
+  await page.getByRole("button", { name: "Type it instead" }).click();
+  await page.locator('input[type="date"]').fill("2026-01-20");
+  await page.getByLabel("Amount paid").fill("500");
+  await page.getByLabel("Fuel in L").fill("5");
+  await page.getByLabel("Odometer in km").fill("11000");
+  await refused(submit, "fillUps:createManual", "The odometer was already at 12410 km");
+  await page.goto("/history");
+  await page.getByRole("link", { name: /10 Jan/ }).click();
+  await page.getByLabel("Odometer in km").fill("11000");
+  await refused(submit, "fillUps:update", "The odometer was already at 12000 km");
+
+  // an Upkeep entry and a vehicle: the server has no reason to refuse these, so each is sent on with arguments it refuses
+  await page.goto("/upkeep");
+  await page.locator("header").getByRole("button", { name: "Add entry" }).click();
+  await refused(submit, "upkeep:create", "Something went wrong", true);
+  await page.goto("/vehicles");
+  await page.getByRole("button", { name: "More for My bike" }).click();
+  await page.getByRole("menuitem", { name: "Change" }).click();
+  await refused(page.getByRole("button", { name: "Save", exact: true }), "vehicles:update", "Something went wrong", true);
+});
+
 test("a photo added with a typed fill-up is kept and shown; AI is off for a new account", async ({ page }) => {
   await signUp(page);
   await page.goto("/add");
