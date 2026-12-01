@@ -6,7 +6,7 @@
  * from where the device is (components/CurrencyAsk.tsx).
  */
 import { ChevronLeft, Plus, X } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -105,6 +105,11 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const [done, setDone] = useState<string | null>(null);
   const [spin, setSpin] = useState(0);
   const editing = !!vehicle && !first;
+  // The first vehicle was set up on another of the rider's devices while these steps were open: the account has its vehicle,
+  // and they are over. Left up, "Add vehicle" would write their answers over it. What they save themselves is not that:
+  // while it is on its way, and once it is saved (the last screen), they stay.
+  const elsewhere = !!first && !busy && !done && f.hasVehicle;
+  useLayoutEffect(() => { if (elsewhere) onClose(); }, [elsewhere, onClose]);
   // the tab and the screen reader say which screen this is (as PageHeader does for the others)
   const screen = editing && vehicle ? vehicle.name : "Add vehicle";
   useEffect(() => {
@@ -229,7 +234,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                   <div className="space-y-2">
                     <p className="text-sm text-muted-foreground">Or bring back one you archived</p>
                     {shelved.map((v) => (
-                      <Button key={v._id} type="button" variant="outline" className="h-11 w-full scroll-my-1.5 justify-start gap-2.5 px-3.5 pointer-coarse:after:-inset-y-1" onClick={() => void setArchived({ id: v._id, archived: false }).then(onClose, (e) => toast.error(errorText(e)))}>
+                      <Button key={v._id} type="button" variant="outline" className="h-11 w-full scroll-my-1.5 justify-start gap-2.5 px-3.5 pointer-coarse:after:-inset-y-1" onClick={() => { setBusy(true); void setArchived({ id: v._id, archived: false }).then(onClose, (e) => { toast.error(errorText(e)); setBusy(false); }); }}>
                         <PaintDot color={v.color} /><span className="min-w-0 truncate">{v.name}</span>
                       </Button>
                     ))}

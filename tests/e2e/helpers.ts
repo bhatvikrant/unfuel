@@ -57,16 +57,19 @@ export async function addTyped(page: Page, f: Typed) {
   await expect(page).toHaveURL("/");
 }
 
-/** The rider's currency as the server last told this device (src/offline/store.ts keeps each query's answer). */
-export const keptCurrency = (page: Page) => page.evaluate(() => new Promise<string | undefined>((resolve) => {
+/** The server's last answer to a query ("vehicles:list") as this device kept it (src/offline/store.ts keeps each one), or undefined when it kept none. */
+export const kept = <T>(page: Page, query: string) => page.evaluate((name) => new Promise<T | undefined>((resolve) => {
   const open = indexedDB.open("unfuel-offline");
   open.onerror = () => resolve(undefined);
   open.onsuccess = () => {
     const all = open.result.transaction("queries", "readonly").objectStore("queries").getAll();
-    all.onsuccess = () => { resolve((all.result as { name: string; value?: { currency?: string } }[]).find((q) => q.name === "settings:get")?.value?.currency); open.result.close(); };
+    all.onsuccess = () => { resolve((all.result as { name: string; value?: T }[]).find((q) => q.name === name)?.value); open.result.close(); };
     all.onerror = () => { resolve(undefined); open.result.close(); };
   };
-}));
+}), query);
+
+/** The rider's currency as the server last told this device. */
+export const keptCurrency = (page: Page) => kept<{ currency?: string }>(page, "settings:get").then((s) => s?.currency);
 
 /**
  * After a currency is picked under More. With amounts in the one left behind, the app asks what becomes of them

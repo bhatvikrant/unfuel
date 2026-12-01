@@ -1,7 +1,9 @@
 import { BarChart3, ChevronsUpDown, History, Home, MapPin, MoreHorizontal, Plus, ShieldCheck, Truck, Wrench } from "lucide-react";
+import { useQuery as useServerQuery } from "convex/react";
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { hasVehicle } from "@convex/lib/vehicles";
+import { api } from "@convex/_generated/api";
 import { NavLink, Outlet, ScrollRestoration, useLocation, useOutletContext } from "react-router";
+import { useOfflineStatus } from "@/lib/convex";
 import { FuelProvider, useFuel } from "@/lib/fuel";
 import { deviceCurrency } from "@/lib/firstCurrency";
 import { applyTheme, storedTheme } from "@/lib/theme";
@@ -59,12 +61,20 @@ function Shell() {
   // "My vehicle" it used to be handed) is asked for one before anything else. Held open until the rider
   // leaves it, so saving the vehicle does not pull the last screen out from under them.
   // It ends on the currency for an account nobody has asked yet (lib/firstCurrency.ts, currencyOpen), so it waits until that is known.
+  // "None" is the server's word, or with no connection what this device kept: a copy kept from before the vehicle was added
+  // on another device would ask for it again. (convex/react's own useQuery, as in Gate.tsx: not the answer the device keeps.)
+  // A vehicle that arrives from another device while the steps are open ends them there (pages/VehicleFlow.tsx).
   const [welcome, setWelcome] = useState(false);
   const ready = !fuel.loading && fuel.currencyOpen !== undefined;
-  if (ready && !welcome && !hasVehicle(fuel.vehicles)) setWelcome(true);
+  const none = !fuel.hasVehicle;
+  const told = useServerQuery(api.vehicles.list) !== undefined;
+  const { offline } = useOfflineStatus();
+  if (ready && !welcome && none && (told || offline)) setWelcome(true);
   const [guess] = useState(deviceCurrency);
   if (!ready) return <FullPageLoader />;
   if (welcome) return <VehicleFlow first vehicle={fuel.vehicle ?? undefined} onClose={() => setWelcome(false)} />;
+  // no vehicle kept here, and the server still to say whether the account has one
+  if (none) return <FullPageLoader />;
   // An account from before the question existed, with its vehicle but no amount yet, is asked once: on a device that points
   // to another currency than the rupees it was handed. One whose device agrees, or says nothing, is left as it is.
   if (fuel.currencyOpen && guess && guess !== fuel.currency) return <CurrencyAsk guess={guess} />;
