@@ -43,7 +43,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
   const remove = useMutation(api.fillUps.remove);
   const restore = useMutation(api.fillUps.restore);
   const retry = useMutation(api.fillUps.retryRead);
-  const send = useMutation(api.fillUps.sendToUnmoney);
+  const send = useMutation(api.fillUps.sendToUnMoney);
   const form = useFillForm(formOf(fill), fill.currency);
   // the station is found a moment after the read: a Station field the rider has not touched follows it
   const found = useRef(fill.stationId ?? null);
