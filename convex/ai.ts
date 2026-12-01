@@ -12,7 +12,7 @@ import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, env, internalAction } from "./_generated/server";
 import { AI_MODEL, ISSUES, PHOTO_MAX_BYTES, READ_MONTHLY_CAP, isPhotoMediaType, parseAnswer, readRequest, type PhotoMediaType } from "./lib/fuelRead";
-import { DOC_PDF_MAX_BYTES, DOC_PDF_TYPE, docRequest, isPdf, validateDoc, type VehicleFields } from "./lib/vehicleRead";
+import { DOC_MONTHLY_CAP, DOC_PDF_MAX_BYTES, DOC_PDF_MAX_TOKENS, DOC_PDF_TYPE, docRequest, isPdf, validateDoc, type VehicleFields } from "./lib/vehicleRead";
 
 /** A failed call is tried again after these waits, then the fill-up is left to be typed. */
 const RETRY_AFTER_MS = [60_000, 600_000, 3_600_000];
@@ -82,35 +82,41 @@ export const readFillUp = internalAction({
 /**
  * Reading a vehicle's papers for the add-a-vehicle form (src/pages/VehicleFlow.tsx). The photo or PDF
  * comes with the call and is never stored, and the answer only fills in the form: nothing is saved
- * here. For the same accounts as fill-up reads, and counted against the same monthly cap.
+ * here. For every account, AI reading on or not: one with it on counts these against its fill-ups' monthly
+ * cap, one without gets DOC_MONTHLY_CAP a month.
  */
 export const readVehicleDoc = action({
   args: { photo: v.bytes(), mediaType: v.string() },
   handler: async (ctx, { photo, mediaType }): Promise<VehicleFields> => {
-    const me: { id: Id<"users">; ai: boolean } | null = await ctx.runQuery(api.users.me, {});
+    const me: { id: Id<"users">; ai: boolean; docs: boolean } | null = await ctx.runQuery(api.users.me, {});
     if (!me) throw new ConvexError("You need to be signed in");
     const key = env.ANTHROPIC_API_KEY;
-    if (!me.ai || !key) throw new ConvexError(ISSUES.aiOff);
+    if (!me.docs || !key) throw new ConvexError(ISSUES.aiOff);
     // the app shrinks every photo first (src/lib/image.ts) and sends a PDF as it is; anything else did not come from it
     const bytes = new Uint8Array(photo);
     const type = mediaType === DOC_PDF_TYPE ? DOC_PDF_TYPE : isPhotoMediaType(mediaType) ? mediaType : null;
     if (!type || !bytes.length || bytes.length > (type === DOC_PDF_TYPE ? DOC_PDF_MAX_BYTES : PHOTO_MAX_BYTES) || (type === DOC_PDF_TYPE && !isPdf(bytes))) throw new ConvexError("That file cannot be read: it must be an image of at most 2 MB or a PDF of at most 4 MB");
     const model = env.ANTHROPIC_MODEL ?? AI_MODEL;
-    const readId: Id<"aiReads"> | null = await ctx.runMutation(internal.usage.claimAi, { userId: me.id, model, cap: READ_MONTHLY_CAP });
+    const readId: Id<"aiReads"> | null = await ctx.runMutation(internal.usage.claimAi, { userId: me.id, model, cap: me.ai ? READ_MONTHLY_CAP : DOC_MONTHLY_CAP });
     if (!readId) throw new ConvexError(ISSUES.capReached);
     const record = (outcome: "saved" | "unreadable" | "error" | "refused", latencyMs: number, res?: Anthropic.Message) =>
       ctx.runMutation(internal.usage.recordAi, { readId, model: res?.model ?? model, outcome, issues: outcome === "saved" ? [] : [outcome], kinds: {}, latencyMs, tokens: tokensOf(res) });
 
     const started = Date.now();
-    let res: Anthropic.Message;
+    const client = new Anthropic({ apiKey: key });
+    const request = docRequest(model, { mediaType: type, base64: toB64(bytes) });
+    let res: Anthropic.Message | undefined;
     try {
-      res = await new Anthropic({ apiKey: key }).messages.create(docRequest(model, { mediaType: type, base64: toB64(bytes) }));
+      // a PDF is counted first (the count is free) and one too long is not sent: its size says nothing of its pages
+      const long = type === DOC_PDF_TYPE && (await client.messages.countTokens({ model, system: request.system, messages: request.messages })).input_tokens > DOC_PDF_MAX_TOKENS;
+      if (!long) res = await client.messages.create(request);
     } catch (e) {
       console.error("read-doc failed", e instanceof Error ? e.message : e);
       await record("error", Date.now() - started);
       // a PDF the API will not take is one it cannot open: locked with a password, or damaged
       throw new ConvexError(type === DOC_PDF_TYPE && e instanceof Anthropic.BadRequestError ? "That PDF could not be opened. One with a password cannot be read: try a photo of it instead." : ISSUES.error);
     }
+    if (!res) { await record("unreadable", Date.now() - started); throw new ConvexError("That PDF is too long to read. Try a photo of the page with the vehicle's details instead."); }
     const latencyMs = Date.now() - started;
     console.log("read-doc", { userId: me.id, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens, ms: latencyMs });
     if (res.stop_reason === "refusal") { await record("refused", latencyMs, res); throw new ConvexError(ISSUES.refused); }
