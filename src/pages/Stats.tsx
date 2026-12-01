@@ -4,7 +4,7 @@
  */
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Link } from "react-router";
-import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Rectangle, ReferenceLine, Scatter, XAxis, YAxis, type BarShapeProps } from "recharts";
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, getNiceTickValues, Rectangle, ReferenceLine, Scatter, XAxis, YAxis, type BarShapeProps } from "recharts";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { currencySymbol } from "@/lib/format";
@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMutation } from "@/lib/convex";
-import { day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyTotals, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
+import { axisLabel, budgetMoney, day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyTotals, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { play } from "@/lib/sound";
 
@@ -51,7 +51,38 @@ const fade = (id: string, color: string) => (
     </linearGradient>
   </defs>
 );
-const tick = (n: number) => (Math.abs(n) >= 1000 ? `${Math.round(n / 100) / 10}k` : String(Math.round(n * 10) / 10));
+/**
+ * The charts that zoom in on their values (mileage, cost per km, price) put their gridlines on round steps, 1, 2, 2.5 and 5:
+ * a label is then short, "0.0026" where the steps Recharts takes by itself gave "0.00255".
+ */
+const ROUND = "snap125";
+/** The longest label an axis over these values carries, in characters. The gridlines are where Recharts will put them: on round steps for a chart that zooms in, from 0 for bars. */
+function longest(values: (number | null)[], zoomed: boolean): number {
+  const v = values.filter((x): x is number => x !== null);
+  return v.length ? Math.max(...getNiceTickValues([zoomed ? Math.min(...v) : 0, Math.max(...v)], 5, true, zoomed ? ROUND : "auto").map((n) => axisLabel(n).length)) : 0;
+}
+/**
+ * The gridlines of a chart of money whose values lie within four steps of each other: five of them, one step apart,
+ * around the values. Nothing when the values lie further apart. This is as fine as such an axis gets.
+ *
+ * A step is the currency's smallest unit (`perUnit` of them make one of the currency). A price is paid in whole fils,
+ * cents or yen: one that did not move is drawn as a level line, where the chart used to zoom in on the rounding of what
+ * was typed ("0.139905 · 0.13995 · 0.139995" for 140 fils paid three times). A cost per km is a fraction of that unit
+ * to begin with, so its step is a tenth of it: on round steps alone a steady rider's axis read "0.0025 · 0.002525".
+ * And a step is never finer than the fourth figure of the values: a rupiah price of 10,000 is not drawn to the hundredth
+ * of a rupiah, which no label could tell apart ("10k · 10k · 10k").
+ */
+function levelSteps(values: number[], perUnit: number): number[] | null {
+  const top = Math.max(...values);
+  if (!(top > 0)) return null;
+  const per = Math.min(perUnit, 10 ** (3 - Math.floor(Math.log10(top))));
+  // in steps, less what a division leaves behind: 85 fils a litre comes out as 84.99999999999999
+  const steps = (value: number) => Math.round(value * per * 1e6) / 1e6;
+  const low = Math.floor(steps(Math.min(...values))), high = Math.ceil(steps(top));
+  if (high - low > 4) return null;
+  const from = Math.max(0, low - Math.floor((4 - (high - low)) / 2));
+  return [0, 1, 2, 3, 4].map((i) => (from + i) / per);
+}
 
 /** One point of a chart, as the card's headline shows it. */
 type Point = { label: string; value: string };
@@ -68,16 +99,25 @@ function Follow({ active, activeIndex, onAt }: { active?: boolean; activeIndex?:
  * figure) until a pointer, a finger or the arrow keys are on the chart, then rolls to the point they
  * are on, with a quiet tick for each point crossed. Off the chart it goes back; on touch the point stays.
  * The chart puts `follow` in its tooltip, and gets the index of that point to mark it (bars dim the others).
+ *
+ * The head is one line high whatever it holds, so the chart never moves under the pointer. Where the figure leaves
+ * the title no room, the title's tail gives way whole, as a unit does on Home: "Fuel cost" beside "KWD 1.276/month"
+ * on a narrow phone, or beside a point being read, where it read "Fuel cost per mo…". The tail is what follows the
+ * first " per ", " by " or bracket; a screen reader still reads it. Only a name too long by itself ends in an ellipsis.
  */
 function Chart({ title, hint, value, footer, read, children }: { title: string; hint?: string; value?: string; footer?: React.ReactNode; read: (i: number) => Point | undefined; children: (follow: ReactElement, at: number | null) => ReactElement }) {
   const [at, setAt] = useState<number | null>(null);
   const [follow] = useState(() => <Follow onAt={(i) => { setAt(i); if (i !== null) play("tick"); }} />);
   const point = at === null ? undefined : read(at);
   const shown = point?.value ?? value;
+  const [, name, tail] = /^(.+?)( (?:per|by) .+| \(.+\))$/.exec(title) ?? [null, title, ""];
   return (
     <Card>
       <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <h2 className="min-w-0 truncate text-sm font-medium">{title}</h2>
+        <h2 className="h-5 min-w-0 overflow-hidden text-sm font-medium text-ellipsis">
+          <span className="whitespace-nowrap">{name}</span>
+          {tail ? <><wbr /><span className="whitespace-nowrap">{tail}</span></> : null}
+        </h2>
         {shown ? (
           <span className="flex shrink-0 items-baseline gap-1.5 text-sm">
             {point ? <span className="text-xs text-muted-foreground">{point.label}</span> : null}
@@ -198,6 +238,19 @@ export default function StatsPage() {
   const cost = total(costed);
   const leftOut = f.leftOut(fills, upkeep);
   const litres = fills.reduce((n, x) => n + x.quantityMilli, 0);
+  const priceSteps = levelSteps(prices.map((p) => p.value), one), costSteps = levelSteps(costs.map((p) => p.cost), one * 10);
+  /** The longest label of a chart of money that zooms in: of its level steps, or of the round steps Recharts will take. */
+  const widest = (steps: number[] | null, values: number[]) => (steps ? Math.max(...steps.map((n) => axisLabel(n).length)) : longest(values, true));
+  // One width for every axis on the page, so the charts keep their left edges in line. 44px holds a label of five characters
+  // ("84.75"), which is all an axis had while its labels were rounded; a longer one ("0.0026", a dinar's cost per km) gets its room.
+  const chars = Math.max(
+    longest(points.flatMap((p) => [p.exact, p.estimate, p.average]), true), widest(costSteps, costs.map((p) => p.cost)), widest(priceSteps, prices.map((p) => p.value)),
+    longest([...monthly.map((m) => m.cost), budget ? budget / one : 0], false), longest(monthly.map((m) => m.distance), false),
+  );
+  const y = { ...axis, width: Math.max(44, 8 + 7.2 * chars), tickFormatter: axisLabel };
+  const zoomed = { ...y, niceTicks: ROUND, domain: ["auto", "auto"] } as const;
+  /** The axis of a chart of money that zooms in: its level steps where its values lie that close, round steps otherwise. */
+  const zoomedTo = (steps: number[] | null) => (steps ? { ...y, domain: [steps[0], steps[4]] as [number, number], ticks: steps } : zoomed);
   // distance is not money: this chart shows whatever the fill-ups were paid in, under the cost chart or, when that has nothing to draw, in its place
   const distance = monthly.some((m) => m.distance) ? (
     <Chart title="Distance per month" hint="Each tank’s distance spread over the days it lasted." value={overall ? km(overall.distanceM) : undefined} read={(i) => monthly[i] && { label: monthly[i].name, value: km(monthly[i].distance * 1000) }}>
@@ -205,7 +258,7 @@ export default function StatsPage() {
       <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
-        <YAxis {...axis} width={44} tickFormatter={tick} />
+        <YAxis {...y} />
         <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={follow} />
         <Bar dataKey="distance" fill="var(--brand)" radius={[4, 4, 0, 0]} maxBarSize={28} shape={bar(at)} {...draw} />
       </BarChart>
@@ -231,7 +284,7 @@ export default function StatsPage() {
               <ComposedChart data={points} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
-                <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
+                <YAxis {...zoomed} />
                 <ChartTooltip content={follow} />
                 {fade("fade-mileage", "var(--brand)")}
                 <Area dataKey="average" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-mileage)" dot={false} activeDot={false} {...draw} />
@@ -246,7 +299,7 @@ export default function StatsPage() {
                 <ComposedChart data={costs} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
-                  <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
+                  <YAxis {...zoomedTo(costSteps)} />
                   <ChartTooltip content={follow} />
                   {fade("fade-cost", "var(--brand)")}
                   <Area dataKey="cost" type="monotone" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-cost)" dot={{ r: 2.5, fill: "var(--brand)" }} {...draw} />
@@ -266,7 +319,7 @@ export default function StatsPage() {
               <CartesianGrid vertical={false} />
               {/* whole days: tanks that lasted within a few days of each other get a tick a day, not quarters of one */}
               <XAxis dataKey="days" type="number" {...axis} tickMargin={8} domain={["auto", "auto"]} allowDecimals={false} tickCount={Math.min(5, Math.max(...days) - Math.min(...days) + 1)} tickFormatter={(n: number) => `${n} d`} />
-              <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
+              <YAxis {...zoomed} />
               <ChartTooltip content={follow} />
               <Scatter dataKey="exact" fill="var(--brand)" {...draw} />
               <Scatter dataKey="estimate" fill="var(--background)" stroke="var(--brand)" strokeWidth={1.5} {...draw} />
@@ -286,7 +339,7 @@ export default function StatsPage() {
             <ComposedChart data={prices} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} accessibilityLayer>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={24} />
-              <YAxis {...axis} width={44} tickFormatter={tick} domain={["auto", "auto"]} />
+              <YAxis {...zoomedTo(priceSteps)} />
               <ChartTooltip content={follow} />
               {fade("fade-price", "var(--brand)")}
               <Area dataKey="value" type="stepAfter" stroke="var(--brand)" strokeWidth={2} fill="url(#fade-price)" dot={false} {...draw} />
@@ -304,7 +357,7 @@ export default function StatsPage() {
               read={(i) => monthly[i] && { label: monthly[i].name, value: moneyWhole(monthly[i].cost * one, f.currency) }}
               footer={(
                 <p className="mt-3 text-xs text-muted-foreground">
-                  {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${moneyWhole(budget, f.currency)} budget, the dashed line. ` : null}
+                  {budget ? `${over} of ${monthly.length} ${monthly.length === 1 ? "month" : "months"} over your ${budgetMoney(budget, f.currency)} budget, the dashed line. ` : null}
                   <button ref={budgetButton} type="button" className="relative font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-top-3 after:-bottom-4" onClick={() => setBudgeting(true)}>{budget ? "Change" : "Set a monthly budget"}</button>
                 </p>
               )}
@@ -313,7 +366,7 @@ export default function StatsPage() {
               <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="25%" accessibilityLayer>
                 <CartesianGrid vertical={false} />
                 <XAxis dataKey="label" {...axis} tickMargin={8} minTickGap={8} />
-                <YAxis {...axis} width={44} tickFormatter={tick} />
+                <YAxis {...y} />
                 {/* the axis stretches to the budget, so its line is on the chart even when no month came near it */}
                 {budget ? <ReferenceLine y={budget / one} stroke="var(--muted-foreground)" strokeDasharray="4 4" ifOverflow="extendDomain" /> : null}
                 <ChartTooltip cursor={{ fillOpacity: 0.4 }} content={follow} />
