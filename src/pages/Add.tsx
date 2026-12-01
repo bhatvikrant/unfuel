@@ -217,7 +217,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
                   Any order, up to {PHOTO_MAX_COUNT}. No bill? Photograph the pump’s display. {ai ? "They are read for you." : "This device reads what it can, and you check it."}
                 </p>
               </div>
-              <PhotoButtons count={photos.length} onFiles={(f) => void onFiles(f)} busy={adding || saving} />
+              <PhotoButtons count={photos.length} onFiles={(f) => void onFiles(f)} disabled={adding || saving} />
               {adding ? <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Preparing the photo…</p> : null}
               {strip}
               {where}
@@ -257,7 +257,7 @@ function Add({ fuel, failed }: { fuel: Fuel; failed: FailedOp | null }) {
             ) : null}
             <FillFields api={form} currencySymbol={currencySymbol(currency)} fuel={onForm?.fuelType ?? fuel.fuel} vehicles={fuel.vehicles} filled={read ? marksOf(read, fuel.vehicles) : []} at={place}
               prevPrice={last ? pricePerUnit(last.amountMinor!, last.quantityMilli!, last.currency, fuel.fuel) : undefined} />
-            {!photos.length ? <PhotoButtons quiet count={0} onFiles={(f) => void onFiles(f)} busy={adding || saving} /> : null}
+            {!photos.length ? <PhotoButtons quiet count={0} onFiles={(f) => void onFiles(f)} disabled={adding || saving} /> : null}
             {where}
             <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={saving || adding}>{saving ? "Saving…" : "Save fill-up"}</Button>
             </form>

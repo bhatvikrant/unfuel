@@ -24,10 +24,10 @@ function Pick({ label, chosen, children }: { label: string; chosen?: string; chi
     </div>
   );
 }
-function Dot({ name, color, on, onPick }: { name: string; color: string; on: boolean; onPick: () => void }) {
+function Dot({ name, color, checked, onPick }: { name: string; color: string; checked: boolean; onPick: () => void }) {
   return (
-    <button type="button" role="radio" aria-checked={on} aria-label={name} title={name} onClick={onPick} className="group relative flex size-8 items-center justify-center outline-none after:absolute after:inset-x-0 after:-inset-y-1.5">
-      <span style={{ background: color }} className={cn("size-6 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] group-focus-visible:outline-ring", mark, on && "outline-foreground")} />
+    <button type="button" role="radio" aria-checked={checked} aria-label={name} title={name} onClick={onPick} className="group relative flex size-8 items-center justify-center outline-none after:absolute after:inset-x-0 after:-inset-y-1.5">
+      <span style={{ background: color }} className={cn("size-6 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] group-focus-visible:outline-ring", mark, checked && "outline-foreground")} />
     </button>
   );
 }
@@ -61,14 +61,14 @@ export default function StylePage() {
             </Row>
           )}
           <Pick label="Accent colour">
-            {Object.entries(ACCENTS).map(([k, a]) => <Dot key={k} name={a.label} color={a.primary} on={accent === k} onPick={() => set({ accent: k })} />)}
+            {Object.entries(ACCENTS).map(([k, a]) => <Dot key={k} name={a.label} color={a.primary} checked={accent === k} onPick={() => set({ accent: k })} />)}
           </Pick>
         </Group>
 
         <Group title="Page">
           <Pick label="Background" chosen={TINTS[tint].label}>
             {/* the tint itself is too faint to tell apart at this size, so each swatch shows its hue stronger */}
-            {Object.entries(TINTS).map(([k, t]) => <Dot key={k} name={t.label} color={t.hue === undefined ? "var(--muted)" : `oklch(0.8 0.07 ${t.hue})`} on={tint === k} onPick={() => set({ tint: k })} />)}
+            {Object.entries(TINTS).map(([k, t]) => <Dot key={k} name={t.label} color={t.hue === undefined ? "var(--muted)" : `oklch(0.8 0.07 ${t.hue})`} checked={tint === k} onPick={() => set({ tint: k })} />)}
           </Pick>
           <div className="px-4 py-3">
             <div className="text-sm font-medium">Pattern</div>

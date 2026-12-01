@@ -457,7 +457,7 @@ function Dashboard({ data, f, setF, meId, today, metric, setMetric, onPick, relo
       {/* seven sections on one row: it scrolls sideways inside itself on a phone, never the page */}
       <div role="tablist" aria-label="Sections" className="no-scrollbar -mx-3 flex gap-1 overflow-x-auto px-3 sm:mx-0 sm:px-0">
         {TABS.map((t) => (
-          <button key={t.value} role="tab" aria-selected={tab === t.value} onClick={() => setTab(t.value)}
+          <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} onClick={() => setTab(t.value)}
             className={cn("shrink-0 rounded-full px-3 py-1.5 text-sm transition-colors", tab === t.value ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted")}>{t.label}</button>
         ))}
       </div>
