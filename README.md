@@ -86,6 +86,8 @@ And that a fill-up typed offline is stored in the currency it was typed in when 
 
 And that changing the currency asks what becomes of the earlier amounts, keeps them or changes them as answered, there and back, and names the amount the new currency cannot hold (`tests/e2e/currency-change.spec.ts`).
 
+And that once one device has added an account's first vehicle the rider's other devices show the app with it: a device that had kept "no vehicle" opens on the vehicle and at no moment on the steps of adding one, steps left open on a second device are let go while the device that saved keeps its last screen, and with the server out of reach a device opens on what it kept, where a vehicle added from the steps is the account's second (`tests/e2e/first-vehicle.spec.ts`).
+
 `bun run test:e2e:offline` runs the offline test against the production build, which has the service worker the dev server lacks, and there the test also reloads with no network: the app has to open again with the waiting fill-up still on it. It needs `VITE_E2E_AUTH=1 bun run build`, then `bun run dev:backend` (with E2E_AUTH=1 set, as above) and `bun run preview` running on port 4173 (Vite moves to 4174, and says so, when another project's preview holds 4173; the script only looks at 4173).
 
 The e2e suite also holds that a form's label names its currency the way the amounts beside it are written, "Amount (MOP)" beside "MOP 105.26/L" (`tests/e2e/symbols.spec.ts`).

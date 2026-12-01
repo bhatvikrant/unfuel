@@ -8,6 +8,7 @@ import { api } from "@convex/_generated/api";
 import { brandFigures, dip, facts, headline, lowTank, months, nextFill, reaches, stationFigures, stretches, total, type Fill as MileageFill, type Stretch } from "@convex/lib/mileage";
 import { stationBrand } from "@convex/lib/stations";
 import { dues } from "@convex/lib/upkeep";
+import { hasVehicle } from "@convex/lib/vehicles";
 import { useQuery } from "./convex";
 import { leftOutText } from "./format";
 import type { LocalFill, Settings, Station, Vehicle } from "@/offline/overlay";
@@ -50,6 +51,8 @@ function useCompute() {
       /** The account is still to be asked its currency (components/CurrencyAsk.tsx). Undefined until that is known: the shell waits, so the question never arrives over a screen in use. */
       currencyOpen: currencyOpen(settings, allFills ?? [], allUpkeep, vehicles ?? []),
       vehicles: vehicles ?? [],
+      /** Whether the account has a vehicle to track, a live one that was set up: until it has, the app shows nothing but the steps of adding one. */
+      hasVehicle: hasVehicle(vehicles ?? []),
       vehicle,
       stations: stations ?? [],
       stationById,
