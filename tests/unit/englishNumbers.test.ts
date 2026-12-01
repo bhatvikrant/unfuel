@@ -23,7 +23,7 @@ test("a rider whose language has digits of its own, or is written right to left,
     expect(spaced(money(1200, "KWD")), language).toBe("KWD 1.200");
     expect(spaced(moneyShort(20_000, "KWD")), language).toBe("KWD 20");
     expect(spaced(pricePerUnit(1200, 14_100, "KWD")), language).toBe("KWD 0.085/L");
-    expect(spaced(perKm({ distanceM: 410_000, fuelMilli: 14_100, costMinor: 1200, exact: true }, "KWD")), language).toBe("KWD 0.003/km");
+    expect(spaced(perKm({ distanceM: 410_000, fuelMilli: 14_100, costMinor: 1200, exact: true }, "KWD")), language).toBe("KWD 0.0029/km");
     // the label over the box, and the sentence that names a currency
     expect(currencySymbol("KWD"), language).toBe("KWD");
     expect(leftOutText("INR", [{ currency: "KWD" }]), language).toBe("1 fill-up in KWD is not in the cost figures.");

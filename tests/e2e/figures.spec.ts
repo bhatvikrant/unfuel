@@ -2,7 +2,9 @@
  * Figures a rider can read in a currency whose unit is worth much, or is written as a word. In dinars Home's cost per km
  * was cut on every phone ("KWD 0.…"), an average was rounded to the whole dinar ("KWD 1" for 1.276 a month, "about
  * KWD 0 more"), and two of Stats' axes read "0 · 0 · 0 · 0 · 0" and "0.1 · 0.1 · 0.1". A dollar account had the same
- * sentence and the same axes. Each rider here is a browser set to a clock: that is where an account's currency comes from.
+ * sentence and the same axes. And a cost per km had one figure wherever a kilometre costs less than ten of the smallest
+ * unit ("KWD 0.003/km" for 2.6 fils, "$0.03/km"), so its chart said "KWD 0.002/km" of a point it drew at 0.0024.
+ * Each rider here is a browser set to a clock: that is where an account's currency comes from.
  * The checks are soft, so a run on screens that have a figure wrong lists every one of them.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
@@ -52,7 +54,22 @@ const clipped = (page: Page, title: string) => chart(page, title).evaluate((card
   return [...card.querySelectorAll(".recharts-yAxis-tick-labels text")].filter((label) => label.getBoundingClientRect().left < edge - 0.25).map((label) => label.textContent);
 });
 
-test("in dinars Home's figures are whole on a narrow phone, an average keeps its fils, and the axes tell their gridlines apart", async ({ browser }) => {
+/**
+ * Points at a chart's first point until its card says `text` of it, or ten tries are up: the chart answers a move a
+ * frame later, and a busy machine can miss one. Where the card says it is the card's affair (beside the pointer, or in
+ * its head), so the check that follows asks the card.
+ */
+async function pointAt(page: Page, title: string, text: RegExp) {
+  const plot = (await chart(page, title).locator(".recharts-cartesian-grid").boundingBox())!;
+  for (let tries = 0; tries < 10; tries++) {
+    // 2 px inside the plot: its first point stands on its left edge
+    await page.mouse.move(plot.x + 2, plot.y + plot.height / 2 + 3 + tries);
+    await page.mouse.move(plot.x + 2, plot.y + plot.height / 2, { steps: 3 });
+    if (await expect(chart(page, title)).toContainText(text, { timeout: 1000 }).then(() => true, () => false)) return;
+  }
+}
+
+test("in dinars Home's figures are whole on a narrow phone, an average and a cost per km keep their fils, and the axes tell their gridlines apart", async ({ browser }) => {
   test.setTimeout(180_000); // room for every soft check to wait its ten seconds where the figures are wrong
   const page = await rider(browser, "Asia/Kuwait", "KWD · Kuwaiti Dinar");
   // a bike in Kuwait: 85 fils a litre, three times
@@ -68,7 +85,8 @@ test("in dinars Home's figures are whole on a narrow phone, an average keeps its
 
   // Home: the code stands behind its number as a unit, so the number is whole whatever the width. It read "KWD 0.…" and "KWD 1"
   await page.goto("/");
-  await expect.soft(figures(page)).toContainText("0.003 KWD/km");
+  // a kilometre costs 2.6 fils: to the fils it read "0.003"
+  await expect.soft(figures(page)).toContainText("0.0026 KWD/km");
   await expect.soft(figures(page)).toContainText("at 0.085 KWD/L");
   await expect.soft(figures(page)).toContainText("1.276 KWD");
   await expect.soft(figures(page)).toContainText("of 22.500 KWD");
@@ -83,6 +101,10 @@ test("in dinars Home's figures are whole on a narrow phone, an average keeps its
   await expect.soft(chart(page, "Price per L")).toContainText(/1% dearer since 28 Oct: about KWD\s0\.006 more for your usual 13\.33 L\./);
   // a label is its gridline's value, on a round step. They read "0", five times
   await expect.soft(axis(page, "Cost per km")).toHaveText(["0.0022", "0.0024", "0.0026", "0.0028", "0.003"]);
+  // over those gridlines the chart read "KWD 0.003/km", and said "KWD 0.002/km" of the point it draws at 0.0024
+  await expect.soft(chart(page, "Cost per km")).toContainText(/KWD\s0\.0026\/km/);
+  await pointAt(page, "Cost per km", /28 Oct\s*KWD\s0\.0024\/km/);
+  await expect.soft(chart(page, "Cost per km")).toContainText(/28 Oct\s*KWD\s0\.0024\/km/);
   // the price did not move by a fils: its axis is in fils, around it. It read "0.1", five times
   await expect.soft(axis(page, "Price per L")).toHaveText(["0.083", "0.084", "0.085", "0.086", "0.087"]);
   for (const title of ["Mileage (km/l)", "Cost per km", "Price per L", "Fuel cost per month", "Distance per month"]) expect.soft(await clipped(page, title), title).toEqual([]);
@@ -103,7 +125,7 @@ test("in dinars Home's figures are whole on a narrow phone, an average keeps its
   expect.soft(await head(page, "Fuel cost per month")).toEqual(rest);
 });
 
-test("in dollars a change under one dollar says its cents, and the axes tell their gridlines apart", async ({ browser }) => {
+test("in dollars a change under one dollar says its cents, a cost per km its tenth of a cent, and the axes tell their gridlines apart", async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await rider(browser, "America/New_York", "USD · US Dollar");
   await addTyped(page, { date: "2026-10-05", amount: "10.50", fuel: "12.4", odometer: "11560" });
@@ -111,9 +133,18 @@ test("in dollars a change under one dollar says its cents, and the axes tell the
   await addTyped(page, { date: "2026-11-30", amount: "12.00", fuel: "14.1", odometer: "12410" });
 
   // a sign stays with its number, and an average of a dollar or more is whole, as it was
-  await expect.soft(figures(page)).toContainText("$0.03/km");
+  // 2.6 cents a km read "$0.03/km". With its tenth of a cent the number is whole on every phone, as it was
+  await expect.soft(figures(page)).toContainText("$0.026/km");
   await expect.soft(figures(page)).toContainText("$13");
+  for (const width of [320, 360, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
+  }
   await page.goto("/stats");
+  await expect.soft(chart(page, "Cost per km")).toContainText("$0.026/km");
+  // it said "$0.02/km" of the point it draws at 0.024
+  await pointAt(page, "Cost per km", /28 Oct\s*\$0\.024\/km/);
+  await expect.soft(chart(page, "Cost per km")).toContainText(/28 Oct\s*\$0\.024\/km/);
   await expect.soft(chart(page, "Fuel cost per month")).toContainText("$13/month");
   // it read "about $0 more"
   await expect.soft(chart(page, "Price per L")).toContainText("1% dearer since 28 Oct: about $0.06 more for your usual 13.33 L.");
@@ -131,13 +162,16 @@ test("tanks that cost alike are drawn on gridlines a tenth of a fils apart, and 
   await addTyped(page, { date: "2026-11-23", amount: "4.420", fuel: "52", odometer: "46270" });
   await addTyped(page, { date: "2026-11-30", amount: "4.590", fuel: "54", odometer: "46800" });
   // the code has no room behind a number of six characters, and is the part that goes: it read "KWD 19" beside "KWD 0.…"
-  await expect.soft(figures(page)).toContainText("0.008 KWD/km");
+  await expect.soft(figures(page)).toContainText("0.0084 KWD/km");
   await expect.soft(figures(page)).toContainText("19.206 KWD");
   expect.soft(await cut(page)).toEqual([]);
 
   await page.goto("/stats");
   // 8.3 to 8.5 fils a km: on round steps alone the labels were "0.0083 · 0.00835 · 0.0084 · 0.00845 · 0.0085", and before that "0", five times
   await expect.soft(axis(page, "Cost per km")).toHaveText(["0.0082", "0.0083", "0.0084", "0.0085", "0.0086"]);
+  // pointed at, the first tank said "KWD 0.009/km", more than the chart's top gridline
+  await pointAt(page, "Cost per km", /16 Nov\s*KWD\s0\.0085\/km/);
+  await expect.soft(chart(page, "Cost per km")).toContainText(/16 Nov\s*KWD\s0\.0085\/km/);
   // it read "10 · 10.1 · 10.1 · 10.2 · 10.2"
   await expect.soft(axis(page, "Mileage (km/l)")).toHaveText(["10", "10.05", "10.1", "10.15", "10.2"]);
   // 85 fils each time, to the fils: a level line. It read "0.1", five times
