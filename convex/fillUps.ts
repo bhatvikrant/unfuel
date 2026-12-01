@@ -402,8 +402,10 @@ type Read = { model?: string; vehicleId?: Id<"vehicles">; fields: typeof readFie
  *
  * The amount a read gives is in the bill's currency, or in the account's when the bill names none
  * (lib/fuelRead.ts), and the fill-up is kept in that currency: an amount is never given another's code.
- * The first bill of an account sets the account's currency, so nobody is asked for it up front. A later
- * bill in another currency is the rider's to confirm: it waits as "Needs a look", in the bill's currency.
+ * The first bill of an account that was never asked its currency sets the account's: one from before
+ * "Which currency do you pay in?" (src/components/CurrencyAsk.tsx), still on the rupees it was handed.
+ * Any other bill in another currency is the rider's to confirm: a later one, or the first of a rider
+ * who has said which they pay in. It waits as "Needs a look", in the bill's currency.
  */
 async function writeRead(ctx: MutationCtx, f: Doc<"fillUps">, { model, vehicleId, fields, kinds, printed, issues }: Read): Promise<{ status: "done" | "review"; issues: string[] }> {
   const { stationName, stationBrand, stationAddress, currency, ...values } = fields;
@@ -412,7 +414,7 @@ async function writeRead(ctx: MutationCtx, f: Doc<"fillUps">, { model, vehicleId
   const typed = !values.amountMinor && !!f.amountMinor;
   if (!typed && currency && currency !== settings.currency) {
     const others = await ctx.db.query("fillUps").withIndex("by_userId_and_status", (q) => q.eq("userId", f.userId).eq("status", "done")).first();
-    if (others) issues = [...issues, "currency"];
+    if (others || settings.currencyChosen) issues = [...issues, "currency"];
     else await changeCurrency(ctx, settings, currency);
   }
   const done = issues.length === 0 && !!values.amountMinor && !!values.quantityMilli;
