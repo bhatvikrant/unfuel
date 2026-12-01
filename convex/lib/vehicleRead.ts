@@ -1,5 +1,5 @@
 /**
- * Reading a vehicle off a photo of its papers (a registration certificate, an insurance policy):
+ * Reading a vehicle off a photo or a PDF of its papers (a registration certificate, an insurance policy):
  * what Claude is asked, the shape of its answer, and what of an answer is kept. Pure, so the action
  * (convex/ai.ts readVehicleDoc) and the tests share it. Nothing is saved from a read: it fills in
  * the add-a-vehicle form (src/pages/VehicleFlow.tsx), which the rider then goes through.
@@ -10,7 +10,17 @@ import { BODIES, cleanPlate, PAINTS, plateKey, type Body } from "./vehicles";
 
 const COLOURS = PAINTS.map(([, name]) => name.toLowerCase());
 
-export const DOC_SYSTEM_PROMPT = `You read a photo of a vehicle's papers, to fill in the "add a vehicle" form of a fuel log. The photo is a registration certificate (an RC or smart card, a V5C, a title), an insurance policy, an invoice, or something else.
+/** The papers as a PDF (a certificate downloaded from a government app): read as it is, up to this size. */
+export const DOC_PDF_TYPE = "application/pdf";
+export const DOC_PDF_MAX_BYTES = 4 * 1024 * 1024;
+/** The longest PDF read, in input tokens (a size says nothing of its pages): with an answer of 4,000 at most, no read costs over about half a US cent on Haiku 5.5. */
+export const DOC_PDF_MAX_TOKENS = 30_000;
+/** Document reads a month for an account without AI reading on. One with it on shares its fill-ups' READ_MONTHLY_CAP. */
+export const DOC_MONTHLY_CAP = 10;
+/** Whether the bytes begin as every PDF does: what a file says it is proves nothing. */
+export const isPdf = (bytes: Uint8Array) => bytes.length > 4 && String.fromCharCode(...bytes.subarray(0, 5)) === "%PDF-";
+
+export const DOC_SYSTEM_PROMPT = `You read a photo or a PDF of a vehicle's papers, to fill in the "add a vehicle" form of a fuel log. A PDF may have several pages: read all of them. It is a registration certificate (an RC or smart card, a V5C, a title), an insurance policy, an invoice, or something else.
 
 Answer with:
 - "name": the vehicle's make and model the way a rider would say it, in ordinary capitals and at most 40 characters ("Royal Enfield Meteor 350", "Maruti Suzuki Swift"). Leave out the maker's legal name, the variant code and the emission norm.
@@ -45,13 +55,14 @@ export const DOC_OUTPUT_SCHEMA = {
   },
 } as const;
 
-export function docRequest(model: string, photo: { mediaType: PhotoMediaType; base64: string }): Anthropic.MessageCreateParamsNonStreaming {
+export function docRequest(model: string, file: { mediaType: PhotoMediaType | typeof DOC_PDF_TYPE; base64: string }): Anthropic.MessageCreateParamsNonStreaming {
+  const source = { type: "base64" as const, data: file.base64 };
   return {
     model,
     max_tokens: 4000,
     output_config: { effort: "low", format: { type: "json_schema", schema: DOC_OUTPUT_SCHEMA as unknown as Record<string, unknown> } },
     system: DOC_SYSTEM_PROMPT,
-    messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: photo.mediaType, data: photo.base64 } }] }],
+    messages: [{ role: "user", content: [file.mediaType === DOC_PDF_TYPE ? { type: "document", source: { ...source, media_type: file.mediaType } } : { type: "image", source: { ...source, media_type: file.mediaType } }] }],
   };
 }
 

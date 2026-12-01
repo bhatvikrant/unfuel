@@ -1337,27 +1337,64 @@ test("an edit typed before a change of currency and sent after it is never read 
   expect(await cost()).toBe("undefined JPY");
 });
 
-test("a vehicle's papers are read only for an account with AI on, and each read is counted against the month", async () => {
+test("a vehicle's papers are read for every account while there is a key: 10 a month without AI, the fill-ups' 60 with it", async () => {
   const { t, user } = setup();
   const off = await user("off@x"), on = await user("on@x", { aiEnabled: true });
   const photo = new Uint8Array(10).buffer;
+  const reads = () => t.run((ctx) => ctx.db.query("aiReads").collect());
   await expect(t.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/signed in/);
-  await expect(off.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/not on for this account/);
+  expect(await off.as.query(api.users.me, {})).toMatchObject({ ai: false, docs: true });
+  // a file that only says it is a PDF, a type the app never sends, and files over their size are refused before anything is counted
+  const pdfOf = (size: number) => { const b = new Uint8Array(size); b.set(new TextEncoder().encode("%PDF-1.7")); return b.buffer; };
   await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "application/pdf" })).rejects.toThrow(/cannot be read/);
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "text/html" })).rejects.toThrow(/cannot be read/);
   await expect(on.as.action(api.ai.readVehicleDoc, { photo: new Uint8Array(2 * 1024 * 1024 + 1).buffer, mediaType: "image/webp" })).rejects.toThrow(/cannot be read/);
-  expect(await t.run((ctx) => ctx.db.query("aiReads").collect())).toHaveLength(0);
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo: pdfOf(4 * 1024 * 1024 + 1), mediaType: "application/pdf" })).rejects.toThrow(/cannot be read/);
+  expect(await reads()).toHaveLength(0);
 
   const answer = { name: "Royal Enfield Meteor 350", plate: "MH12AB1234", fuel: "petrol", engineCc: 349.34, year: 2023, colour: null, body: "cruiser" };
-  vi.stubGlobal("fetch", async () => Response.json({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1000, output_tokens: 100 } }));
+  const sent: { type: string; source: { media_type: string } }[] = [];
+  let pdfTokens = 1200;
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+    if (String(url).endsWith("/count_tokens")) return Response.json({ input_tokens: pdfTokens });
+    sent.push(JSON.parse(String(init.body)).messages[0].content[0]);
+    return Response.json({ id: "msg_1", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1000, output_tokens: 100 } });
+  });
   expect(await on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).toEqual({ name: "Royal Enfield Meteor 350", plate: "MH12AB1234", fuelType: "petrol", engineCc: 349, year: 2023, body: "cruiser" });
-  const [row] = await t.run((ctx) => ctx.db.query("aiReads").collect());
+  const [row] = await reads();
   expect(row).toMatchObject({ userId: on.id, feature: "doc", outcome: "saved", attempts: 1, inputTokens: 1000, outputTokens: 100 });
   expect(row.costUsd).toBeGreaterThan(0);
   // nothing was saved but the count: the form is the rider's to finish
   expect(await on.as.query(api.vehicles.list, {})).toHaveLength(0);
 
-  // the month's cap is shared with fill-up reads
-  await t.run(async (ctx) => { for (let i = 1; i < READ_MONTHLY_CAP; i++) await ctx.db.insert("aiReads", { ...row, _id: undefined, _creationTime: undefined } as never); });
+  // a PDF is read too, sent as a document and not as an image
+  expect(await on.as.action(api.ai.readVehicleDoc, { photo: pdfOf(2000), mediaType: "application/pdf" })).toMatchObject({ plate: "MH12AB1234" });
+  expect(sent.map((c) => [c.type, c.source.media_type])).toEqual([["image", "image/webp"], ["document", "application/pdf"]]);
+  // one too long is counted and told so, and is never sent to be read
+  pdfTokens = 30_001;
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo: pdfOf(2000), mediaType: "application/pdf" })).rejects.toThrow(/too long/);
+  expect(sent).toHaveLength(2);
+  pdfTokens = 1200;
+  // one the API cannot open (a password on it) says so, and the call is still counted
+  vi.stubGlobal("fetch", async () => Response.json({ type: "error", error: { type: "invalid_request_error", message: "Could not process PDF" } }, { status: 400 }));
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo: pdfOf(2000), mediaType: "application/pdf" })).rejects.toThrow(/password/);
+  expect((await reads()).map((r) => r.outcome)).toEqual(["saved", "saved", "unreadable", "error"]);
+
+  // an account with AI on shares the month's cap with its fill-up reads
+  await t.run(async (ctx) => { for (let i = 4; i < READ_MONTHLY_CAP; i++) await ctx.db.insert("aiReads", { ...row, _id: undefined, _creationTime: undefined } as never); });
   await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/used up/);
+
+  // an account without AI is read for too, ten times a month
+  vi.stubGlobal("fetch", async () => Response.json({ id: "msg_2", type: "message", role: "assistant", model: "claude-haiku-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(answer) }], usage: { input_tokens: 1000, output_tokens: 100 } }));
+  for (let i = 0; i < 10; i++) expect(await off.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).toMatchObject({ plate: "MH12AB1234" });
+  await expect(off.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/used up/);
+  expect((await reads()).filter((r) => r.userId === off.id)).toHaveLength(10);
+  // and its fill-up photos are still not read by AI
+  expect((await off.as.query(api.users.me, {}))?.ai).toBe(false);
+
+  // with no key on the deployment nobody is read for
+  delete process.env.ANTHROPIC_API_KEY;
+  expect((await off.as.query(api.users.me, {}))?.docs).toBe(false);
+  await expect(on.as.action(api.ai.readVehicleDoc, { photo, mediaType: "image/webp" })).rejects.toThrow(/not on for this account/);
   vi.unstubAllGlobals();
 });

@@ -11,6 +11,7 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { latinDigits, normalizeDecimal } from "@convex/lib/money";
+import { DOC_PDF_MAX_BYTES, DOC_PDF_TYPE } from "@convex/lib/vehicleRead";
 import { BODIES, bodyOf, cleanPlate, PAINTS, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
 import { useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -148,8 +149,11 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   async function readPapers(file: File) {
     setReading(true);
     try {
-      const photo = await optimisePhoto(file);
-      const { engineCc, year, ...same } = await readDoc({ photo: await photo.arrayBuffer(), mediaType: photo.type });
+      // a PDF goes as it is (some pickers give it no type, only its name); a photo is shrunk first
+      const pdf = file.type === DOC_PDF_TYPE || /\.pdf$/i.test(file.name);
+      if (pdf && file.size > DOC_PDF_MAX_BYTES) throw new Error("That PDF is over 4 MB. Try a photo of it instead.");
+      const photo = pdf ? file : await optimisePhoto(file);
+      const { engineCc, year, ...same } = await readDoc({ photo: await photo.arrayBuffer(), mediaType: pdf ? DOC_PDF_TYPE : photo.type });
       const read: Partial<Draft> = { ...same, ...(engineCc ? { cc: String(engineCc) } : {}), ...(year ? { year: String(year) } : {}) };
       const keys = (Object.keys(READ_FIELDS) as (keyof typeof READ_FIELDS)[]).filter((k) => k in read && !(editing && d[k]));
       if (!keys.length) { toast.message("Everything it could read is already filled in"); return; }
@@ -261,14 +265,14 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                   </div>
                 ) : null}
 
-                {/* only where AI reading is on for the account (convex/users.ts me) */}
-                {step === 0 && f.me?.ai ? (
+                {/* for every account, while the deployment has Claude to read with (convex/users.ts me) */}
+                {step === 0 && f.me?.docs ? (
                   <div className="space-y-2">
-                    <input ref={papers} type="file" accept="image/*" className="hidden" data-testid="papers-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void readPapers(file); }} />
+                    <input ref={papers} type="file" accept="image/*,application/pdf" className="hidden" data-testid="papers-input" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) void readPapers(file); }} />
                     <Button type="button" variant="outline" className="h-11 w-full gap-2 text-base pointer-coarse:after:-inset-y-1" disabled={reading} aria-busy={reading} onClick={() => papers.current?.click()}>
                       {reading ? <><Loader2 aria-hidden className="size-4 animate-spin" />Reading…</> : "Fill in from a document"}
                     </Button>
-                    <p className="text-sm text-muted-foreground">A photo of its registration certificate fills in what {editing ? "is still empty" : "it can read"}. The photo is not kept.</p>
+                    <p className="text-sm text-muted-foreground">A photo or PDF of its registration certificate fills in what {editing ? "is still empty" : "it can read"}. The file is not kept.</p>
                   </div>
                 ) : null}
 

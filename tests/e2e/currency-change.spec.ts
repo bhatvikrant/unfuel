@@ -9,9 +9,10 @@ const currency = (page: Page) => page.getByRole("combobox", { name: "Currency" }
 const question = (page: Page) => page.getByRole("alertdialog");
 const tab = (page: Page, name: string) => page.getByRole("link", { name, exact: true }).click();
 
-/** More › Currency, picked as a rider picks it, with no reload on the way. What the app asks then is the test's to answer. */
+/** More › Preferences › Currency, picked as a rider picks it, with no reload on the way. What the app asks then is the test's to answer. */
 async function pick(page: Page, code: string) {
   await tab(page, "More");
+  await page.getByRole("link", { name: /^Preferences/ }).click();
   await currency(page).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
 }

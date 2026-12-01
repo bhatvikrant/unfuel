@@ -3,7 +3,7 @@ import { addTyped, idbCount, keepAmounts, otherDevice, signUp } from "./helpers"
 
 /** The rider's currency, changed where a rider changes it (More, "Currency"), and taken by the server. */
 async function ridesIn(page: Page, code: string) {
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
   // what was typed in the currency left behind stays in it: that is what these tests are about

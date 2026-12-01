@@ -6,7 +6,7 @@ const TODAY = new Date("2026-12-01T12:00:00");
 
 /** The rider's currency, changed where a rider changes it: More, "Currency". */
 async function ridesIn(page: Page, code: string) {
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
   // these tests are about an account that holds two currencies: what was typed in the one left behind stays in it

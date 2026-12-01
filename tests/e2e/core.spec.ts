@@ -348,9 +348,10 @@ test("Delete station and Delete account do nothing when pressed again while thei
   await signUp(page);
   const confirm = page.getByRole("alertdialog");
   /** Confirmed by keyboard. Then, with its request held and focus back on the button: Enter again, and a click. */
-  const twice = async (button: Locator, action: string) => {
+  const twice = async (button: Locator, action: string, typed?: string) => {
     const before = sent.length;
     await button.press("Enter");
+    if (typed) await confirm.getByRole("textbox").fill(typed);
     await confirm.getByRole("button", { name: action }).press("Enter");
     await expect.poll(() => sent.length).toBe(before + 1);
     await expect(button).toBeFocused();
@@ -383,7 +384,7 @@ test("Delete station and Delete account do nothing when pressed again while thei
   const account = page.getByRole("button", { name: "Delete", exact: true });
   // every state of the page from here on is looked at: the screen for a page that failed must not show, even for a frame
   await page.evaluate(() => new MutationObserver(() => { if (document.body.innerText.includes("This screen could not be shown")) document.documentElement.dataset.failed = ""; }).observe(document.body, { childList: true, subtree: true }));
-  await twice(account, "Delete everything");
+  await twice(account, "Delete everything", "DELETE");
   // the account is gone, and the app with it: the landing page
   await expect(page.getByRole("heading", { name: "Know what your vehicle really costs to run." })).toBeVisible();
   await expect(page).toHaveURL("/");
@@ -398,6 +399,7 @@ test("deleting the account shows the landing page from its top, and the same tab
   await page.goto("/more");
   // Delete account is More's last row: the click scrolls the page down to it
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("textbox").fill("DELETE");
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete everything" }).click();
   // answered at once, the landing page comes while the confirm is still closing: it must not keep More's place (in Chromium it did)
   await expect(page.getByRole("heading", { name: "Know what your vehicle really costs to run." })).toBeInViewport();
@@ -422,6 +424,7 @@ async function otherDevice(browser: Browser, email: string) {
 const deleteAccount = async (page: Page) => {
   await page.goto("/more");
   await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("textbox").fill("DELETE");
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete everything" }).click();
 };
 /** Everything the page had queued when asked has run: the effects of what it last drew, and with them any request those start. */
@@ -617,6 +620,7 @@ test("a style chosen on the Style page shows at once, is kept after a reload, an
   // signed out, the landing page is in the stock look
   await page.goto("/more");
   await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("heading", { name: "What you get" })).toBeVisible();
   expect(await look()).toMatchObject({ pattern: "none", corners: "soft", primary: "" });
   await expect(html).not.toHaveAttribute("data-tint");

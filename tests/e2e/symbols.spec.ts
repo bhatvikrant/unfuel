@@ -4,7 +4,7 @@ import { addTyped, signUp } from "./helpers";
 test("a form's label names its currency the way the amounts beside it are written", async ({ page }) => {
   await signUp(page);
   // patacas, which the browser writes with their code, "MOP 106.04": the labels once took "MOP$" from a list of the app's own
-  await page.goto("/more");
+  await page.goto("/more/preferences");
   await page.getByRole("combobox", { name: "Currency" }).click();
   await page.getByRole("option", { name: "MOP · Macanese Pataca" }).click();
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText("MOP");
