@@ -9,7 +9,7 @@ import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
 import { headline, MONTH_DAYS, running } from "@convex/lib/mileage";
 import { entryName } from "@convex/lib/upkeep";
-import { budgetMoney, day, daysFromNow, dueText, figureParts, mileage, moneyWhole, percent, perKm, pricePerUnit, sinceText, todayISO, wordBehind } from "@/lib/format";
+import { budgetMoney, day, daysFromNow, dueText, figureParts, lettersApart, mileage, moneyWhole, percent, perKm, pricePerUnit, sinceText, todayISO, wordBehind } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
 
@@ -28,7 +28,7 @@ const DUE_AHEAD_DAYS = 30;
  * figureParts). The note under the figure is written the same way, "at 0.085 KWD/L", where it read "at KWD 0.08…"; its
  * currency is the figure's unless it says another (the latest bill's, under a cost per km).
  */
-function Stat({ label, value, sub, currency, subCurrency = currency }: { label: string; value: string; sub?: string; currency?: string; subCurrency?: string }) {
+function Stat({ label, value, sub, currency, subCurrency = currency, alone }: { label: string; value: string; sub?: string; currency?: string; subCurrency?: string; alone?: boolean }) {
   const [figure, ...units] = figureParts(value, currency);
   const note = sub && subCurrency ? wordBehind(sub, subCurrency) : null;
   const [, name, aside] = /^(.*?)( \(.*\))$/.exec(label) ?? [null, label, ""];
@@ -41,7 +41,7 @@ function Stat({ label, value, sub, currency, subCurrency = currency }: { label: 
       </div>
       {/* sized so that a five-figure month fits a third of the screen: 18px under 360px, 20px under 375px, 22px from there */}
       <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
-        <span className="whitespace-nowrap">{figure}</span>
+        <Whole figure={figure} currency={alone ? currency : undefined} />
         {units.map((unit) => <Fragment key={unit}><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></Fragment>)}
       </div>
       {note ? (
@@ -92,7 +92,7 @@ export default function HomePage() {
   // money is counted in the rider's currency alone: a fill-up paid in another is in no cost figure here, and the line under the figures says so
   const run = running(f.paid.filter((x) => x.date >= yearAgo)) ?? running(f.paid);
   const cost = headline(f.costed);
-  const leftOut = f.leftOut(f.done);
+  const leftOut = f.leftOut(f.done), alone = !leftOut && f.pending.every((x) => x.currency === f.currency); // alone: every fill-up this screen shows is in the rider's currency
   const next = f.next && f.next >= today ? f.next : null;
   // the soonest thing due, from a month before its day
   const due = f.dues[0] && f.dues[0].date <= daysFromNow(DUE_AHEAD_DAYS) ? f.dues[0] : null;
@@ -146,8 +146,8 @@ export default function HomePage() {
         <>
           <section className="grid grid-cols-3 divide-x rounded-xl bg-card shadow-card" aria-label="Your figures">
             <Stat label={f.headline && !f.headline.exact ? "Mileage (estimate)" : "Mileage"} value={f.headline ? `${f.headline.exact ? "" : "≈ "}${mileage(f.headline, f.unit, f.fuel)}` : "–"} sub={f.headline ? (f.stretches.length === 1 ? "last tank" : `last ${Math.min(5, f.stretches.length)} tanks`) : "next fill-up"} />
-            <Stat label="Cost per km" currency={f.currency} subCurrency={latest?.currency} value={cost ? perKm(cost, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
-            <Stat label="Per month" currency={f.currency} value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `of ${budgetMoney(budget, f.currency)}` : sinceText(run.since, yearAgo)) : f.paid.length ? "next fill-up" : undefined} />
+            <Stat label="Cost per km" currency={f.currency} alone={alone} subCurrency={latest?.currency} value={cost ? perKm(cost, f.currency) : "–"} sub={latest?.amountMinor && latest.quantityMilli ? `at ${pricePerUnit(latest.amountMinor, latest.quantityMilli, latest.currency, f.fuel)}` : undefined} />
+            <Stat label="Per month" currency={f.currency} alone={alone} value={run ? moneyWhole(run.perDayMinor * MONTH_DAYS, f.currency) : "–"} sub={run ? (budget ? `of ${budgetMoney(budget, f.currency)}` : sinceText(run.since, yearAgo)) : f.paid.length ? "next fill-up" : undefined} />
           </section>
           {!f.stretches.length ? <p className="px-1 text-sm text-muted-foreground">One more fill-up with an odometer reading and you will see your mileage.</p> : null}
           {leftOut ? <p className="px-1 text-sm text-muted-foreground">{leftOut}</p> : null}
@@ -202,5 +202,31 @@ export default function HomePage() {
         </>
       )}
     </Page>
+  );
+}
+
+/**
+ * What stays whole of a tile's figure. Where its sign has letters beside the symbol ("US$0.026", "CA$13", and
+ * "0,026 $US" in French: lib/format.ts, lettersApart) the letters give way where the line has no room, as a unit does,
+ * and the symbol stays with the number: "$0.026" on a phone, where it read "US$0.0…". They are a row one line high
+ * that wraps: upwards where the letters stand in front, so the line that shows is the number's and the letters' is out
+ * of sight under it. A screen reader still reads them, in their place. The row is as high as the tile's line (Stat).
+ *
+ * Those letters are there to tell the sign from another currency's, so they give way only for a `currency` that is
+ * the only one on the screen: Stat names it where every fill-up Home shows is in it (`alone`). With a bill in US
+ * dollars on a Canadian account "$0.027" stood over "at $0.89/L" and "1 fill-up in $ is not in the cost figures.":
+ * there the sign stays whole, "CA$0.027", and a line with no room for it ends in an ellipsis as it did.
+ */
+function Whole({ figure, currency }: { figure: string; currency?: string }) {
+  const letters = currency ? lettersApart(figure, currency) : null;
+  if (!letters) return <span className="whitespace-nowrap">{figure}</span>;
+  const [front, rest, behind] = letters;
+  return (
+    <span className={`inline-flex h-7 max-w-full overflow-hidden align-top sm:h-8 ${front ? "flex-wrap-reverse content-end" : "flex-wrap content-start"}`}>
+      {front ? <span>{front}</span> : null}
+      {/* a number too long for the line by itself still ends in an ellipsis */}
+      <span className="min-w-0 truncate">{rest}</span>
+      {behind ? <span>{behind}</span> : null}
+    </span>
   );
 }

@@ -44,9 +44,17 @@ export const money = (minor: number, currency: string) => formatMoney(Math.round
  * None is in a right-to-left script: a language that writes one gets its numbers in English (`numbersIn`).
  */
 export function currencySymbol(currency: string): string {
+  return signOf(currency, "symbol");
+}
+/**
+ * That sign with nothing that only tells it from another currency's: "$" where dollars are written "US$", and still
+ * "R$" for reais. The currency's code in a browser that has no narrow signs (Safari before 14.1).
+ */
+export const narrowSymbol = (currency: string) => signOf(currency, "narrowSymbol");
+function signOf(currency: string, currencyDisplay: "symbol" | "narrowSymbol"): string {
   let symbol = "";
   try {
-    symbol = new Intl.NumberFormat(localeFor(currency), { style: "currency", currency }).formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
+    symbol = new Intl.NumberFormat(localeFor(currency), { style: "currency", currency, currencyDisplay }).formatToParts(0).find((p) => p.type === "currency")?.value ?? "";
   } catch {
     // not a code Intl takes: formatMoney writes such an amount with the code as well
   }
@@ -79,9 +87,15 @@ export function moneyWhole(minor: number, currency: string): string {
  */
 export const budgetMoney = (minor: number, currency: string) => (currencyDecimals(currency) === 3 ? moneyShort(minor, currency) : moneyWhole(minor, currency));
 
-/** The text that stays whole and the unit after it: "43.5", " km/l"; "₹2.59", "/km". */
+/**
+ * The text that stays whole and the unit after it: "43.5", " km/l"; "₹2.59", "/km". A sign whose symbol stands straight
+ * behind its number stays with it, "0,053 €", "/km" in German: with the unit they were one piece, too long for a tile,
+ * and read "0,053 €…". So do the letters after such a symbol, "0,026 $US" in French and "0,026 $ US" in Canadian French:
+ * after it only what follows a "/" is a unit. A sign that begins with letters there ("0,026 US$/km" in Spanish) is a
+ * unit whole, as a currency written as a word is.
+ */
 function unitApart(text: string): string[] {
-  const [, whole, unit] = /^(.*?\d)(\s\p{L}.*|\/.*)$/u.exec(text) ?? [];
+  const [, whole, unit] = /^(.*?\d\s\p{Sc}[^/]*)(\/.*)$/u.exec(text) ?? /^(.*?\d)(\s\p{L}.*|\/.*)$/u.exec(text) ?? [];
   return unit ? [whole, unit] : [text];
 }
 /**
@@ -103,6 +117,25 @@ export function wordBehind(text: string, currency: string): string[] | null {
  * too: in front of its number it took half the line, and a dinar's cost per km read "KWD 0.…" on every phone.
  */
 export const figureParts = (text: string, currency?: string): string[] => (currency ? wordBehind(text, currency) : null) ?? unitApart(text);
+/**
+ * What stays whole of a figure in `currency`, where its sign has letters beside the symbol that only tell it from
+ * another currency's ("US$", "CA$", "CN¥"; "$US" in French, "$ US" in Canadian French), as the letters in front, the
+ * rest and the letters behind: "US", "$0.026", ""; "", "0,026 $", "US". The tile lets the letters give way where its
+ * line has no room for them, as a unit does, so the symbol and the number stay: with a cost per km's tenth of the
+ * smallest unit "US$0.026" read "US$0.0…" on a phone. Nothing for any other figure. And nothing where the letters are
+ * the sign's own: "R$" is the real's sign and "C$" the córdoba's in every language, and without them a month read
+ * "$ 1.244". The browser tells the two kinds apart, which a pattern cannot ("C$" is the Canadian dollar in Dutch): its
+ * narrow sign for a currency keeps the letters that are its own, so the ones that give way are what the sign has
+ * before or after that.
+ */
+export function lettersApart(whole: string, currency: string): [front: string, rest: string, behind: string] | null {
+  const sign = currencySymbol(currency), narrow = narrowSymbol(currency), at = sign.indexOf(narrow);
+  if (at < 0) return null;
+  const front = sign.slice(0, at), behind = sign.slice(at + narrow.length);
+  if (!/^[\p{L}\p{Z}]+$/u.test(front + behind)) return null;
+  if (front && whole.startsWith(sign)) return [front, whole.slice(front.length), ""];
+  return behind && whole.endsWith(sign) ? ["", whole.slice(0, -behind.length), behind] : null;
+}
 
 /**
  * A label of a chart's axis: the value its gridline stands at, "0.0026", "2.25", "1.5k". Rounded to one decimal, the

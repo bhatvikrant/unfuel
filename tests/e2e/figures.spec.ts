@@ -4,18 +4,22 @@
  * KWD 0 more"), and two of Stats' axes read "0 · 0 · 0 · 0 · 0" and "0.1 · 0.1 · 0.1". A dollar account had the same
  * sentence and the same axes. And a cost per km had one figure wherever a kilometre costs less than ten of the smallest
  * unit ("KWD 0.003/km" for 2.6 fils, "$0.03/km"), so its chart said "KWD 0.002/km" of a point it drew at 0.0024.
+ * With that tenth of the unit a sign that has letters ("US$0.026" in English, UK) was cut in its turn, "US$0.0…", and
+ * where the sign stands behind the number the unit after it had no room ("0,053 €…" in German). The letters that give way
+ * are the ones that tell a sign from another currency's: not a sign's own ("R$"), and none where the screen shows a second
+ * currency, where "$" was said of both.
  * Each rider here is a browser set to a clock: that is where an account's currency comes from.
  * The checks are soft, so a run on screens that have a figure wrong lists every one of them.
  */
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { addTyped, signIn } from "./helpers";
+import { addTyped, keepAmounts, keptCurrency, signIn } from "./helpers";
 
 /** The day the figures are read on: "Per month" on Home and the periods on Stats count back from it. */
 const TODAY = new Date("2026-12-01T12:00:00");
 
-/** A new rider on a phone in English (US) that says it is in `timezoneId`, taken through their first vehicle: the currency step reads `currency`. */
-async function rider(browser: Browser, timezoneId: string, currency: string): Promise<Page> {
-  const page = await (await browser.newContext({ locale: "en-US", timezoneId })).newPage();
+/** A new rider on a phone in English (US), or in `locale`, that says it is in `timezoneId`, taken through their first vehicle: the currency step reads `currency`. */
+async function rider(browser: Browser, timezoneId: string, currency: string, locale = "en-US"): Promise<Page> {
+  const page = await (await browser.newContext({ locale, timezoneId })).newPage();
   await page.clock.setFixedTime(TODAY);
   await signIn(page);
   await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
@@ -27,9 +31,38 @@ async function rider(browser: Browser, timezoneId: string, currency: string): Pr
   return page;
 }
 
+/** The rider's currency, changed where a rider changes it (More, "Currency"), and what was typed in the one left behind kept in it. */
+async function ridesIn(page: Page, code: string) {
+  await page.goto("/more/preferences");
+  await page.getByRole("combobox", { name: "Currency" }).click();
+  await page.getByRole("option", { name: new RegExp(`^${code} `) }).click();
+  await keepAmounts(page, code);
+  await expect(page.getByRole("combobox", { name: "Currency" })).toContainText(code);
+  await expect.poll(() => keptCurrency(page)).toBe(code);
+}
+
 const figures = (page: Page) => page.getByRole("region", { name: "Your figures" });
-/** The lines of Home's three figures that end in an ellipsis: a number or a note wider than its third of the screen. */
-const cut = (page: Page) => figures(page).evaluate((section) => [...section.querySelectorAll(":scope > div > div")].filter((line) => line.scrollWidth > line.clientWidth).map((line) => line.textContent));
+/**
+ * The lines of Home's three figures that end in an ellipsis: a number or a note wider than its third of the screen. A number
+ * set apart from its sign's letters ends in its own, in its own box. Wider by any fraction of a pixel, which is when a
+ * browser draws the ellipsis: a box's scrollWidth is in whole pixels, and still equals its clientWidth for a figure of
+ * 98.94 px in a line of 98.66 ("NZ$1,244" at 412 px, drawn "NZ$1,2…").
+ */
+const cut = (page: Page) => figures(page).evaluate((section) => {
+  // a rect for each run of text, wherever it wrapped to: none is wider than its box unless it could not break
+  const wider = (box: Element) => {
+    const range = document.createRange();
+    range.selectNodeContents(box);
+    return [...range.getClientRects()].some((text) => text.width > box.getBoundingClientRect().width + 0.01);
+  };
+  return [...section.querySelectorAll(":scope > div > div")].filter((line) => wider(line) || [...line.querySelectorAll(".truncate")].some(wider)).map((line) => line.textContent);
+});
+/** What the figure of the tile called `label` shows: its texts that stand on its one line, a gap written as a space. What gave way has wrapped out of sight under it. */
+const shown = (page: Page, label: string) => figures(page).evaluate((section, label) => {
+  const line = [...section.children].find((tile) => tile.firstElementChild!.textContent!.startsWith(label))!.children[1], box = line.getBoundingClientRect();
+  const on = (text: Element) => { const r = text.getBoundingClientRect(); return r.width > 0 && r.top < box.bottom - 2 && r.bottom > box.top + 2; };
+  return [...line.querySelectorAll("span")].filter((text) => !text.querySelector("span") && on(text)).map((text) => text.textContent).join("").replace(/\p{Z}/gu, " ");
+}, label);
 /** A chart's card on Stats, by its title. */
 const chart = (page: Page, title: string) => page.getByRole("heading", { name: title, exact: true }).locator("xpath=ancestor::section[1]");
 const axis = (page: Page, title: string) => chart(page, title).locator(".recharts-yAxis-tick-labels text");
@@ -162,6 +195,110 @@ test("in dollars a change under one dollar says its cents, a cost per km its ten
   await addTyped(page, { date: "2026-12-01", amount: "12.60", fuel: "14.12", odometer: "12820" });
   await page.goto("/stats");
   await expect.soft(chart(page, "Price per L")).toContainText("5% dearer since 1 Dec: about $0.56 more for your usual 13.53 L.");
+});
+
+test("where a currency's sign has letters, or stands behind its number, Home's cost per km is whole on a phone", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // dollars as a browser in English (UK) writes them, "US$". With its tenth of a cent the figure read "US$0.0…" at 320, 360 and 390 px
+  const page = await rider(browser, "America/New_York", "USD · US Dollar", "en-GB");
+  await addTyped(page, { date: "2026-10-05", amount: "10.50", fuel: "12.4", odometer: "11560" });
+  await addTyped(page, { date: "2026-10-28", amount: "11.50", fuel: "13.5", odometer: "12000" });
+  await addTyped(page, { date: "2026-11-30", amount: "12.00", fuel: "14.1", odometer: "12410" });
+  // the whole figure is on the page, for a screen reader; what a line has no room for has wrapped out of sight
+  await expect.soft(figures(page)).toContainText("US$0.026/km");
+  for (const [width, reads] of [[320, "$0.026"], [360, "$0.026"], [390, "$0.026"], [412, "US$0.026"], [1280, "US$0.026/km"]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(page, "Cost per km"), `at ${width} px`).toBe(reads);
+    // the letters stay wherever there is room for them
+    expect.soft(await shown(page, "Per month"), `at ${width} px`).toBe("US$13");
+  }
+
+  // euros as a browser in German writes them, the sign behind the number: with "/km" it was one piece, and read "0,053 €…"
+  const german = await rider(browser, "Europe/Berlin", "EUR · Euro", "de-DE");
+  await addTyped(german, { date: "2026-10-05", amount: "21.70", fuel: "12.4", odometer: "11560" });
+  await addTyped(german, { date: "2026-10-28", amount: "23.75", fuel: "13.5", odometer: "12000" });
+  await addTyped(german, { date: "2026-11-30", amount: "24.95", fuel: "14.1", odometer: "12410" });
+  for (const [width, reads] of [[320, "0,053 €"], [360, "0,053 €"], [390, "0,053 €"], [412, "0,053 €/km"], [1280, "0,053 €/km"]] as const) {
+    await german.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(german), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(german, "Cost per km"), `at ${width} px`).toBe(reads);
+  }
+
+  // dollars as a browser in French writes them, the letters behind the symbol: they wrap downwards, and the line that shows is the number's
+  const french = await rider(browser, "America/New_York", "USD · US Dollar", "fr-FR");
+  await addTyped(french, { date: "2026-10-05", amount: "10.50", fuel: "12.4", odometer: "11560" });
+  await addTyped(french, { date: "2026-10-28", amount: "11.50", fuel: "13.5", odometer: "12000" });
+  await addTyped(french, { date: "2026-11-30", amount: "12.00", fuel: "14.1", odometer: "12410" });
+  for (const [width, reads] of [[320, "0,026 $"], [360, "0,026 $"], [390, "0,026 $"], [430, "0,026 $US"], [1280, "0,026 $US/km"]] as const) {
+    await french.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(french), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(french, "Cost per km"), `at ${width} px`).toBe(reads);
+    expect.soft(await shown(french, "Per month"), `at ${width} px`).toBe("13 $US");
+  }
+});
+
+test("a month's sign gives up its letters as a cost per km's does, and a number too long by itself still ends in an ellipsis", async ({ browser }) => {
+  test.setTimeout(120_000);
+  // a lorry, in dollars as a browser in English (UK) writes them: a month of four figures read "US$3,9…" on a phone
+  const page = await rider(browser, "America/New_York", "USD · US Dollar", "en-GB");
+  await addTyped(page, { date: "2026-10-05", amount: "3500.00", fuel: "412", odometer: "11560" });
+  await addTyped(page, { date: "2026-10-28", amount: "3600.00", fuel: "424", odometer: "12000" });
+  await addTyped(page, { date: "2026-11-30", amount: "3750.00", fuel: "441", odometer: "12410" });
+  for (const [width, reads] of [[320, "$3,992"], [360, "$3,992"], [390, "$3,992"], [430, "US$3,992"], [1280, "US$3,992"]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(page, "Per month"), `at ${width} px`).toBe(reads);
+  }
+  // one bill of two million takes the month to seven figures: more than a third of a phone holds with no letters at all.
+  // The number ends in an ellipsis, in its own box: the row it stands in has none to give it
+  await addTyped(page, { date: "2026-12-01", amount: "2000000.00", fuel: "440", odometer: "12820" });
+  await expect.soft(figures(page)).toContainText("US$1,071,174");
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(page), `cut at ${width} px`).toContain("US$1,071,174");
+    expect.soft(await figures(page).evaluate((section) => [...section.querySelectorAll("span")].filter((box) => box.scrollWidth > box.clientWidth).map((box) => [box.textContent, getComputedStyle(box).textOverflow])), `at ${width} px`).toEqual([["$1,071,174", "ellipsis"]]);
+  }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  expect.soft(await cut(page)).toEqual([]);
+  expect.soft(await shown(page, "Per month")).toBe("US$1,071,174");
+});
+
+test("a sign keeps the letters that are its own, and every letter where the screen shows a second currency", async ({ browser }) => {
+  test.setTimeout(180_000);
+  // reais as a browser in Portuguese (Brazil) writes them. "R$" is the real's sign: with its letter given way a month read "$ 1.244"
+  const real = await rider(browser, "America/Sao_Paulo", "BRL · Brazilian Real", "pt-BR");
+  await addTyped(real, { date: "2026-10-05", amount: "1000.00", fuel: "170", odometer: "11560" });
+  await addTyped(real, { date: "2026-10-28", amount: "1100.00", fuel: "187", odometer: "14000" });
+  await addTyped(real, { date: "2026-11-30", amount: "1190.00", fuel: "202", odometer: "16600" });
+  for (const width of [320, 360, 375, 390]) {
+    await real.setViewportSize({ width, height: 800 });
+    // whole or, where a line has no room for it, cut as it was ("R$ 1.2…" at 320, 360 and 375 px): never another sign
+    expect.soft(await shown(real, "Per month"), `at ${width} px`).toBe("R$ 1.244");
+    expect.soft(await shown(real, "Cost per km"), `at ${width} px`).toBe("R$ 0,42");
+  }
+
+  // Canadian dollars as a browser in English (US) writes them, "CA$". Alone on the screen the sign gives up its letters
+  const page = await rider(browser, "America/Toronto", "CAD · Canadian Dollar");
+  await addTyped(page, { date: "2026-10-05", amount: "10.50", fuel: "12.4", odometer: "11560" });
+  await addTyped(page, { date: "2026-10-28", amount: "11.50", fuel: "13.5", odometer: "12000" });
+  await addTyped(page, { date: "2026-11-30", amount: "12.00", fuel: "14.1", odometer: "12410" });
+  await page.setViewportSize({ width: 375, height: 800 });
+  expect.soft(await shown(page, "Cost per km")).toBe("$0.026");
+  // then a tank filled across the border, paid in US dollars, which that browser writes "$". The tile read "$0.027" over
+  // "at $0.89/L" and "1 fill-up in $ is not in the cost figures.": one sign for two currencies. Now the sign is whole, and
+  // a line with no room for it ends in an ellipsis, as it did
+  await ridesIn(page, "USD");
+  await addTyped(page, { date: "2026-12-01", amount: "12.60", fuel: "14.12", odometer: "12820" });
+  await ridesIn(page, "CAD");
+  await page.goto("/");
+  await expect(page.getByText("1 fill-up in $ is not in the cost figures.")).toBeVisible();
+  await expect.soft(figures(page)).toContainText("at $0.89/L");
+  for (const [width, reads] of [[320, "CA$0.027"], [375, "CA$0.027"], [390, "CA$0.027"], [1280, "CA$0.027/km"]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    expect.soft(await shown(page, "Cost per km"), `at ${width} px`).toBe(reads);
+    expect.soft(await shown(page, "Per month"), `at ${width} px`).toBe("CA$13");
+  }
 });
 
 test("tanks that cost alike are drawn on gridlines a tenth of a fils apart, and ones that went alike on gridlines that differ", async ({ browser }) => {

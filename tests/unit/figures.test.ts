@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { CURRENCIES } from "@convex/lib/currencies";
-import { axisLabel, budgetMoney, figureParts, money, moneyWhole, perKm, pricePerUnit, wordBehind } from "@/lib/format";
+import { axisLabel, budgetMoney, figureParts, lettersApart, money, moneyWhole, narrowSymbol, perKm, pricePerUnit, wordBehind } from "@/lib/format";
 
 /** Amounts are written in the browser's language, which the app reads off `navigator`. */
 const browserIn = (language: string) => vi.stubGlobal("navigator", { language });
@@ -102,6 +102,62 @@ test("a browser that writes the code behind the number already has it as a unit 
   }
 });
 
+test("a sign behind its number stays with it, the unit after it apart, and a sign's letters are set apart from its symbol", () => {
+  // euros as a browser in German writes them: with "/km" they were one piece, and a phone's tile read "0,053 €…"
+  browserIn("de-DE");
+  const euros = figureParts(perKm({ ...road, costMinor: 4545 }, "EUR"), "EUR");
+  expect(euros.map(spaced)).toEqual(["0,053 €", "/km"]);
+  expect(lettersApart(euros[0], "EUR")).toBeNull();
+  expect(figureParts(moneyWhole(2600, "EUR"), "EUR").map(spaced)).toEqual(["26 €"]);
+  // a sign of a symbol and letters behind its number: dollars in French
+  browserIn("fr-FR");
+  const [dollars, unit] = figureParts(perKm({ ...road, costMinor: 2200 }, "USD"), "USD");
+  expect([spaced(dollars), unit]).toEqual(["0,026 $US", "/km"]);
+  expect(lettersApart(dollars, "USD")?.map(spaced)).toEqual(["", "0,026 $", "US"]);
+  // and with a gap before them, in Canadian French: they are the sign's letters still, not a unit, in a cost per km and in a month
+  browserIn("fr-CA");
+  const canadian = figureParts(perKm({ ...road, costMinor: 2200 }, "USD"), "USD");
+  expect(canadian.map(spaced)).toEqual(["0,026 $ US", "/km"]);
+  expect(lettersApart(canadian[0], "USD")?.map(spaced)).toEqual(["", "0,026 $", " US"]);
+  const [month] = figureParts(moneyWhole(1337, "USD"), "USD");
+  expect([spaced(month), lettersApart(month, "USD")?.map(spaced)]).toEqual(["13 $ US", ["", "13 $", " US"]]);
+  // and in front of it: dollars in English (UK), where "US$0.026" read "US$0.0…" on a phone, and in Portuguese, which puts a gap after the sign
+  browserIn("en-GB");
+  expect(lettersApart(figureParts(perKm({ ...road, costMinor: 2200 }, "USD"), "USD")[0], "USD")).toEqual(["US", "$0.026", ""]);
+  expect(lettersApart(figureParts(moneyWhole(1337, "CAD"), "CAD")[0], "CAD")).toEqual(["CA", "$13", ""]);
+  // one letter is a country too
+  expect(lettersApart(figureParts(moneyWhole(1337, "AUD"), "AUD")[0], "AUD")).toEqual(["A", "$13", ""]);
+  browserIn("pt-BR");
+  expect(lettersApart(figureParts(perKm({ ...road, costMinor: 2200 }, "USD"), "USD")[0], "USD")?.map(spaced)).toEqual(["US", "$ 0,026", ""]);
+  // nothing for a sign with no letters, a word (a unit already) or a figure that is not money
+  for (const figure of ["$0.026", "₹2.59", "0.0026", "≈ 43.5", "2.3", "–"]) expect(lettersApart(figure, "USD"), figure).toBeNull();
+});
+
+test("a sign keeps the letters that are its own, and one that begins with letters behind its number is a unit whole", () => {
+  // "R$" is the real's sign and "C$" the córdoba's, in every language: with the letter gone a month read "$ 1.277" in Brazil
+  // and "$12,345" in Nicaragua, where a bare "$" is the US dollar
+  browserIn("pt-BR");
+  const real = figureParts(moneyWhole(127_740, "BRL"), "BRL")[0];
+  expect([spaced(real), lettersApart(real, "BRL")]).toEqual(["R$ 1.277", null]);
+  expect(lettersApart(figureParts(perKm(2.6, "BRL"), "BRL")[0], "BRL")).toBeNull();
+  browserIn("es-NI");
+  const cordoba = figureParts(moneyWhole(1_234_500, "NIO"), "NIO")[0];
+  expect([cordoba, lettersApart(cordoba, "NIO")]).toEqual(["C$12,345", null]);
+  browserIn("en-US");
+  expect(lettersApart("R$0.026", "BRL")).toBeNull();
+  // the same two characters are the Canadian dollar in Dutch, with its country in front: what tells them apart is the currency
+  browserIn("nl-NL");
+  const dutch = figureParts(moneyWhole(1337, "CAD"), "CAD")[0];
+  expect(lettersApart(dutch, "CAD")?.map(spaced)).toEqual(["C", "$ 13", ""]);
+  // a symbol straight behind its number stays with it, whatever the symbol: pounds in German
+  browserIn("de-DE");
+  expect(figureParts(perKm(2.6, "GBP"), "GBP").map(spaced)).toEqual(["0,026 £", "/km"]);
+  // a sign that begins with letters there is a unit with the "/km", as a currency written as a word is, and the number stands bare
+  expect(figureParts(perKm(2.6, "CAD"), "CAD").map(spaced)).toEqual(["0,026", " CA$/km"]);
+  browserIn("es-ES");
+  expect(figureParts(perKm(2.6, "USD"), "USD").map(spaced)).toEqual(["0,026", " US$/km"]);
+});
+
 test("a cost per km under ten of the currency's smallest unit is written to a tenth of it, and from ten on to the unit", () => {
   browserIn("en-US");
   // a bike in Kuwait, in the United States, in Japan and in Germany: 2.59 fils, 2.59 cents, 5.18 yen and 5.35 cents a km.
@@ -138,7 +194,7 @@ test("a cost per km under ten of the currency's smallest unit is written to a te
 
 test("in every currency the app offers the number stays whole and nothing of the amount is lost", () => {
   const signs = new Set<string>(), words = new Set<string>();
-  for (const language of ["en-US", "en-IN", "en-GB", "de-DE", "fr-FR", "es-MX", "ja-JP", "ar-KW"]) {
+  for (const language of ["en-US", "en-IN", "en-GB", "de-DE", "fr-FR", "fr-CA", "es-MX", "ja-JP", "ar-KW"]) {
     browserIn(language);
     for (const { code } of CURRENCIES) {
       const text = money(123_456, code), parts = figureParts(`${text}/km`, code);
@@ -152,6 +208,17 @@ test("in every currency the app offers the number stays whole and nothing of the
       const cheap = figureParts(perKm(2.6, code), code);
       expect(cheap[0].replace(/\D/g, ""), `${code} in ${language}: ${cheap.map(spaced).join("|")}`).toMatch(/^0*26$/);
       expect(cheap.join(""), `${code} in ${language}`).toMatch(/\/km$/);
+      // the letters a sign has beside its symbol only to tell it from another currency's are set apart whole. What then has
+      // to stay whole is the number and the sign the browser calls the currency's narrow one: no letter of a sign's own has
+      // gone ("R$") and none of a country is left ("US$0.026", eight characters, was cut at 320, 360 and 390 px)
+      const letters = lettersApart(cheap[0], code), stays = letters?.[1] ?? cheap[0], narrow = narrowSymbol(code);
+      const which = `${code} in ${language}: ${cheap.map(spaced).join("|")}, ${letters?.map(spaced).join("|") ?? "no letters apart"}`;
+      if (letters) expect([letters.join(""), /^\p{L}+$/u.test((letters[0] + letters[2]).trim()), stays.includes(narrow)], which).toEqual([cheap[0], true, true]);
+      expect(spaced(stays.replace(narrow, "")).trim(), which).toMatch(/^[\d.,]+$/);
+      // a symbol that stands next to the number, in front of it or straight behind it, is in what stays whole
+      if (/\p{Sc}\s?\d|\d\s?\p{Sc}/u.test(perKm(2.6, code))) expect(stays, which).toMatch(/\p{Sc}/u);
+      // with a narrow sign of one character that is seven characters at most: what a tile's line holds on every phone
+      if ([...narrow].length === 1) expect([...stays].length, which).toBeLessThanOrEqual(7);
       if (language === "en-US") (parts.length === 3 ? words : signs).add(code);
     }
   }
