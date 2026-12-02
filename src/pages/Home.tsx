@@ -9,7 +9,7 @@ import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
 import { headline, MONTH_DAYS, running } from "@convex/lib/mileage";
 import { entryName } from "@convex/lib/upkeep";
-import { budgetMoney, day, daysFromNow, dueText, figureParts, lettersApart, mileage, moneyWhole, percent, perKm, pricePerUnit, sinceText, todayISO, wordBehind } from "@/lib/format";
+import { budgetMoney, day, daysFromNow, dueText, figureParts, leadApart, lettersApart, mileage, moneyWhole, noteParts, percent, perKm, pricePerUnit, sinceText, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
 
@@ -25,12 +25,12 @@ const DUE_AHEAD_DAYS = 30;
  *
  * A figure of money says which `currency` it is in. One written as a word ("KWD", where rupees have "₹") is a unit too:
  * it goes behind its number, "0.003 KWD/km", and gives way as a unit does, the "/km" before it (lib/format.ts,
- * figureParts). The note under the figure is written the same way, "at 0.085 KWD/L", where it read "at KWD 0.08…"; its
- * currency is the figure's unless it says another (the latest bill's, under a cost per km).
+ * figureParts). The note under the figure gives way as the figure does, in any currency (noteParts): "at HK$23.00",
+ * where it read "at HK$23.00…". Its currency is the figure's unless it says another (the latest bill's, under a cost per km).
  */
 function Stat({ label, value, sub, currency, subCurrency = currency, alone }: { label: string; value: string; sub?: string; currency?: string; subCurrency?: string; alone?: boolean }) {
   const [figure, ...units] = figureParts(value, currency);
-  const note = sub && subCurrency ? wordBehind(sub, subCurrency) : null;
+  const note = sub && subCurrency ? noteParts(sub, subCurrency) : null;
   const [, name, aside] = /^(.*?)( \(.*\))$/.exec(label) ?? [null, label, ""];
   return (
     // under 360px the gaps between the three are 8px narrower: the room the price under the middle one needs to stay whole
@@ -45,9 +45,9 @@ function Stat({ label, value, sub, currency, subCurrency = currency, alone }: { 
         {units.map((unit) => <Fragment key={unit}><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></Fragment>)}
       </div>
       {note ? (
-        // one line high as the figure's is: what follows the number wraps out of sight where there is no room for it
-        <div className="mt-0.5 h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground">
-          <span className="whitespace-nowrap">{note[0]}</span>
+        // one line high as the figure's is: what follows the number wraps out of sight where there is no room for it. A pixel into the gap beside it: in parts a note is a hair wider than as one text
+        <div className="mt-0.5 -mr-px h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground">
+          <Whole figure={note[0]} currency={alone ? subCurrency : undefined} note />
           {note.slice(1).map((unit) => <Fragment key={unit}><wbr /><span className="whitespace-nowrap">{unit}</span></Fragment>)}
         </div>
       ) : sub ? <div className="mt-0.5 truncate text-xs text-muted-foreground">{sub}</div> : null}
@@ -206,27 +206,38 @@ export default function HomePage() {
 }
 
 /**
- * What stays whole of a tile's figure. Where its sign has letters beside the symbol ("US$0.026", "CA$13", and
- * "0,026 $US" in French: lib/format.ts, lettersApart) the letters give way where the line has no room, as a unit does,
- * and the symbol stays with the number: "$0.026" on a phone, where it read "US$0.0…". They are a row one line high
- * that wraps: upwards where the letters stand in front, so the line that shows is the number's and the letters' is out
- * of sight under it. A screen reader still reads them, in their place. The row is as high as the tile's line (Stat).
+ * What stays whole of a tile's figure, or of the note under it. Where its sign has letters beside the symbol
+ * ("US$0.026", "CA$13", and "0,026 $US" in French: lib/format.ts, lettersApart) the letters give way where the line has
+ * no room, as a unit does, and the symbol stays with the number: "$0.026" on a phone, where it read "US$0.0…". They are
+ * a row one line high that wraps: upwards where the letters stand in front, so the line that shows is the number's and
+ * the letters' is out of sight under it. A screen reader still reads them, in their place. The row is as high as the
+ * line it stands in (Stat).
  *
  * Those letters are there to tell the sign from another currency's, so they give way only for a `currency` that is
  * the only one on the screen: Stat names it where every fill-up Home shows is in it (`alone`). With a bill in US
  * dollars on a Canadian account "$0.027" stood over "at $0.89/L" and "1 fill-up in $ is not in the cost figures.":
  * there the sign stays whole, "CA$0.027", and a line with no room for it ends in an ellipsis as it did.
+ *
+ * A note begins with a word, "at HK$23.00", "of ₩300,000" (leadApart). Beside letters that may give way the word
+ * stays, and they give way in the room after it: "of $10,000". With none, the word is what gives way, the same way:
+ * "₩300,000", where the note read "of ₩300,00…". What follows the number has gone before either (Stat's line). A note
+ * with no word to give (a short amount has room beside it on any phone) is one piece of text, whatever its sign.
  */
-function Whole({ figure, currency }: { figure: string; currency?: string }) {
-  const letters = currency ? lettersApart(figure, currency) : null;
-  if (!letters) return <span className="whitespace-nowrap">{figure}</span>;
-  const [front, rest, behind] = letters;
-  return (
-    <span className={`inline-flex h-7 max-w-full overflow-hidden align-top sm:h-8 ${front ? "flex-wrap-reverse content-end" : "flex-wrap content-start"}`}>
-      {front ? <span>{front}</span> : null}
+function Whole({ figure, currency, note }: { figure: string; currency?: string; note?: boolean }) {
+  const [lead, amount] = note ? leadApart(figure) : ["", figure];
+  const letters = currency && !(note && !lead) ? lettersApart(amount, currency) : null;
+  if (!letters && !lead) return <span className="whitespace-nowrap">{figure}</span>;
+  const high = note ? "h-4" : "h-7 sm:h-8";
+  const [front, rest, behind] = letters ?? [lead, amount, ""];
+  const row = (
+    <span className={`${letters && lead ? "flex min-w-0" : "inline-flex max-w-full overflow-hidden align-top"} ${high} ${front ? "flex-wrap-reverse content-end" : "flex-wrap content-start"}`}>
+      {/* a note's first word ends in a space */}
+      {front ? <span className="whitespace-pre">{front}</span> : null}
       {/* a number too long for the line by itself still ends in an ellipsis */}
       <span className="min-w-0 truncate">{rest}</span>
       {behind ? <span>{behind}</span> : null}
     </span>
   );
+  if (!letters || !lead) return row;
+  return <span className={`inline-flex ${high} max-w-full overflow-hidden align-top`}><span className="shrink-0 whitespace-pre">{lead}</span>{row}</span>;
 }

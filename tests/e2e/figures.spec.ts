@@ -8,6 +8,9 @@
  * where the sign stands behind the number the unit after it had no room ("0,053 €…" in German). The letters that give way
  * are the ones that tell a sign from another currency's: not a sign's own ("R$"), and none where the screen shows a second
  * currency, where "$" was said of both.
+ * The note under a figure was one piece wherever the currency is not a word in front of its number, and was cut at
+ * 320 px for a litre at 23 Hong Kong dollars ("at HK$23.00…", and a budget of "of HK$10,00…"), for francs in French
+ * ("at 990 F CFA/…", and the budget "of 200 000 F C…" up to 393 px) and for a budget of six figures ("of ₩300,00…").
  * Each rider here is a browser set to a clock: that is where an account's currency comes from.
  * The checks are soft, so a run on screens that have a figure wrong lists every one of them.
  */
@@ -57,12 +60,34 @@ const cut = (page: Page) => figures(page).evaluate((section) => {
   };
   return [...section.querySelectorAll(":scope > div > div")].filter((line) => wider(line) || [...line.querySelectorAll(".truncate")].some(wider)).map((line) => line.textContent);
 });
-/** What the figure of the tile called `label` shows: its texts that stand on its one line, a gap written as a space. What gave way has wrapped out of sight under it. */
-const shown = (page: Page, label: string) => figures(page).evaluate((section, label) => {
-  const line = [...section.children].find((tile) => tile.firstElementChild!.textContent!.startsWith(label))!.children[1], box = line.getBoundingClientRect();
-  const on = (text: Element) => { const r = text.getBoundingClientRect(); return r.width > 0 && r.top < box.bottom - 2 && r.bottom > box.top + 2; };
-  return [...line.querySelectorAll("span")].filter((text) => !text.querySelector("span") && on(text)).map((text) => text.textContent).join("").replace(/\p{Z}/gu, " ");
-}, label);
+/**
+ * What the figure of the tile called `label` shows, or the note under it (`line` 2): its texts that stand on its one
+ * line, a gap written as a space. What gave way has wrapped out of sight under it. Read off the texts themselves, so
+ * a line that is one piece of text reads too.
+ */
+const shown = (page: Page, label: string, line = 1) => figures(page).evaluate((section, [label, at]) => {
+  const line = [...section.children].find((tile) => tile.firstElementChild!.textContent!.startsWith(label))!.children[at], box = line.getBoundingClientRect();
+  let reads = "";
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    if (r.width > 0 && r.top < box.bottom - 2 && r.bottom > box.top + 2) reads += node.textContent;
+  }
+  return reads.replace(/\p{Z}/gu, " ");
+}, [label, line] as const);
+/** A month of four weekly fill-ups, a car's 39 to 41 L unless `litres` says other, each paid as given, and a monthly budget set on Stats. Ends on Home. */
+async function month(page: Page, amounts: string[], budget: string, litres = ["40", "39", "41", "40"]) {
+  const weeks = [["2026-11-09", "45210"], ["2026-11-16", "45700"], ["2026-11-23", "46190"], ["2026-11-30", "46700"]];
+  for (const [i, [date, odometer]] of weeks.entries()) await addTyped(page, { date, amount: amounts[i], fuel: litres[i], odometer });
+  await page.goto("/stats");
+  await page.getByRole("button", { name: "Set a monthly budget" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill(budget);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/");
+}
 /** A chart's card on Stats, by its title. */
 const chart = (page: Page, title: string) => page.getByRole("heading", { name: title, exact: true }).locator("xpath=ancestor::section[1]");
 const axis = (page: Page, title: string) => chart(page, title).locator(".recharts-yAxis-tick-labels text");
@@ -298,6 +323,48 @@ test("a sign keeps the letters that are its own, and every letter where the scre
     await page.setViewportSize({ width, height: 800 });
     expect.soft(await shown(page, "Cost per km"), `at ${width} px`).toBe(reads);
     expect.soft(await shown(page, "Per month"), `at ${width} px`).toBe("CA$13");
+  }
+});
+
+test("the note under a figure gives way where a phone has no room for it: what follows its number, a sign's letters, and with neither its first word", async ({ browser }) => {
+  test.setTimeout(240_000);
+  // a van in Hong Kong, in English (US): a litre at 23 dollars, 80 L a week, a budget of ten thousand. The notes were one piece each, and read "at HK$23.00…" and "of HK$10,00…" at 320 px
+  const page = await rider(browser, "Asia/Hong_Kong", "HKD · Hong Kong Dollar");
+  await month(page, ["1840.00", "1794.00", "1886.00", "1840.00"], "10000", ["80", "78", "82", "80"]);
+  // the whole note is on the page, for a screen reader; what a line has no room for has wrapped out of sight
+  await expect.soft(figures(page)).toContainText("at HK$23.00/L");
+  await expect.soft(figures(page)).toContainText("of HK$10,000");
+  // the unit goes first, as under the figure over it ("HK$3.76"); a budget has none, and its sign's letters go, as its figure's have ("$7,995")
+  for (const [width, price, budget] of [[320, "at HK$23.00", "of $10,000"], [344, "at HK$23.00/L", "of HK$10,000"], [360, "at HK$23.00/L", "of HK$10,000"], [390, "at HK$23.00/L", "of HK$10,000"], [1280, "at HK$23.00/L", "of HK$10,000"]] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(page, "Cost per km", 2), `at ${width} px`).toBe(price);
+    expect.soft(await shown(page, "Per month", 2), `at ${width} px`).toBe(budget);
+  }
+
+  // a car in Dakar, in French, which writes the franc behind its number: "at 990 F CFA/…" at 320 px, and the budget "of 200 000 F C…" up to 393 px
+  const french = await rider(browser, "Africa/Dakar", "XOF · West African CFA Franc", "fr-SN");
+  await month(french, ["39600", "38610", "40590", "39600"], "200000");
+  await expect.soft(figures(french)).toContainText(/at 990\sF\sCFA\/L/);
+  await expect.soft(figures(french)).toContainText(/of 200\s000\sF\sCFA/);
+  // a currency's word behind its number is a unit, as one in front is: it goes after "/L", and the number stays
+  for (const [width, price, budget] of [[320, "at 990 F CFA", "of 200 000"], [360, "at 990 F CFA/L", "of 200 000"], [390, "at 990 F CFA/L", "of 200 000"], [412, "at 990 F CFA/L", "of 200 000 F CFA"], [1280, "at 990 F CFA/L", "of 200 000 F CFA"]] as const) {
+    await french.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(french), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(french, "Cost per km", 2), `at ${width} px`).toBe(price);
+    expect.soft(await shown(french, "Per month", 2), `at ${width} px`).toBe(budget);
+  }
+
+  // a car in Seoul, in Korean: the won's sign has no letters and a budget has no unit, so its first word is all it has to give. It read "of ₩300,00…" at 320 px
+  const korean = await rider(browser, "Asia/Seoul", "KRW · South Korean Won", "ko-KR");
+  await month(korean, ["66720", "65052", "68388", "66720"], "300000");
+  await expect.soft(figures(korean)).toContainText("of ₩300,000");
+  for (const [width, budget] of [[320, "₩300,000"], [344, "of ₩300,000"], [390, "of ₩300,000"], [1280, "of ₩300,000"]] as const) {
+    await korean.setViewportSize({ width, height: 800 });
+    // the notes alone: a month of six figures is cut in its own line on a phone, as it was ("₩289,…")
+    expect.soft((await cut(korean)).filter((text) => /^(at|of) /.test(text!)), `notes cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(korean, "Cost per km", 2), `at ${width} px`).toBe("at ₩1,668/L");
+    expect.soft(await shown(korean, "Per month", 2), `at ${width} px`).toBe(budget);
   }
 });
 

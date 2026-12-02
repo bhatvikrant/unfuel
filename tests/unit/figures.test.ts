@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { CURRENCIES } from "@convex/lib/currencies";
-import { axisLabel, budgetMoney, figureParts, lettersApart, money, moneyWhole, narrowSymbol, perKm, pricePerUnit, wordBehind } from "@/lib/format";
+import { axisLabel, budgetMoney, figureParts, leadApart, lettersApart, money, moneyWhole, narrowSymbol, noteParts, perKm, pricePerUnit, wordBehind } from "@/lib/format";
 
 /** Amounts are written in the browser's language, which the app reads off `navigator`. */
 const browserIn = (language: string) => vi.stubGlobal("navigator", { language });
@@ -158,6 +158,54 @@ test("a sign keeps the letters that are its own, and one that begins with letter
   expect(figureParts(perKm(2.6, "USD"), "USD").map(spaced)).toEqual(["0,026", " US$/km"]);
 });
 
+test("the note under a figure gives way as the figure does: what follows its number, a sign's letters, and with neither its first word", () => {
+  browserIn("en-US");
+  // a car in Hong Kong: the note was one piece, and a phone 320 px wide read "at HK$23.00…"
+  const price = noteParts(`at ${pricePerUnit(92_000, 40_000, "HKD")}`, "HKD")!;
+  expect(price).toEqual(["at HK$23.00", "/L"]);
+  // beside a sign's letters the word it begins with stays, and the letters are what gives way: "of $10,000"
+  expect(leadApart(price[0])).toEqual(["at ", "HK$23.00"]);
+  expect(lettersApart(leadApart(price[0])[1], "HKD")).toEqual(["HK", "$23.00", ""]);
+  expect(noteParts(`of ${budgetMoney(1_000_000, "HKD")}`, "HKD")).toEqual(["of HK$10,000"]);
+  expect(leadApart("of HK$10,000")).toEqual(["of ", "HK$10,000"]);
+  // a sign with no letters, a budget with no unit: the word is all the note has to give, "₩300,000" where it read "of ₩300,00…"
+  const won = noteParts(`of ${budgetMoney(300_000, "KRW")}`, "KRW")!;
+  expect(won).toEqual(["of ₩300,000"]);
+  expect(leadApart(won[0])).toEqual(["of ", "₩300,000"]);
+  expect(lettersApart(leadApart(won[0])[1], "KRW")).toBeNull();
+  // rupees, by the litre and by the kilo of CNG: the text they always had, with its unit set apart
+  expect(noteParts(`at ${pricePerUnit(120_050, 14_100, "INR")}`, "INR")).toEqual(["at ₹85.14", "/L"]);
+  expect(noteParts(`at ${pricePerUnit(7659, 1000, "INR", "cng")}`, "INR")).toEqual(["at ₹76.59", "/kg"]);
+  expect(noteParts(`of ${budgetMoney(600_000, "INR")}`, "INR")).toEqual(["of ₹6,000"]);
+  // a word in front of its number goes behind it, as it did
+  expect(noteParts(`at ${pricePerUnit(1200, 14_100, "KWD")}`, "KWD")).toEqual(["at 0.085", " KWD", "/L"]);
+  expect(noteParts(`of ${budgetMoney(22_500, "KWD")}`, "KWD")).toEqual(["of 22.500", " KWD"]);
+  // an amount of seven characters or fewer has room beside its word on any phone: no word is set apart, and the note
+  // is one piece of text, as it was. Eight may not have, with or without letters in the sign
+  for (const whole of ["at ₹85.14", "of ₹6,000", "at 0.085", "of 22.500", "at $0.85", "at US$0.85", "of US$60", "of MOP$500", "at 990"]) expect(leadApart(whole), whole).toEqual(["", whole]);
+  for (const [whole, amount] of [["of ₹1,00,000", "₹1,00,000"], ["at $ 4.180,00", "$ 4.180,00"], ["of 2,000,000", "2,000,000"], ["of MX$5,000", "MX$5,000"]]) expect(leadApart(whole), whole).toEqual([whole.slice(0, 3), amount]);
+
+  // a word behind its number, as French writes francs and Hungarian forints: with "/L" it was one piece, "at 990 F CFA/…"
+  browserIn("fr-SN");
+  expect(noteParts(`at ${pricePerUnit(39_600, 40_000, "XOF")}`, "XOF")!.map(spaced)).toEqual(["at 990", " F CFA", "/L"]);
+  expect(noteParts(`of ${budgetMoney(200_000, "XOF")}`, "XOF")!.map(spaced)).toEqual(["of 200 000", " F CFA"]);
+  browserIn("hu-HU");
+  expect(noteParts(`at ${pricePerUnit(2_396_000, 40_000, "HUF")}`, "HUF")!.map(spaced)).toEqual(["at 599,00", " Ft", "/L"]);
+  // a sign behind its number stays with it, and its letters are found behind the word the note begins with
+  browserIn("de-DE");
+  expect(noteParts(`at ${pricePerUnit(2495, 14_100, "EUR")}`, "EUR")!.map(spaced)).toEqual(["at 1,77 €", "/L"]);
+  browserIn("fr-FR");
+  const french = noteParts(`at ${pricePerUnit(1200, 14_100, "USD")}`, "USD")!;
+  expect(french.map(spaced)).toEqual(["at 0,85 $US", "/L"]);
+  expect(leadApart(french[0]).map(spaced)).toEqual(["at ", "0,85 $US"]);
+  expect(lettersApart(leadApart(french[0])[1], "USD")?.map(spaced)).toEqual(["", "0,85 $", "US"]);
+
+  // a note in words is no amount, and is left as it is; a figure begins with no word
+  browserIn("en-US");
+  for (const words of ["since Nov", "since 2024", "past year", "next fill-up", "last 3 tanks"]) expect(noteParts(words, "HKD"), words).toBeNull();
+  for (const figure of ["$13", "HK$1.85", "0.0026", "≈ 12.4", "–"]) expect(leadApart(figure), figure).toEqual(["", figure]);
+});
+
 test("a cost per km under ten of the currency's smallest unit is written to a tenth of it, and from ten on to the unit", () => {
   browserIn("en-US");
   // a bike in Kuwait, in the United States, in Japan and in Germany: 2.59 fils, 2.59 cents, 5.18 yen and 5.35 cents a km.
@@ -219,6 +267,15 @@ test("in every currency the app offers the number stays whole and nothing of the
       if (/\p{Sc}\s?\d|\d\s?\p{Sc}/u.test(perKm(2.6, code))) expect(stays, which).toMatch(/\p{Sc}/u);
       // with a narrow sign of one character that is seven characters at most: what a tile's line holds on every phone
       if ([...narrow].length === 1) expect([...stays].length, which).toBeLessThanOrEqual(7);
+      // the note under a figure, "at …/L": nothing of it is lost, every digit is in the part that does not break, its
+      // unit is the last part and so the first to go
+      const note = noteParts(`at ${text}/L`, code) ?? [];
+      const said = `${code} in ${language}: at ${spaced(text)}/L → ${note.map(spaced).join("|")}`;
+      expect([...note.join("")].filter((c) => /\P{Z}/u.test(c)).sort().join(""), said).toBe([...`at ${text}/L`].filter((c) => /\P{Z}/u.test(c)).sort().join(""));
+      expect(note.slice(1).join(""), said).not.toMatch(/\d/);
+      expect(note[note.length - 1], said).toBe("/L");
+      // the word is set apart from an amount of more than seven characters, and from no shorter one
+      expect(leadApart(note[0]), said).toEqual([...note[0]].length > 10 ? ["at ", note[0].slice(3)] : ["", note[0]]);
       if (language === "en-US") (parts.length === 3 ? words : signs).add(code);
     }
   }

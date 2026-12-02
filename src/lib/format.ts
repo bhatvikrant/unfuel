@@ -136,6 +136,33 @@ export function lettersApart(whole: string, currency: string): [front: string, r
   if (front && whole.startsWith(sign)) return [front, whole.slice(front.length), ""];
   return behind && whole.endsWith(sign) ? ["", whole.slice(0, -behind.length), behind] : null;
 }
+/**
+ * The note under one of Home's figures, where it holds an amount, as what stays whole and what follows it:
+ * "at HK$23.00", "/L"; "of ₩300,000". What follows gives way where the tile's line has no room, the last first, as in
+ * the figure. A currency written as a word is one of those wherever it stands: in front of its number it is moved
+ * behind (wordBehind), and behind it, as French writes francs, it is set apart, "at 990", " F CFA", "/L". With all of
+ * it one piece the note read "at HK$23.00…" and "at 990 F CFA/…" on a phone. Nothing for a note in words ("since Nov").
+ */
+export function noteParts(text: string, currency: string): string[] | null {
+  const word = wordBehind(text, currency);
+  if (word || !text.includes(currencySymbol(currency))) return word;
+  const [whole, ...units] = unitApart(text);
+  // the "/L" apart from a word before it
+  return [whole, ...units.flatMap((unit) => unit.split(/(?=\/[^/]*$)/))];
+}
+/**
+ * The word a note begins with, apart from its amount: "at ", "HK$23.00"; "of ", "₩300,000". The tile lets it give way
+ * where the amount has no room and nothing else to give, so a budget of six figures reads "₩300,000" where it read
+ * "of ₩300,00…". No word where the text does not begin with one ("$13"), nor where the amount is seven characters or
+ * fewer ("at ₹85.14", "of US$60"): that much has room beside the word on any phone, and the note stays one piece of
+ * text, as a copy and a screen reader had it.
+ * shortcut: seven is counted, not measured (every currency in two engines, in the tiles' 12 px type from 320 px
+ * wide); narrower tiles or larger type need it counted again.
+ */
+export function leadApart(note: string): [lead: string, amount: string] {
+  const [, lead, amount] = /^(\p{L}+\s)(.+)$/u.exec(note) ?? [];
+  return lead && [...amount].length > 7 ? [lead, amount] : ["", note];
+}
 
 /**
  * A label of a chart's axis: the value its gridline stands at, "0.0026", "2.25", "1.5k". Rounded to one decimal, the
