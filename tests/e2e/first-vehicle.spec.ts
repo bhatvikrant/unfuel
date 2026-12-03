@@ -148,5 +148,6 @@ test("with the server out of reach a device opens on what it kept: its vehicle, 
 
   // back in reach, it arrives as the account's second vehicle: the one set up on A is as A left it
   b.mend();
-  await expect.poll(() => b.stored(again), { timeout: 60_000 }).toEqual([THAR, { name: "My bike", body: "commuter", fuelType: "petrol" }]);
+  // black is the colour a vehicle being added starts in
+  await expect.poll(() => b.stored(again), { timeout: 60_000 }).toEqual([THAR, { name: "My bike", body: "commuter", color: "#16171a", fuelType: "petrol" }]);
 });

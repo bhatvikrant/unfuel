@@ -28,6 +28,7 @@ test.each(Object.keys(BODIES))("the %s model takes the rider's colour and plate,
   const { used, credit } = read(body);
   expect(used.some((name) => name.startsWith("Paint_"))).toBe(true);
   expect(used.filter((name) => name === "Plate")).toHaveLength(1);
+  expect(used.some((name) => /^Seat(_|$)/.test(name))).toBe(true);
   // bodywork under any other name would keep its own colour: the one such part these files had is gone
   expect(used.filter((name) => /^Frame_(?!Black)/.test(name))).toEqual([]);
   // and a tyre is black on every vehicle: the cruiser's came with white walls

@@ -72,7 +72,7 @@ export default defineSchema({
     body: v.optional(vehicleBody),
     /** Paint, as "#rrggbb". */
     color: v.optional(v.string()),
-    /** A two-wheeler's seat, as "#rrggbb". Black (convex/lib/vehicles.ts SEAT) while it has none. */
+    /** The seats, as "#rrggbb". Grey (convex/lib/vehicles.ts SEAT) while it has none. */
     seatColor: v.optional(v.string()),
     plate: v.optional(v.string()),
     engineCc: v.optional(v.number()),

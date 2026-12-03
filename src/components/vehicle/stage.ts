@@ -8,10 +8,9 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { BODIES, SEAT, type Body } from "@convex/lib/vehicles";
+import { SEAT, type Body } from "@convex/lib/vehicles";
 import { modelFile } from "./models";
 
-/** `seat`: a two-wheeler's; a car's seats stay as they were made. */
 export type Look = { body: Body; color: string; seat: string; plate: string };
 export type Stage = ReturnType<typeof createStage>;
 
@@ -36,21 +35,21 @@ const backing = new THREE.MeshStandardMaterial({ color: 0x2c2c2f, roughness: 0.5
 /**
  * A model from its file, in the rider's paint. The files' maker names every material: painted bodywork
  * is Paint_<colour>, and all of it takes the rider's colour, so no panel is left in one the rider did
- * not choose (tests/unit/models.test.ts holds every file to this). A two-wheeler's seat, Seat_<colour>,
- * takes `seat` the same way and keeps its grain. The number plate is Plate.
+ * not choose (tests/unit/models.test.ts holds every file to this). The seats, Seat or Seat_<kind>,
+ * take `seat` the same way and keep their grain. The number plate is Plate.
  */
 async function build(body: Body, paint: THREE.Material, seat: THREE.Color) {
   if (!read.has(body)) read.set(body, modelFile(body).then((file) => loader.parseAsync(file, "")).then((f) => f.scene));
   // a model that failed is forgotten, so the next time it is asked for it is tried again
   const g = (await read.get(body)!.catch((e: unknown) => { read.delete(body); throw e; })).clone(true);
   g.updateMatrixWorld(true);
-  const plates: THREE.Mesh[] = [], seats: THREE.Material[] = [], bike = BODIES[body].wheels === 2;
+  const plates: THREE.Mesh[] = [], seats: THREE.Material[] = [];
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.castShadow = true;
     const name = (o.material as THREE.Material).name;
     if (name.startsWith("Paint_")) o.material = paint;
-    if (bike && name.startsWith("Seat_")) {
+    if (/^Seat(_|$)/.test(name)) {
       // the file's seat is a picture of leather in one colour: the picture goes, its grain stays, and the colour is the stage's
       const own = (o.material as THREE.MeshStandardMaterial).clone();
       own.map = null;
