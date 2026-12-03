@@ -153,7 +153,7 @@ Facts:
 - When the odometer reaches its next 5,000 km, at the pace of the last five stretches
 - About how much CO₂ the fuel produced
 
-Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year (beside the budget, when one is set). Under the vehicle's name: when it was last filled, and about when the next fill-up is due (the last one plus the average of the last three gaps). That is one line wherever it fits; on a 320 px phone a date that carries its year leaves it no room, and the forecast goes onto a second line ("Last filled 30 Nov", then "next around 12 Jan 2027").
+Home's figures: mileage and cost per km over the last five stretches, and what fuel costs per month over the past year (beside the budget, when one is set). Under the vehicle's name: when it was last filled. A card under the figures says about when the next fill-up is due (the last one plus the average of the last three gaps, said to be an estimate) and names the station whose tanks ran furthest against the vehicle's average, once two or more stations have three fill-ups each and the best is at least 1% above it.
 
 How these figures are written, where a currency's unit is worth much or its sign is a word:
 
