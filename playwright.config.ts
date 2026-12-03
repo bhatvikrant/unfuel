@@ -16,6 +16,11 @@ export default defineConfig({
   use: {
     baseURL: process.env.E2E_BASE_URL ?? "http://localhost:5173",
     timezoneId: "Asia/Kolkata",
+    // The machine's own graphics chip. The test browser otherwise draws the vehicle models in software,
+    // where several at once starve each other until a click times out, and no frame time means anything.
+    // shortcut: Metal is a Mac's way to the chip, and these run on one; name another machine's here when they run elsewhere.
+    channel: "chromium",
+    launchOptions: { args: ["--enable-gpu", "--use-angle=metal"] },
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },

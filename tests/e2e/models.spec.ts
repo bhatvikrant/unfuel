@@ -5,9 +5,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signUp } from "./helpers";
 
-// The machine's own graphics chip, which the test browser otherwise leaves for a slow stand-in in software.
-test.use({ channel: "chromium", launchOptions: { args: ["--enable-gpu", "--use-angle=metal"] } });
-
 /** What the page asks for from here on, in order: "engine" for the 3D engine, a model's file by its address. */
 function watch(page: Page) {
   const asked: string[] = [];
@@ -82,7 +79,7 @@ test("a model that is slow to arrive holds nothing up: the screen is whole and a
 
 /**
  * A phone's processor is some four times slower than the machine these run on, so the browser's is
- * slowed by that much. The drawing is done by this machine's graphics chip, not a phone's: this is a
+ * slowed by that much. The drawing is done by this machine's graphics chip (playwright.config.ts), not a phone's: this is a
  * guard against a model's arrival freezing the screen (reading its file on the page, say, or making
  * its shaders in the frame that draws it), not a measure of a phone.
  */
