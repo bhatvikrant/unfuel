@@ -76,10 +76,11 @@ export function applyTheme(theme: Theme, look: Look = current): void {
   else delete root.dataset.black;
 
   // The accent takes the main button and the rider's figures (--brand) together, so the app still has one
-  // colour. The focus ring stays grey whatever is chosen.
+  // colour. The focus ring stays grey whatever is chosen. Amber on an accent button would not show, so the add
+  // fill-up button then fills with ink (--tank, index.css).
   const chosen = ACCENTS[look.accent ?? ""];
   const a = chosen && look.accent !== "neutral" ? (dark && chosen.dark) || chosen : undefined;
-  for (const [name, value] of [["--primary", a?.primary], ["--primary-foreground", a?.fg], ["--brand", a?.primary]] as const) {
+  for (const [name, value] of [["--primary", a?.primary], ["--primary-foreground", a?.fg], ["--brand", a?.primary], ["--tank", a && "var(--foreground)"], ["--tank-foreground", a && "var(--background)"]] as const) {
     if (value) root.style.setProperty(name, value);
     else root.style.removeProperty(name);
   }
