@@ -90,7 +90,7 @@ function Shell() {
       {/* its own paper, so a page pattern stops at the sidebar */}
       <aside inert={covered} className="sticky top-0 hidden h-dvh w-56 shrink-0 flex-col self-start border-r bg-background px-3 py-4 md:flex">
         <div className="px-2.5 pb-5"><Logo /></div>
-        <Button asChild className="mb-4 h-9 justify-start gap-2.5 px-2.5"><NavLink to="/add"><Plus className="size-4" /> Add fill-up</NavLink></Button>
+        <Button asChild className="tank isolate mb-4 h-9 justify-start gap-2.5 px-2.5"><NavLink to="/add"><span className="tank-fill" /><Plus className="size-4" /> Add fill-up</NavLink></Button>
         <nav aria-label="Main" className="flex flex-col gap-0.5">
           {tabs.map((t) => (
             <NavLink key={t.to} to={t.to} className={link(t.to === "/more" ? under(pathname, ["/more"]) : isActive(pathname, t.to))}>
@@ -133,8 +133,8 @@ function Shell() {
         <SyncStrip />
         <div className="grid h-14 grid-cols-5">
           {tabs.slice(0, 2).map((t) => <Tab key={t.to} {...t} active={isActive(pathname, t.to)} badge={t.to === "/" ? fuel.pending.length : 0} />)}
-          <NavLink to="/add" aria-label="Add fill-up" className="group flex items-center justify-center">
-            <span className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground transition-[scale] duration-150 ease-out group-active:scale-[0.97]"><Plus className="size-5" /></span>
+          <NavLink to="/add" aria-label="Add fill-up" className="tank group flex items-center justify-center text-primary-foreground">
+            <span className="relative isolate flex size-11 items-center justify-center rounded-full bg-primary transition-[scale,color] duration-150 ease-out group-active:scale-[0.97]"><span className="tank-fill" /><Plus className="size-5" /></span>
           </NavLink>
           {tabs.slice(2).map((t) => <Tab key={t.to} {...t} active={isActive(pathname, t.to)} badge={0} />)}
         </div>
