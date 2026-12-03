@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { latinDigits, normalizeDecimal } from "@convex/lib/money";
 import { DOC_PDF_MAX_BYTES, DOC_PDF_TYPE } from "@convex/lib/vehicleRead";
-import { BODIES, bodyOf, cleanPlate, PAINTS, PLATE_MAX, PRIMER, type Body } from "@convex/lib/vehicles";
+import { BODIES, bodyOf, cleanPlate, PAINTS, PLATE_MAX, PRIMER, SEAT, SEATS, type Body } from "@convex/lib/vehicles";
 import { useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,13 +38,13 @@ const HINTS = { 2: "Royal Enfield Meteor 350", 4: "Mercedes-Benz C-Class" } as c
 /** The newest model year a vehicle can have: next year's are sold this year. */
 const NEXT_YEAR = new Date().getFullYear() + 1;
 
-type Draft = { body: Body; name: string; color?: string; plate: string; cc: string; fuelType: keyof typeof FUEL_NAMES; tank: string; year: string };
+type Draft = { body: Body; name: string; color?: string; seat?: string; plate: string; cc: string; fuelType: keyof typeof FUEL_NAMES; tank: string; year: string };
 
 const draftOf = (v?: Vehicle): Draft => ({
   body: v ? bodyOf(v) : "commuter",
   // the placeholder an account used to be given is not a name anyone chose
   name: !v || (v.name === "My vehicle" && !v.body) ? "" : v.name,
-  color: v?.color, plate: v?.plate ?? "", cc: v?.engineCc ? String(v.engineCc) : "", fuelType: v?.fuelType ?? "petrol",
+  color: v?.color, seat: v?.seatColor, plate: v?.plate ?? "", cc: v?.engineCc ? String(v.engineCc) : "", fuelType: v?.fuelType ?? "petrol",
   tank: v?.tankMilli ? String(v.tankMilli / 1000) : "", year: v?.year ? String(v.year) : "",
 });
 
@@ -68,6 +68,32 @@ function Field({ id, label, error, children }: { id: string; label: string; erro
       <Label htmlFor={id}>{label}</Label>
       {children}
       {error ? <p className="text-xs text-destructive">That does not look right</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Colours to pick one from, and the device's own picker for any other. `of`: what is being coloured,
+ * when it is not the vehicle itself ("seat"), so each button says so. `bare`: where the picker starts
+ * while nothing is chosen.
+ */
+function Swatches({ paints, value, bare, of, onPick }: { paints: readonly (readonly [hex: string, name: string])[]; value?: string; bare: string; of?: string; onPick: (hex: string) => void }) {
+  const own = !!value && !paints.some(([hex]) => hex === value);
+  const ring = "shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent";
+  return (
+    <div role="group" aria-label={of ? `Colour of the ${of}` : "Colour"} className="grid max-w-80 grid-cols-6 gap-y-3">
+      {paints.map(([hex, name]) => (
+        <button key={hex} type="button" aria-label={of ? `${name} ${of}` : name} aria-pressed={value === hex} onClick={() => onPick(hex)} className="group flex size-11 items-center justify-center outline-none">
+          <span style={{ background: hex }} className={cn("size-8 rounded-full transition-[outline-color,scale] duration-150 ease-out group-focus-visible:outline-ring group-active:scale-[0.95]", ring, value === hex && "outline-foreground")} />
+        </button>
+      ))}
+      {/* any other colour: the device's own picker */}
+      <label className="group relative flex size-11 cursor-pointer items-center justify-center">
+        <input type="color" aria-label={of ? `Another ${of} colour` : "Another colour"} className="absolute inset-0 size-full cursor-pointer opacity-0" value={value ?? bare} onChange={(e) => onPick(e.target.value)} />
+        <span style={own ? { background: value } : undefined} className={cn("flex size-8 items-center justify-center rounded-full text-muted-foreground group-focus-within:outline-ring", ring, own && "outline-foreground")}>
+          {own ? null : <Plus className="size-4" />}
+        </span>
+      </label>
     </div>
   );
 }
@@ -124,9 +150,10 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   }, [screen]);
   const wheels = BODIES[d.body].wheels;
   const plate = cleanPlate(d.plate);
+  // only a two-wheeler's seat is the rider's to choose, and black is what one is with nothing kept
+  const seat = wheels === 2 && d.seat !== SEAT ? d.seat : undefined;
   const fine = typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
-  const ownColour = !!d.color && !PAINTS.some(([hex]) => hex === d.color);
 
   const num = (s: string) => (s.trim() ? Number(latinDigits(s)) : undefined);
   const cc = num(d.cc), tank = num(normalizeDecimal(d.tank, true)), year = num(d.year);
@@ -184,8 +211,8 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
     try {
       // the currency first: should the vehicle then fail, pressing again sets it once more and nothing is half done
       if (asks && currency) await chooseCurrency({ currency });
-      if (vehicle) await update({ id: vehicle._id, ...fields, tankMilli: tankMilli ?? null, color: d.color ?? null, plate: plate || null, engineCc: cc ?? null, year: year ?? null });
-      else await create({ ...fields, tankMilli, color: d.color, plate: plate || undefined, engineCc: cc, year });
+      if (vehicle) await update({ id: vehicle._id, ...fields, tankMilli: tankMilli ?? null, color: d.color ?? null, seatColor: seat ?? null, plate: plate || null, engineCc: cc ?? null, year: year ?? null });
+      else await create({ ...fields, tankMilli, color: d.color, seatColor: seat, plate: plate || undefined, engineCc: cc, year });
       if (editing) return onClose();
       navigator.vibrate?.(12);
       setDone(name);
@@ -210,7 +237,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   return (
     <div className="safe-x fixed inset-0 z-50 flex flex-col bg-background md:flex-row">
       <div className="relative h-[45dvh] min-h-48 shrink-0 bg-secondary md:h-auto md:min-h-0 md:flex-1" onPointerDown={() => setTurned(true)}>
-        <VehicleStage body={d.body} color={d.color} plate={plate} face={step === 4 && !done ? "rear" : "front"} spin={spin} className="absolute inset-0" />
+        <VehicleStage body={d.body} color={d.color} seat={d.seat} plate={plate} face={step === 4 && !done ? "rear" : "front"} spin={spin} className="absolute inset-0" />
         <p className={cn("pointer-events-none absolute inset-x-0 bottom-7 text-center text-xs text-muted-foreground transition-opacity duration-300 select-none md:bottom-6", turned && "opacity-0")}>Drag to turn</p>
       </div>
 
@@ -302,21 +329,14 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
 
                 {step === 3 ? (
                   <div className="space-y-3">
-                    <div className="grid max-w-80 grid-cols-6 gap-y-3">
-                      {PAINTS.map(([hex, name]) => (
-                        <button key={hex} type="button" aria-label={name} aria-pressed={d.color === hex} onClick={() => set({ color: hex })} className="group flex size-11 items-center justify-center outline-none">
-                          <span style={{ background: hex }} className={cn("size-8 rounded-full shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent transition-[outline-color,scale] duration-150 ease-out group-focus-visible:outline-ring group-active:scale-[0.95]", d.color === hex && "outline-foreground")} />
-                        </button>
-                      ))}
-                      {/* any other colour: the device's own picker */}
-                      <label className="group relative flex size-11 cursor-pointer items-center justify-center">
-                        <input type="color" aria-label="Another colour" className="absolute inset-0 size-full cursor-pointer opacity-0" value={d.color ?? PRIMER} onChange={(e) => set({ color: e.target.value })} />
-                        <span style={ownColour ? { background: d.color } : undefined} className={cn("flex size-8 items-center justify-center rounded-full text-muted-foreground shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--foreground)_16%,transparent)] outline-2 outline-offset-2 outline-transparent group-focus-within:outline-ring", ownColour && "outline-foreground")}>
-                          {ownColour ? null : <Plus className="size-4" />}
-                        </span>
-                      </label>
-                    </div>
+                    <Swatches paints={PAINTS} value={d.color} bare={PRIMER} onPick={(color) => set({ color })} />
                     <p className="text-sm text-muted-foreground">{d.color ? PAINTS.find(([hex]) => hex === d.color)?.[1] ?? "Your own colour" : "Pick one, or leave it bare."}</p>
+                    {wheels === 2 ? (
+                      <div className="space-y-2 pt-2">
+                        <p className="text-sm font-medium">Seat</p>
+                        <Swatches of="seat" paints={SEATS} value={d.seat ?? SEAT} bare={SEAT} onPick={(seat) => set({ seat })} />
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 

@@ -1,3 +1,23 @@
-hatchback.glb, sedan.glb, suv.glb: car models by Quaternius (quaternius.com), from poly.pizza.
-Licence: Creative Commons Zero (CC0 1.0), https://creativecommons.org/publicdomain/zero/1.0/
-The two-wheelers are not files: they are built in code (src/components/vehicle/bikes.ts).
+The vehicle models in this folder are by vinish.dev (https://vinish.dev/free-3d-models/), licensed
+under Creative Commons Attribution 4.0 (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+scooter.glb     "Scooter" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+commuter.glb    "Street Motorcycle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+cruiser.glb     "Cruiser Motorcycle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+sport.glb       "Sport Motorcycle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+adventure.glb   "Adventure Motorcycle" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+hatchback.glb   "Hot Hatchback" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+sedan.glb       "Executive Sedan" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+suv.glb         "Luxury SUV" by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0
+
+Changes made to them:
+- Every file is compressed:
+  gltf-transform optimize in.glb out.glb --compress meshopt --palette false --texture-compress webp --texture-size 512
+  (--palette false keeps the materials' names, which the app reads.)
+- commuter.glb: the red frame is made black, like the other frames.
+- In the app (src/components/vehicle/stage.ts) the painted parts take the rider's colour, a two-wheeler's
+  seat takes the colour the rider picks for it (black unless they do), the number plate shows the
+  rider's own, and the two-wheelers are given a front plate.
+
+The licence asks for credit where the models are used: the app gives it at the foot of its More
+page (src/pages/More.tsx). Each file also carries its credit inside it.

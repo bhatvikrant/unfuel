@@ -68,8 +68,8 @@ test("a typed fill-up gets a vehicle of its own accord, and only its owner sees 
 test("a vehicle keeps its shape, colour and plate, and its kind follows its shape", async () => {
   const { user } = setup();
   const a = await user("a@x"), b = await user("b@x");
-  const id = await a.as.mutation(api.vehicles.create, { name: " Meteor  350 ", kind: "car", fuelType: "petrol", body: "cruiser", color: "#7A1F2B", plate: " mh 12  ab 1234 ", engineCc: 349, year: 2023 });
-  expect((await a.as.query(api.vehicles.list, {}))[0]).toMatchObject({ name: "Meteor 350", kind: "bike", body: "cruiser", color: "#7a1f2b", plate: "MH 12 AB 1234", engineCc: 349, year: 2023 });
+  const id = await a.as.mutation(api.vehicles.create, { name: " Meteor  350 ", kind: "car", fuelType: "petrol", body: "cruiser", color: "#7A1F2B", seatColor: "#5A3A22", plate: " mh 12  ab 1234 ", engineCc: 349, year: 2023 });
+  expect((await a.as.query(api.vehicles.list, {}))[0]).toMatchObject({ name: "Meteor 350", kind: "bike", body: "cruiser", color: "#7a1f2b", seatColor: "#5a3a22", plate: "MH 12 AB 1234", engineCc: 349, year: 2023 });
 
   await a.as.mutation(api.vehicles.update, { id, body: "suv", plate: null, engineCc: null });
   const changed = (await a.as.query(api.vehicles.list, {}))[0];
@@ -78,6 +78,10 @@ test("a vehicle keeps its shape, colour and plate, and its kind follows its shap
   expect(changed.engineCc).toBeUndefined();
 
   await expect(a.as.mutation(api.vehicles.update, { id, color: "red" })).rejects.toThrow(/colour/);
+  await expect(a.as.mutation(api.vehicles.update, { id, seatColor: "brown" })).rejects.toThrow(/colour/);
+  // a seat given back is black again: nothing is kept for it
+  await a.as.mutation(api.vehicles.update, { id, seatColor: null });
+  expect((await a.as.query(api.vehicles.list, {}))[0].seatColor).toBeUndefined();
   await expect(a.as.mutation(api.vehicles.update, { id, engineCc: 1.5 })).rejects.toThrow(/engine size/);
   await expect(a.as.mutation(api.vehicles.update, { id, year: 1492 })).rejects.toThrow(/year/);
   await expect(b.as.mutation(api.vehicles.update, { id, body: "sedan" })).rejects.toThrow(/Not found/);
