@@ -197,10 +197,15 @@ export default function MorePage() {
 
         <footer className="space-y-1 px-1 text-xs text-muted-foreground">
           <p>UnFuel · works offline and syncs across your devices</p>
-          <p><Link to="/privacy" className="relative underline underline-offset-2 hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5">Privacy policy</Link></p>
+          <p><Link to="/privacy" className={smallLink}>Privacy policy</Link></p>
           <p className="tabular-nums">Version {import.meta.env.VITE_APP_VERSION ?? "dev"}</p>
+          {/* the models' licence asks for this credit: their maker, the licence, and that they were changed (public/models/LICENSE.txt) */}
+          <p>Vehicle models by <a href="https://vinish.dev/free-3d-models/" target="_blank" rel="noreferrer" className={smallLink}>vinish.dev</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" className={smallLink}>CC BY 4.0</a>), recoloured and compressed</p>
         </footer>
       </Page>
     </>
   );
 }
+
+// A link in the footer's small print: on touch its target reaches past its line. Kept down here so the lines the design docs cite above stay put.
+const smallLink = "relative underline underline-offset-2 hover:text-foreground pointer-coarse:after:absolute pointer-coarse:after:inset-x-0 pointer-coarse:after:-inset-y-3.5";

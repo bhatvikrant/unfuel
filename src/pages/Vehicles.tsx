@@ -47,7 +47,7 @@ export default function VehiclesPage() {
       <Page className="space-y-4">
         {f.vehicle ? (
           <div className="h-56 overflow-hidden rounded-xl bg-secondary sm:h-72">
-            <VehicleStage body={bodyOf(f.vehicle)} color={f.vehicle.color} plate={f.vehicle.plate} />
+            <VehicleStage body={bodyOf(f.vehicle)} color={f.vehicle.color} seat={f.vehicle.seatColor} plate={f.vehicle.plate} />
           </div>
         ) : null}
         <Card className="p-0">
