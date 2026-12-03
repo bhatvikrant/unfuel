@@ -15,6 +15,7 @@ Changes made to them:
   gltf-transform optimize in.glb out.glb --compress meshopt --palette false --texture-compress webp --texture-size 512
   (--palette false keeps the materials' names, which the app reads.)
 - commuter.glb: the red frame is made black, like the other frames.
+- cruiser.glb: the white walls of the tyres are made black rubber, like the other tyres.
 - In the app (src/components/vehicle/stage.ts) the painted parts take the rider's colour, a two-wheeler's
   seat takes the colour the rider picks for it (black unless they do), the number plate shows the
   rider's own, and the two-wheelers are given a front plate.

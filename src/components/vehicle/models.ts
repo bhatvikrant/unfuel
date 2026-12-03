@@ -6,11 +6,16 @@
 import type { Body } from "@convex/lib/vehicles";
 
 const files = new Map<Body, Promise<ArrayBuffer>>();
+/**
+ * How many times a file has changed since it was first served. A device keeps a model under its address
+ * for good (vite.config.ts), so a changed file is asked for under a new one: raise its number with the file.
+ */
+const CHANGED: Partial<Record<Body, number>> = { cruiser: 1 };
 
 export function modelFile(body: Body) {
   let file = files.get(body);
   if (!file) {
-    file = fetch(`/models/${body}.glb`).then((r) => {
+    file = fetch(`/models/${body}.glb${CHANGED[body] ? `?v=${CHANGED[body]}` : ""}`).then((r) => {
       if (!r.ok) throw new Error(`The ${body} model answered ${r.status}`);
       return r.arrayBuffer();
     });
