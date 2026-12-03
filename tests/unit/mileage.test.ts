@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { brandFigures, costPerKm, dip, facts, headline, kmPerUnit, lowTank, milestone, months, nextFill, priceChange, reaches, reserve, running, stationFigures, stretchDays, stretches, total, years, type Fill } from "@convex/lib/mileage";
+import { bestStation, brandFigures, costPerKm, dip, facts, headline, kmPerUnit, lowTank, milestone, months, nextFill, priceChange, reaches, reserve, running, stationFigures, stretchDays, stretches, total, years, type Fill } from "@convex/lib/mileage";
 import { stationBrand } from "@convex/lib/stations";
 
 let n = 0;
@@ -262,6 +262,11 @@ test("a station is compared only from three fill-ups, by the stretches that bega
   expect(a.versus).toBeCloseTo(44 / 40.8 - 1, 6);
   expect(b.pricePerUnit).toBeCloseTo(10_333.33, 1);
   expect(kmPerUnit(b.rate!)).toBeCloseTo(36, 6);
+  // B began two stretches but was filled at three times, so both are compared: A ran further
+  expect(bestStation(figs)!.stationId).toBe("A");
+  // one station is the best of nothing, and neither is one that is no better than the average
+  expect(bestStation([a])).toBeNull();
+  expect(bestStation([b, { ...a, versus: 0 }])).toBeNull();
 });
 
 test("by oil company: stations of one company gather into one figure, a station with none known is left out", () => {

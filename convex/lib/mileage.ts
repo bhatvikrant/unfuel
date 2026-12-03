@@ -377,6 +377,16 @@ export const stationFigures = (fills: Fill[], list: Stretch[], currency?: string
 export const brandFigures = (fills: Fill[], list: Stretch[], brandOf: (stationId: string) => string | undefined, currency?: string): BrandFigure[] =>
   figuresBy(fills, list, brandOf, currency).map(({ key, ...x }) => ({ brand: key, ...x }));
 
+const BEST_BY = 0.005;
+/**
+ * The station whose tanks ran furthest, when there are two or more to compare and it is above the vehicle's
+ * average by a figure that shows (half a percent rounds to 1%). One station alone is the best of nothing.
+ */
+export function bestStation(figures: StationFigure[]): StationFigure | null {
+  const known = figures.filter((x) => x.versus !== null).sort((a, b) => b.versus! - a.versus!);
+  return known.length > 1 && known[0].versus! >= BEST_BY ? known[0] : null;
+}
+
 function figuresBy(fills: Fill[], list: Stretch[], keyOf: (stationId: string) => string | undefined, currency?: string) {
   const overall = total(list);
   const key = (stationId?: string) => (stationId ? keyOf(stationId) : undefined);

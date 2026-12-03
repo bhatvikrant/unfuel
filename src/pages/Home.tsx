@@ -1,4 +1,4 @@
-import { CalendarClock, Camera, ChevronDown, ChevronRight, CloudOff, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
+import { CalendarClock, Camera, ChevronDown, ChevronRight, CloudOff, Fuel, TrendingDown, TrendingUp, TriangleAlert } from "lucide-react";
 import { Fragment, useSyncExternalStore } from "react";
 import { Link } from "react-router";
 import { FillRow } from "@/components/fill/FillRow";
@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
-import { headline, MONTH_DAYS, running } from "@convex/lib/mileage";
+import { bestStation, headline, MONTH_DAYS, running } from "@convex/lib/mileage";
+import { stationName } from "@convex/lib/stations";
 import { entryName } from "@convex/lib/upkeep";
 import { budgetMoney, day, daysFromNow, dueText, figureParts, mileage, moneyWhole, percent, perKm, pricePerUnit, sinceText, todayISO, wordBehind } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
@@ -94,6 +95,9 @@ export default function HomePage() {
   const cost = headline(f.costed);
   const leftOut = f.leftOut(f.done);
   const next = f.next && f.next >= today ? f.next : null;
+  // where to fill up next: the station whose tanks ran furthest (its name is known once the stations have loaded)
+  const best = bestStation(f.stationFigures);
+  const bestAt = best && f.stationById.get(best.stationId);
   // the soonest thing due, from a month before its day
   const due = f.dues[0] && f.dues[0].date <= daysFromNow(DUE_AHEAD_DAYS) ? f.dues[0] : null;
   const budget = f.budget;
@@ -115,7 +119,7 @@ export default function HomePage() {
             </VehicleMenu>
           </h1>
         ) : <h1 className="truncate text-2xl font-semibold tracking-tight">{f.vehicle?.name ?? "UnFuel"}</h1>}
-        <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}${next ? ` · next around ${day(next)}` : ""}` : "No fill-ups yet"}</p>
+        <p className="truncate text-sm text-muted-foreground">{latest ? `Last filled ${day(latest.date)}` : "No fill-ups yet"}</p>
       </div>
 
       <Failed />
@@ -151,6 +155,24 @@ export default function HomePage() {
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
               </Card>
             </Link>
+          ) : null}
+          {next || bestAt ? (
+            <Card className="flex gap-3">
+              <Chip icon={Fuel} />
+              <div className="min-w-0 text-sm">
+                <div className="font-medium break-words">{next ? `Next fill-up around ${day(next)}` : `Your best mileage is from ${stationName(bestAt!)}`}</div>
+                <p className="mt-0.5 break-words text-muted-foreground">
+                  {next ? "An estimate, from the days between your last fill-ups. " : null}
+                  {bestAt ? (
+                    <>
+                      {next ? "Your best mileage is from " : "Tanks filled at "}
+                      <Link to={`/stations/${bestAt._id}`} className="relative rounded-sm font-medium text-foreground underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-3.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{next ? stationName(bestAt) : "this station"}</Link>
+                      {next ? ": " : " ran "}{percent(best!.versus!)} better than your average. A hint, not proof: a tank mixes fuel from more than one station.
+                    </>
+                  ) : null}
+                </p>
+              </div>
+            </Card>
           ) : null}
           {f.dip ? (
             <Card className="flex gap-3">
