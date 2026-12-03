@@ -241,7 +241,8 @@ export function createStage(canvas: HTMLCanvasElement, { still, onShow }: { stil
     if (mine !== token || gone) { for (const s of model.userData.seats as THREE.Material[]) s.dispose(); return; }
     const first = !holder;
     clear();
-    const box = new THREE.Box3().setFromObject(model), centre = box.getCenter(new THREE.Vector3());
+    // measured from the shapes themselves: the boxes around a model's turned parts reach below its tyres, and it would stand in the air above its shadow
+    const box = new THREE.Box3().setFromObject(model, true), centre = box.getCenter(new THREE.Vector3());
     box.getSize(size);
     model.position.set(-centre.x, -box.min.y, -centre.z);
     holder = new THREE.Group();
