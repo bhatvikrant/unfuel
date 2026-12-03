@@ -35,6 +35,8 @@
     --color-foreground: var(--foreground);
     --color-background: var(--background);
     --color-brand: var(--brand);
+    --color-tank: var(--tank);
+    --color-tank-foreground: var(--tank-foreground);
     --color-good: var(--good);
     --color-warn: var(--warn);
     --radius-sm: calc(var(--radius) * 0.6);
@@ -85,6 +87,9 @@
     /* a focused control's outline: grey, never the accent */
     --ring: oklch(0.55 0.006 85);
     --brand: oklch(0.65 0.17 50);
+    /* what the add fill-up button fills with, and the ink on it (.tank): the lamp's amber, or ink once an accent has taken --primary and --brand together (lib/theme.ts) */
+    --tank: var(--brand);
+    --tank-foreground: var(--foreground);
     --good: oklch(0.5 0.12 155);
     --warn: oklch(0.53 0.14 48);
     /* the tile of the mark (Logo.tsx): ink on paper, a lifted grey on the dark page */
@@ -118,6 +123,7 @@
     --input: oklch(1 0 0 / 14%);
     --ring: oklch(0.62 0.006 85);
     --brand: oklch(0.75 0.16 58);
+    --tank-foreground: var(--background);
     --good: oklch(0.78 0.14 158);
     --warn: oklch(0.8 0.14 62);
     --logo-tile: oklch(0.3 0.006 85);
@@ -293,7 +299,17 @@ nav { user-select: none; }
   nothing travels: the parts fade in and the odometer already shows its number.
 */
 .odo-digit { transform: translateY(calc(var(--d) * -10%)); }
+/*
+  The add fill-up button (shell/AppShell.tsx) fills from the bottom, as a tank does, under the pointer or the
+  finger, and stays full while its page is open. .tank is the link, .tank-fill the layer in the button's shape,
+  which takes `isolate`. With reduced motion it fades in place.
+*/
+.tank-fill { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
+.tank-fill::before { content: ""; position: absolute; inset: 0; background: var(--tank); opacity: var(--full, 0); transition: opacity 150ms ease-out; }
+.tank:is(:active, [aria-current="page"]) { --full: 1; color: var(--tank-foreground); }
+@media (hover: hover) { .tank:hover { --full: 1; color: var(--tank-foreground); } }
 @media (prefers-reduced-motion: no-preference) {
+  .tank-fill::before { opacity: 1; translate: 0 calc((1 - var(--full, 0)) * 101%); transition: translate 260ms var(--ease-out-quint); }
   /* a step of the add-a-vehicle flow (pages/VehicleFlow.tsx) arrives from the side it was asked for: --from is 1 going on, -1 going back */
   .step-in { animation: step-in 260ms var(--ease-out-quint) backwards; }
   .pop-in { animation: pop-in 200ms var(--ease-out-quint) backwards; }

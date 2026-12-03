@@ -30,6 +30,8 @@ nothing and is a bug.
 | `--input` | `border-input` | `oklch(0.885 0.004 85)` | `oklch(1 0 0 / 14%)` | the outline of a form control |
 | `--ring` | `ring-ring` | `oklch(0.55 0.006 85)` | `oklch(0.62 0.006 85)` | keyboard focus. Grey, never the accent |
 | `--brand` | `var(--brand)` | `oklch(0.65 0.17 50)` | `oklch(0.75 0.16 58)` | the rider's own figures in a chart |
+| `--tank` | `.tank` only | `var(--brand)` | `var(--brand)` | what the add fill-up button fills with; ink (`--foreground`) once an accent is chosen |
+| `--tank-foreground` | `.tank` only | `var(--foreground)` | `var(--background)` | the plus and label on that fill; `--background` once an accent is chosen |
 | `--good` | `text-good` | `oklch(0.5 0.12 155)` | `oklch(0.78 0.14 158)` | good news: a recovery, a price drop, a rise in an admin tile |
 | `--warn` | `text-warn` | `oklch(0.53 0.14 48)` | `oklch(0.8 0.14 62)` | needs a look: due soon, read from a photo, price up |
 | `--chart-1` … `--chart-8` | `var(--chart-N)` | `#2a78d6` … | `#3987e5` … | categorical series on the admin page, through `SLOT(i)` |
@@ -100,6 +102,11 @@ dots (`stroke="var(--brand)"`, `src/pages/Stats.tsx:290`). Never use it for a
 button, a link, a heading, an icon or a badge. Why: it reads as "this is your
 number"; on a control it would read as a second primary. It is 3.4:1 on a
 card, enough for a 2px line or a bar, too low for text.
+
+One exception: the add fill-up button fills with it (`--tank`, the `.tank`
+class in `src/index.css`, used in `src/components/shell/AppShell.tsx`). It is
+the fuel going in, and the ink on it is dark in both themes
+(`--tank-foreground`). Never use `--tank` anywhere else.
 
 ```tsx
 // Correct — src/pages/Stats.tsx:41
