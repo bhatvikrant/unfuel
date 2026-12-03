@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -32,6 +33,16 @@ const preloadFont: Plugin = {
     },
   },
 };
+
+/**
+ * The site's security policy (vercel.json), for the built app when it is previewed on this machine: what
+ * the policy refuses is then refused in the tests against the built app too (test:e2e:offline), where it
+ * was first seen on the site itself. The backend on this machine is let through.
+ */
+const sitePolicy = (JSON.parse(readFileSync(path.resolve(import.meta.dirname, "vercel.json"), "utf8")) as { headers: { headers: { key: string; value: string }[] }[] }).headers
+  .flatMap((h) => h.headers)
+  .find((h) => h.key === "Content-Security-Policy")!
+  .value.replace(/(img-src|connect-src) /g, "$1 http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* ");
 
 const icon192 = { src: "/icon-192.png", sizes: "192x192", type: "image/png" };
 
@@ -110,6 +121,7 @@ export default defineConfig({
       devOptions: { enabled: false },
     }),
   ],
+  preview: { headers: { "Content-Security-Policy": sitePolicy } },
   build: {
     rolldownOptions: {
       output: {

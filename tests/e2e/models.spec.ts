@@ -114,6 +114,20 @@ test("a model's arrival does not freeze the screen, on a processor four times sl
   expect(Math.max(0, ...long)).toBeLessThan(200);
 });
 
+test("the site's security policy refuses nothing a model needs: no part is left without its picture", async ({ page }) => {
+  test.skip(!process.env.E2E_SW, "needs the built app, which is served under the site's policy: bun run test:e2e:offline");
+  // a model's pictures are packed in its file and read from blob: addresses; refused, its tyres, seats and lamps are drawn white
+  await page.addInitScript(() => {
+    const w = window as unknown as { refused: string[] };
+    w.refused = [];
+    document.addEventListener("securitypolicyviolation", (e) => w.refused.push(`${e.violatedDirective} ${e.blockedURI}`));
+  });
+  await signUp(page);
+  await page.goto("/vehicles");
+  await shown(page);
+  expect(await page.evaluate(() => (window as unknown as { refused: string[] }).refused)).toEqual([]);
+});
+
 test("a model that has been shown opens with no connection, and it is the only one the device keeps", async ({ page, context }) => {
   test.skip(!process.env.E2E_SW, "needs the built app and its service worker: bun run test:e2e:offline");
   await signUp(page);
