@@ -16,6 +16,8 @@ Changes made to them:
   (--palette false keeps the materials' names, which the app reads.)
 - commuter.glb: the red frame is made black, like the other frames.
 - cruiser.glb: the white walls of the tyres are made black rubber, like the other tyres.
+- hatchback.glb, sedan.glb: the rear number plate and its backing stand upright, like the SUV's, where
+  they leaned top-out by some 30 degrees. This was done before the compression.
 - In the app (src/components/vehicle/stage.ts) the painted parts take the rider's colour, the seats
   take the colour the rider picks for them (grey unless they do), the number plate shows the
   rider's own, and the two-wheelers are given a front plate.
