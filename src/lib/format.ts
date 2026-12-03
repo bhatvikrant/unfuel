@@ -165,8 +165,7 @@ export function noteParts(text: string, currency: string): string[] | null {
  * The word a note begins with, apart from its amount: "at ", "HK$23.00"; "of ", "₩300,000". The tile lets it give way
  * where the amount has no room and nothing else to give, so a budget of six figures reads "₩300,000" where it read
  * "of ₩300,00…". No word where the text does not begin with one ("$13"), nor where the amount is seven characters or
- * fewer ("at ₹85.14", "of US$60"): that much has room beside the word on any phone, and the note stays one piece of
- * text, as a copy and a screen reader had it.
+ * fewer ("at ₹85.14", "of US$60"): that much has room beside the word on any phone, so the note has the one writing.
  * shortcut: seven is counted, not measured (every currency in two engines, in the tiles' 12 px type from 320 px
  * wide); narrower tiles or larger type need it counted again.
  */

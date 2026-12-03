@@ -36,18 +36,18 @@ function Stat({ label, value, sub, currency, subCurrency = currency, alone }: { 
   return (
     // under 360px the gaps between the three are 8px narrower: the room the price under the middle one needs to stay whole
     <div className="min-w-0 px-2 py-4 first:pl-4 last:pr-4 min-[22.5rem]:px-3 sm:px-5 sm:first:pl-5 sm:last:pr-5">
-      <div className="h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground">
+      <div className="h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground supports-[contain-intrinsic-size:1px]:overflow-clip">
         <span className="whitespace-nowrap">{name}</span>
         {aside ? <><wbr /><span className="whitespace-nowrap">{aside}</span></> : null}
       </div>
       {/* sized so that a five-figure month fits a third of the screen: 18px under 360px, 20px under 375px, 22px from there. A longer one is set smaller: fit */}
-      <div ref={fit} className="@container mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
+      <div ref={fit} className="@container mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight supports-[contain-intrinsic-size:1px]:overflow-clip min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
         <Whole figure={figure} currency={alone ? currency : undefined} />
         {units.map((unit) => <Fragment key={unit}><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></Fragment>)}
       </div>
       {note ? (
-        // one line high as the figure's is: what follows the number wraps out of sight where there is no room for it. A pixel into the gap beside it: in parts a note is a hair wider than as one text
-        <div className="mt-0.5 -mr-px h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground">
+        // one line high as the figure's is: what follows the number wraps out of sight where there is no room for it. A pixel into the gap beside it: a note too long for its third by less than that is whole. Clipped, as the label's line and the figure's are, not hidden: a hidden line can be scrolled, and in Safari's engine a search of the page scrolled one to a match under it. Hidden still where a property of Safari 17 is unknown: Safari 16.4 to 16.6 draw no ellipsis on a line that clips
+        <div className="@container mt-0.5 -mr-px h-4 overflow-hidden text-xs text-ellipsis text-muted-foreground supports-[contain-intrinsic-size:1px]:overflow-clip">
           <Whole figure={note[0]} currency={alone ? subCurrency : undefined} note />
           {note.slice(1).map((unit) => <Fragment key={unit}><wbr /><span className="whitespace-nowrap">{unit}</span></Fragment>)}
         </div>
@@ -221,51 +221,39 @@ export default function HomePage() {
 /**
  * What stays whole of a tile's figure, or of the note under it. Where its sign has letters beside the symbol
  * ("US$0.026", "CA$13", and "0,026 $US" in French: lib/format.ts, lettersApart) the letters give way where the line has
- * no room, as a unit does, and the symbol stays with the number: "$0.026" on a phone, where it read "US$0.0…". They are
- * a row one line high that wraps: upwards where the letters stand in front, so the line that shows is the number's and
- * the letters' is out of sight under it. A screen reader still reads them, in their place. The row is as high as the
- * line it stands in (Stat).
+ * no room, as a unit does, and the symbol stays with the number: "$0.026" on a phone, where it read "US$0.0…". The line
+ * shows the longest writing it has room for, and the page holds the whole one, once (Longest).
  *
  * Those letters are there to tell the sign from another currency's, so they give way only for a `currency` that is
  * the only one on the screen: Stat names it where every fill-up Home shows is in it (`alone`). With a bill in US
  * dollars on a Canadian account "$0.027" stood over "at $0.89/L" and "1 fill-up in $ is not in the cost figures.":
- * there the sign stays whole, "CA$0.027", and a line with no room for it ends in an ellipsis as it did.
+ * there the sign stays whole, "CA$0.027": a figure with no room for it is set smaller (fit), and a note with none
+ * ends in an ellipsis as it did.
  *
  * A note begins with a word, "at HK$23.00", "of ₩300,000" (leadApart). Beside letters that may give way the word
- * stays, and they give way in the room after it: "of $10,000". With none, the word is what gives way, the same way:
- * "₩300,000", where the note read "of ₩300,00…". What follows the number has gone before either (Stat's line). A note
- * with no word to give (a short amount has room beside it on any phone) is one piece of text, whatever its sign.
+ * stays, and they give way: "of $10,000". With none, the word is what gives way: "₩300,000", where the note read
+ * "of ₩300,00…". What follows the number has gone before either (Stat's line). A note with no word to give (a short
+ * amount has room beside it on any phone) has the one writing, whatever its sign.
  *
  * A figure gives up more than a note: after its sign's letters the sign itself, where the number has no room beside
- * it (Longest), and a number with no room by itself is set smaller (fit). So a figure's letters are no row of parts as
- * a note's are: each of its writings is one text, and the whole figure the plain text it always was.
+ * it, and a number with no room by itself is set smaller (fit).
  */
 function Whole({ figure, currency, note }: { figure: string; currency?: string; note?: boolean }) {
   const [lead, amount] = note ? leadApart(figure) : ["", figure];
   const letters = currency && !(note && !lead) ? lettersApart(amount, currency) : null;
   const number = currency && !note ? numberAlone(figure, currency) : null;
-  if (number) return <Longest writings={[figure, ...(letters ? [letters[1]] : []), number]} />;
-  if (!letters && !lead) return <span data-fit={note ? undefined : ""} className="whitespace-nowrap">{figure}</span>;
-  const high = note ? "h-4" : "h-7 sm:h-8";
-  const [front, rest, behind] = letters ?? [lead, amount, ""];
-  const row = (
-    <span className={`${letters && lead ? "flex min-w-0" : "inline-flex max-w-full overflow-hidden align-top"} ${high} ${front ? "flex-wrap-reverse content-end" : "flex-wrap content-start"}`}>
-      {/* a note's first word ends in a space */}
-      {front ? <span className="whitespace-pre">{front}</span> : null}
-      {/* a number too long for the line by itself still ends in an ellipsis */}
-      <span className="min-w-0 truncate">{rest}</span>
-      {behind ? <span>{behind}</span> : null}
-    </span>
-  );
-  if (!letters || !lead) return row;
-  return <span className={`inline-flex ${high} max-w-full overflow-hidden align-top`}><span className="shrink-0 whitespace-pre">{lead}</span>{row}</span>;
+  // what the line may show in its place, the longest first
+  const shorter = [...(letters ? [lead + letters[1]] : lead ? [amount] : []), ...(number ? [number] : [])];
+  if (!shorter.length) return <span data-fit={note ? undefined : ""} className="whitespace-nowrap">{figure}</span>;
+  return <Longest writings={[figure, ...shorter]} note={note} />;
 }
 
 /**
  * A figure as the longest of its writings that its line has room for: whole, then without the letters its sign may
  * give up, then its number alone (lib/format.ts, numberAlone). A month of six figures read "₩289,…" on a phone and
  * reads "289,914"; "R$ 1.215" read "R$ 1.2…" and reads "1.215". The sign goes whole or not at all, and the note under
- * the figure, the label over it and every amount in the list below still say the currency.
+ * the figure and every amount in the list below still say the currency. A `note` is drawn the same way in its own
+ * line: whole, then the one shorter writing Whole gives it.
  *
  * The figure is the text it always was, in the line it always stood in: with room it is drawn, copied and read out
  * exactly as before. With no room it goes under the line, out of sight, as a unit does: the empty box before it is
@@ -276,12 +264,13 @@ function Whole({ figure, currency, note }: { figure: string; currency?: string; 
  * get the figure once and whole, whatever the line shows. Each is as wide as the line (Stat's is the container the
  * width is taken from), so a number too long for the smallest type still ends in an ellipsis.
  */
-function Longest({ writings: [whole, ...shorter], drawn }: { writings: string[]; drawn?: boolean }) {
-  // hung from a box of no height at the top of the figure's line: where that is does not depend on the font, as a text's own box does
+function Longest({ writings: [whole, ...shorter], note, drawn }: { writings: string[]; note?: boolean; drawn?: boolean }) {
+  // hung from a box of no height at the top of the figure's line: where that is does not depend on the font, as a text's own box does.
+  // A note's hanging box has no height of its own, its one writing makes it a line high: where a browser sets small type larger, that is more than the line's box
   const above = (
     <span className="relative inline-block h-0 w-0 align-top">
-      <span aria-hidden={drawn ? undefined : true} className="absolute bottom-0 left-0 block h-7 w-[100cqw] overflow-hidden whitespace-normal sm:h-8">
-        {shorter.length > 1 ? <Longest writings={shorter} drawn /> : <span className="block truncate"><span data-fit data-text={shorter[0]} className="before:content-[attr(data-text)]" /></span>}
+      <span aria-hidden={drawn ? undefined : true} className={`absolute bottom-0 left-0 block w-[100cqw] overflow-hidden whitespace-normal ${note ? "" : "h-7 sm:h-8"}`}>
+        {shorter.length > 1 ? <Longest writings={shorter} drawn /> : <span className="block truncate"><span data-fit={note ? undefined : true} data-text={shorter[0]} className="before:content-[attr(data-text)]" /></span>}
       </span>
     </span>
   );

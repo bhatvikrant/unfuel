@@ -54,7 +54,7 @@ const figures = (page: Page) => page.getByRole("region", { name: "Your figures" 
  * wrapped out of sight under it), whether that ends past the box that clips it (`cut`) and the largest type it is in
  * (`type`, in px). Read off what is drawn, so a line that is one piece of text reads too. Past by any fraction of a pixel
  * a browser draws an ellipsis for: a box's scrollWidth is in whole pixels, and still equals its clientWidth for a figure
- * of 98.94 px in a line of 98.66 ("NZ$1,244" at 412 px, drawn "NZ$1,2…"). A shorter writing of a figure is drawn by a
+ * of 98.94 px in a line of 98.66 ("NZ$1,244" at 412 px, drawn "NZ$1,2…"). A shorter writing of a figure or a note is drawn by a
  * style and is no text of the page (Home.tsx, Longest): it is read off its box, which has no width where the style
  * draws nothing. A text stands on the line where its middle does, inside the line and inside every box between the
  * two that clips what it holds: a text's own box is higher than its line by what its font says, so the text of the
@@ -92,6 +92,11 @@ const cut = async (page: Page) => (await lines(page)).flat().filter((line) => li
 const shown = async (page: Page, label: string, line = 1) => (await lines(page)).find(([name]) => name.all.startsWith(label))![line].reads;
 /** The type the figure of the tile called `label` is in, in px. */
 const type = async (page: Page, label: string) => (await lines(page)).find(([name]) => name.all.startsWith(label))![1].type;
+/** What a copy of Home's three tiles holds: the text of all of them, selected. */
+const copied = (page: Page) => figures(page).evaluate((section) => {
+  getSelection()!.selectAllChildren(section);
+  return getSelection()!.toString();
+});
 /** A month of four weekly fill-ups, a car's 39 to 41 L unless `litres` says other, each paid as given, and a monthly budget set on Stats. Ends on Home. */
 async function month(page: Page, amounts: string[], budget: string, litres = ["40", "39", "41", "40"]) {
   const weeks = [["2026-11-09", "45210"], ["2026-11-16", "45700"], ["2026-11-23", "46190"], ["2026-11-30", "46700"]];
@@ -364,6 +369,46 @@ test("the note under a figure gives way where a phone has no room for it: what f
     expect.soft(await shown(page, "Cost per km", 2), `at ${width} px`).toBe(price);
     expect.soft(await shown(page, "Per month", 2), `at ${width} px`).toBe(budget);
   }
+  // what a line shows is drawn: the page's text is the whole note, once and in one piece, so a copy of the tiles has it
+  // on one line and a screen reader says it once. As a row of parts it was copied as "at", "HK", "$23.00" and "/L", on four
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect.soft((await copied(page)).split("\n")).toEqual(expect.arrayContaining(["at HK$23.00/L", "of HK$10,000"]));
+  const read = await figures(page).ariaSnapshot();
+  expect.soft(read).toContain("at HK$23.00/L");
+  expect.soft(read.match(/10,000/g)).toHaveLength(1);
+  // and what is under a line stays there. A line that hides it can be scrolled to it: in Safari's engine a search of the
+  // page did, for a number the tile shows, and left the line reading the text under it, cut ("of HK$10,00…"). A script's
+  // scroll to each text of the page stands in for that search: in Chrome's engine, which runs this, a search scrolled no line
+  const before = await lines(page);
+  // (each of a tile's three lines has a text under it here to be scrolled to: the label's bracket, a unit, a note's own end)
+  for (const line of [0, 1, 2]) expect.soft(before.some((tile) => tile[line] && tile[line].all.replace(/\p{Z}/gu, " ") !== tile[line].reads), `a text under line ${line + 1} of a tile`).toBe(true);
+  await figures(page).evaluate((section) => { for (let texts = document.createTreeWalker(section, NodeFilter.SHOW_TEXT), text = texts.nextNode(); text; text = texts.nextNode()) text.parentElement!.scrollIntoView({ block: "nearest" }); });
+  expect.soft(await lines(page), "after a scroll to every text of the tiles").toEqual(before);
+  // a browser may set small type larger than these lines were made for (a minimum font size): the writing a line shows
+  // still stands where a note that is whole does. Hung from a box as high as the line's own, it stood a third of a line lower
+  await page.addStyleTag({ content: '[aria-label="Your figures"] .text-xs { font-size: 16px !important }' });
+  const [whole, shorter] = await figures(page).evaluate((section) => {
+    const words = document.createRange();
+    words.selectNodeContents(section.children[0].children[2]);
+    // no number where no writing is drawn: the check fails, and the test goes on
+    return [words.getBoundingClientRect().top, section.children[2].children[2].querySelector("[data-text]")?.getBoundingClientRect().top ?? NaN];
+  });
+  expect.soft(Math.abs(shorter - whole)).toBeLessThan(0.5);
+  // and one too long for the line even so ends in an ellipsis: it is as wide as its line, no wider
+  expect.soft(await cut(page)).toContain("of HK$10,000");
+  // Safari 16.4 to 16.6 draw no ellipsis on a line that clips, and no engine here is one of them. What they do not know is
+  // the property the lines' class asks about: with that rule taken out of the page's styles every line hides, as it does there
+  expect.soft(await figures(page).evaluate((section) => {
+    const drop = (rules: CSSRuleList, from: CSSStyleSheet | CSSGroupingRule) => {
+      for (let i = rules.length - 1; i >= 0; i--) {
+        const rule = rules[i];
+        if (rule instanceof CSSSupportsRule && /^\(contain-intrinsic-size:\s*1px\)$/.test(rule.conditionText)) from.deleteRule(i);
+        else if ("cssRules" in rule) drop((rule as CSSGroupingRule).cssRules, rule as CSSGroupingRule);
+      }
+    };
+    for (const sheet of document.styleSheets) drop(sheet.cssRules, sheet);
+    return [...new Set([...section.querySelectorAll(":scope > div > div")].map((line) => getComputedStyle(line).overflowY))];
+  }), "the lines' overflow with the rule taken out").toEqual(["hidden"]);
 
   // a car in Dakar, in French, which writes the franc behind its number: "at 990 F CFA/…" at 320 px, and the budget "of 200 000 F C…" up to 393 px
   const french = await rider(browser, "Africa/Dakar", "XOF · West African CFA Franc", "fr-SN");
@@ -388,6 +433,9 @@ test("the note under a figure gives way where a phone has no room for it: what f
     expect.soft(await shown(korean, "Cost per km", 2), `at ${width} px`).toBe("at ₩1,668/L");
     expect.soft(await shown(korean, "Per month", 2), `at ${width} px`).toBe(budget);
   }
+  // one text as well where its first word is what gives way: a copy had "of" on a line of its own
+  await korean.setViewportSize({ width: 320, height: 800 });
+  expect.soft((await copied(korean)).split("\n")).toContain("of ₩300,000");
 });
 
 test("a month too long for its third of a phone gives up its sign, then stands in smaller type, and the page still holds it whole", async ({ browser }) => {
@@ -412,10 +460,7 @@ test("a month too long for its third of a phone gives up its sign, then stands i
   const read = await figures(korean).ariaSnapshot();
   expect.soft(read).toContain("₩289,914");
   expect.soft(read.match(/289,914/g)).toHaveLength(1);
-  const copy = await figures(korean).evaluate((section) => {
-    getSelection()!.selectAllChildren(section);
-    return getSelection()!.toString();
-  });
+  const copy = await copied(korean);
   expect.soft(copy).toContain("₩289,914");
   expect.soft(copy.match(/289,914/g)).toHaveLength(1);
 
