@@ -2,7 +2,7 @@
  * A rider with stations, on a narrow phone. In a currency an English browser writes as a word, a station's "Average price"
  * read "KWD 0.0…" at 320 and 360 px. In any currency the stations list cut the app's own sentence under a station's name at
  * 320 px ("2% worse than your a…"), and Home's line under the vehicle's name was cut there whenever a date carried its
- * year ("…next around 12 Jan 20…"). The checks are soft, so a run on screens that have these wrong lists every one of them.
+ * year ("…next around 12 Jan 20…"): the forecast is now a card of its own, with room for it. The checks are soft, so a run on screens that have these wrong lists every one of them.
  */
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { addTyped, signIn, signUp } from "./helpers";
@@ -50,20 +50,6 @@ const read = (figure: Locator) => figure.evaluate((el) => {
   }
   return seen.replace(/\p{Z}/gu, " ");
 });
-/** Where a piece of a text is drawn, from the left edge of its box: where it begins and where it ends. */
-const drawn = (text: Locator, piece: string) => text.evaluate((el, word) => {
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-  for (let node; (node = walker.nextNode());) {
-    const at = node.textContent!.indexOf(word);
-    if (at < 0) continue;
-    const range = document.createRange();
-    range.setStart(node, at);
-    range.setEnd(node, at + word.length);
-    const r = range.getBoundingClientRect(), edge = el.getBoundingClientRect().left;
-    return { from: r.left - edge, to: r.right - edge };
-  }
-  return null;
-}, piece);
 
 for (const who of [
   // 85 fils a litre: the price and both its units fit half of a 320 px phone once the number comes first
@@ -71,23 +57,18 @@ for (const who of [
   // 265 rupees a litre: the number and the code fit there, the "/L" gives way
   { zone: "Asia/Karachi", currency: "PKR · Pakistani Rupee", amounts: ["3515", "3286", "3578", "3737"], price: "265.03 PKR/L", narrow: "265.03 PKR" },
 ]) {
-  test(`with ${who.currency}, a station's average price is whole on a narrow phone, and the stations list's sentence and Home's line take a second line where one has no room`, async ({ browser }) => {
+  test(`with ${who.currency}, a station's average price is whole on a narrow phone, the stations list's sentence takes a second line where one has no room, and Home's forecast is whole in its card`, async ({ browser }) => {
     test.setTimeout(180_000); // room for every soft check to wait its ten seconds where the screens are wrong
     const page = await rider(browser, who.zone, who.currency);
     await fillUps(page, who.amounts);
 
-    // Home: one line where it fits. At 320 px the year leaves no room: it read "…next around 12 Jan 20…"
-    const line = page.locator("main h1 + p");
-    await expect.soft(line).toHaveText("Last filled 30 Nov · next around 12 Jan 2027");
+    // Home: the line under the name says when it was last filled. The forecast is in a card, where a date with its year has room: in that line it read "…next around 12 Jan 20…"
+    await expect.soft(page.locator("main h1 + p")).toHaveText("Last filled 30 Nov");
+    await expect.soft(page.getByText("Next fill-up around 12 Jan 2027", { exact: true })).toBeVisible();
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 800 });
       expect.soft(await cut(page), `cut on Home at ${width} px`).toEqual([]);
-      expect.soft(await lines(line), `lines under the name at ${width} px`).toBe(width === 320 ? 2 : 1);
     }
-    // the second line begins with its words: the dot that joins the two on one line is drawn left of the edge, out of sight
-    await page.setViewportSize({ width: 320, height: 800 });
-    expect.soft((await drawn(line, "·"))?.to, "where the dot ends").toBeLessThanOrEqual(0.5);
-    expect.soft(Math.abs((await drawn(line, "next"))?.from ?? 99), "where the second line begins").toBeLessThan(1);
 
     // the list: the price beside a name does not shrink, so the sentence under the name had no room. It read "2% worse than your a…"
     await page.goto("/stations");
