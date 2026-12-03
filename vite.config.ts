@@ -80,8 +80,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // glb: the car models (public/models), so a vehicle's screen opens offline with its model
-        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,glb}"],
+        globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2}"],
         // The superadmin dashboard (src/pages/admin, lazy in App.tsx) is fetched when it is opened, never
         // precached onto every device. Nor is the on-device reader (src/lib/ocr.ts): it is fetched the first
         // time a photo is read here, and needs its engine from the network that first time anyway.
@@ -91,6 +90,14 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [
+          {
+            // A vehicle's model (public/models, about 1 MB each) is kept the first time it is shown: a device
+            // holds only the models its rider has, and those open offline. All eight are never precached.
+            // shortcut: a model is kept under its address for good, so a changed model needs a new file name.
+            urlPattern: ({ url }) => url.pathname.startsWith("/models/"),
+            handler: "CacheFirst",
+            options: { cacheName: "models" },
+          },
           {
             // Fill-up photos served by Convex file storage.
             urlPattern: ({ url }) => url.pathname.startsWith("/api/storage/"),

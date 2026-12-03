@@ -116,7 +116,7 @@ estimate is prefixed `≈ `.
   (`src/components/CurrencyAsk.tsx:28`).
 - Titles and large figures take `tracking-tight`. Nothing else changes
   tracking. `uppercase` is for a number plate
-  (`src/pages/VehicleFlow.tsx:325`) and nothing else on an app screen.
+  (`src/pages/VehicleFlow.tsx:345`) and nothing else on an app screen.
 
 ## Copy
 

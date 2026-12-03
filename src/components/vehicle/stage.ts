@@ -6,13 +6,14 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { BODIES, type Body } from "@convex/lib/vehicles";
-import { buildBike, type Mats } from "./bikes";
+import { BODIES, SEAT, type Body } from "@convex/lib/vehicles";
+import { modelFile } from "./models";
 
-export type Look = { body: Body; color: string; plate: string };
+/** `seat`: a two-wheeler's; a car's seats stay as they were made. */
+export type Look = { body: Body; color: string; seat: string; plate: string };
 export type Stage = ReturnType<typeof createStage>;
-type Plate = { anchor: THREE.Object3D; width: number; height: number };
 
 const rad = THREE.MathUtils.degToRad;
 const easeOut = (t: number) => 1 - (1 - t) ** 5;
@@ -20,59 +21,74 @@ const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 /
 /** Where the camera rests: off the front corner on the exhaust side, a little above. And where it goes to show the plate. */
 const FRONT = { theta: rad(-38), phi: rad(74) }, REAR = { theta: rad(-150), phi: rad(76) };
 
-function materials(): Mats {
-  return {
-    paint: new THREE.MeshPhysicalMaterial({ color: 0x888888, metalness: 0.25, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.1 }),
-    tyre: new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.85 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x2c2c2f, roughness: 0.55, metalness: 0.3 }),
-    metal: new THREE.MeshStandardMaterial({ color: 0xc6c9ce, roughness: 0.3, metalness: 1 }),
-    seat: new THREE.MeshStandardMaterial({ color: 0x1d1c1b, roughness: 0.78 }),
-    glass: new THREE.MeshPhysicalMaterial({ color: 0x0d1115, roughness: 0.08, metalness: 0.2, clearcoat: 1 }),
-    visor: new THREE.MeshPhysicalMaterial({ color: 0x1a2026, roughness: 0.05, transparent: true, opacity: 0.5 }),
-    lamp: new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff0cc, emissiveIntensity: 0.55, roughness: 0.2 }),
-    tail: new THREE.MeshStandardMaterial({ color: 0xb3150f, emissive: 0x8a0d08, emissiveIntensity: 0.5, roughness: 0.3 }),
-    amber: new THREE.MeshStandardMaterial({ color: 0xe08a12, emissive: 0x9a5200, emissiveIntensity: 0.45, roughness: 0.3 }),
-  };
-}
+// The models (models.ts fetches their files), read once each.
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+const read = new Map<Body, Promise<THREE.Group>>();
 
-// The cars' files, fetched once each. Quaternius names a car's paint after the colour it shipped in.
-const loader = new GLTFLoader();
-const files = new Map<Body, Promise<THREE.Group>>();
-const PAINT = new Set(["Blue", "LightBlue", "White"]);
+/** Where a two-wheeler's front plate hangs, which its file leaves out: how high, how far forward, and how far its top leans back. */
+const FRONT_PLATES: Partial<Record<Body, [y: number, z: number, lean: number]>> = {
+  scooter: [0.78, 0.52, 0.3], commuter: [0.72, 0.62, 0.3], cruiser: [0.735, 0.68, 0.4], sport: [0.96, 0.79, 0.7], adventure: [0.8, 0.66, 0.3],
+};
+const LONG = { w: 0.2, h: 0.06 };
+const longPlate = new THREE.PlaneGeometry(LONG.w, LONG.h), plateBack = new THREE.BoxGeometry(LONG.w + 0.012, LONG.h + 0.012, 0.01);
+const backing = new THREE.MeshStandardMaterial({ color: 0x2c2c2f, roughness: 0.55, metalness: 0.3 });
 
-async function buildCar(body: Body, m: Mats) {
-  if (!files.has(body)) files.set(body, loader.loadAsync(`/models/${body}.glb`).then((f) => f.scene));
-  // a fetch that failed is forgotten, so the next time the car is asked for it is fetched again
-  const g = (await files.get(body)!.catch((e: unknown) => { files.delete(body); throw e; })).clone(true);
+/**
+ * A model from its file, in the rider's paint. The files' maker names every material: painted bodywork
+ * is Paint_<colour>, and all of it takes the rider's colour, so no panel is left in one the rider did
+ * not choose (tests/unit/models.test.ts holds every file to this). A two-wheeler's seat, Seat_<colour>,
+ * takes `seat` the same way and keeps its grain. The number plate is Plate.
+ */
+async function build(body: Body, paint: THREE.Material, seat: THREE.Color) {
+  if (!read.has(body)) read.set(body, modelFile(body).then((file) => loader.parseAsync(file, "")).then((f) => f.scene));
+  // a model that failed is forgotten, so the next time it is asked for it is tried again
+  const g = (await read.get(body)!.catch((e: unknown) => { read.delete(body); throw e; })).clone(true);
   g.updateMatrixWorld(true);
-  const plates: Plate[] = [];
+  const plates: THREE.Mesh[] = [], seats: THREE.Material[] = [], bike = BODIES[body].wheels === 2;
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     o.castShadow = true;
-    const name = (o.material as THREE.Material).name, onWheel = /Wheel/.test(`${o.parent?.name} ${o.name}`);
-    o.material = PAINT.has(name) ? m.paint : name === "Windows" ? m.glass : name === "Black" ? m.tyre : name === "Headlights" ? m.lamp : name === "TailLights" ? m.tail : name === "Grey" && onWheel ? m.metal : m.dark;
-    if (name !== "Grey" || onWheel) return;
-    // the grey panels on the bumpers are where the plates go: one in front, one behind
-    const front = new THREE.Box3(), back = new THREE.Box3(), p = o.geometry.attributes.position, v = new THREE.Vector3();
+    const name = (o.material as THREE.Material).name;
+    if (name.startsWith("Paint_")) o.material = paint;
+    if (bike && name.startsWith("Seat_")) {
+      // the file's seat is a picture of leather in one colour: the picture goes, its grain stays, and the colour is the stage's
+      const own = (o.material as THREE.MeshStandardMaterial).clone();
+      own.map = null;
+      own.color = seat;
+      seats.push(o.material = own);
+    }
+    if (name !== "Plate") return;
+    // The file's plate shows a made-up number, cut from a sheet of them: the rider's is drawn over that
+    // patch of the sheet. A car's two plates are one shape, so only the end the first corner is at is measured.
+    const p = o.geometry.attributes.position, uv = o.geometry.attributes.uv, v = new THREE.Vector3(), one = new THREE.Box3(), patch = new THREE.Box2();
+    const front = v.fromBufferAttribute(p, 0).applyMatrix4(o.matrixWorld).z > 0;
     for (let i = 0; i < p.count; i++) {
-      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld);
-      (v.z > 0 ? front : back).expandByPoint(v);
+      patch.expandByPoint(new THREE.Vector2().fromBufferAttribute(uv, i));
+      if (v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).z > 0 === front) one.expandByPoint(v);
     }
-    for (const [b, facing] of [[front, 1], [back, -1]] as const) {
-      if (b.isEmpty()) continue;
-      const anchor = new THREE.Object3D(), c = b.getCenter(v);
-      anchor.position.set(c.x, c.y, (facing > 0 ? b.max.z : b.min.z) + facing * 0.006);
-      anchor.rotation.y = facing > 0 ? 0 : Math.PI;
-      g.add(anchor);
-      plates.push({ anchor, width: (b.max.x - b.min.x) * 0.94, height: (b.max.y - b.min.y) * 0.9 });
-    }
+    one.getSize(v);
+    o.userData = { aspect: v.x / Math.hypot(v.y, v.z), patch: [patch.min.x, patch.min.y, patch.max.x - patch.min.x, patch.max.y - patch.min.y] };
+    o.material = new THREE.MeshStandardMaterial({ roughness: 0.55 });
+    plates.push(o);
   });
-  g.userData.plates = plates;
+  const spot = FRONT_PLATES[body];
+  if (spot) {
+    const plate = new THREE.Mesh(longPlate, new THREE.MeshStandardMaterial({ roughness: 0.55 })), back = new THREE.Mesh(plateBack, backing);
+    plate.position.set(0, spot[0], spot[1]);
+    plate.rotation.x = -spot[2];
+    back.position.z = -0.007;
+    plate.add(back);
+    // a plane counts up from its bottom edge, where a model file counts down from its top
+    plate.userData = { aspect: LONG.w / LONG.h, patch: [0, 1, 1, -1] };
+    g.add(plate);
+    plates.push(plate);
+  }
+  g.userData = { plates, seats };
   return g;
 }
 
-/** A plate as text on white: one line where it is wide, two where it is not (a two-wheeler's). */
-function drawPlate(text: string, aspect: number) {
+/** A plate as text on white: one line where it is wide, two where it is not (a two-wheeler's). It fills `patch` of the texture: the left, top, width and height the model's plate reads from. */
+function drawPlate(text: string, aspect: number, [left, top, wide, high]: number[]) {
   const canvas = document.createElement("canvas"), h = 256, w = Math.round(h * aspect);
   canvas.width = w;
   canvas.height = h;
@@ -102,11 +118,15 @@ function drawPlate(text: string, aspect: number) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+  // a model file counts down from the top of a picture, as the canvas does
+  texture.flipY = false;
+  texture.repeat.set(1 / wide, 1 / high);
+  texture.offset.set(-left / wide, -top / high);
   return texture;
 }
 
-/** `still`: the rider asked for reduced motion, so nothing turns or eases on its own. */
-export function createStage(canvas: HTMLCanvasElement, { still }: { still: boolean }) {
+/** `still`: the rider asked for reduced motion, so nothing turns or eases on its own. `onShow`: a shape's model is on the stage. */
+export function createStage(canvas: HTMLCanvasElement, { still, onShow }: { still: boolean; onShow?: (body: Body) => void }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -147,12 +167,12 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
   camera.position.setFromSphericalCoords(1, FRONT.phi, FRONT.theta);
   controls.autoRotate = !still;
 
-  const m = materials();
-  const paint = m.paint as THREE.MeshPhysicalMaterial;
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0x888888, metalness: 0.25, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.1 });
+  const seat = new THREE.Color(SEAT);
   const look: Partial<Look> = {};
   /** The vehicle on stage: its size, and half its footprint's diagonal. */
   const size = new THREE.Vector3(1, 1, 1);
-  let holder: THREE.Group | null = null, plates: THREE.Mesh[] = [], across = 1, dist = 5, token = 0, dirty = true, gone = false, raf = 0, last = 0, idle = 0;
+  let holder: THREE.Group | null = null, plates: THREE.Mesh[] = [], seats: THREE.Material[] = [], across = 1, dist = 5, token = 0, dirty = true, gone = false, raf = 0, last = 0, idle = 0;
   /** Running animations, by what they move: a new one for the same thing replaces the old. */
   const moving = new Map<string, (now: number) => boolean>();
 
@@ -193,7 +213,7 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
       if (!look.plate) continue;
       const mat = p.material as THREE.MeshStandardMaterial;
       mat.map?.dispose();
-      mat.map = drawPlate(look.plate, p.userData.aspect);
+      mat.map = drawPlate(look.plate, p.userData.aspect, p.userData.patch);
       mat.needsUpdate = true;
     }
     dirty = true;
@@ -202,34 +222,35 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
   function clear() {
     if (!holder) return;
     scene.remove(holder);
-    for (const p of plates) { p.geometry.dispose(); (p.material as THREE.MeshStandardMaterial).map?.dispose(); (p.material as THREE.Material).dispose(); }
-    // a car's shapes belong to its file, which is kept; a bike's were made for this one
-    if (holder.userData.own) holder.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+    // the shapes belong to the model's file, which is kept; only the plates' own material was made for this one
+    for (const p of plates) { (p.material as THREE.MeshStandardMaterial).map?.dispose(); (p.material as THREE.Material).dispose(); }
+    for (const s of seats) s.dispose();
     holder = null;
+    seats = [];
     plates = [];
   }
 
   async function show(body: Body) {
-    const mine = ++token, bike = BODIES[body].wheels === 2;
+    const mine = ++token;
     let model: THREE.Group;
-    try { model = bike ? buildBike(body, m) : await buildCar(body, m); } catch { if (mine === token) look.body = undefined; return; }
-    if (mine !== token || gone) return;
+    try {
+      model = await build(body, paint, seat);
+      // its shaders are made ready off to the side, so the frame that first draws it does not stall on them
+      await renderer.compileAsync(model, camera, scene);
+    } catch { if (mine === token) look.body = undefined; return; }
+    if (mine !== token || gone) { for (const s of model.userData.seats as THREE.Material[]) s.dispose(); return; }
     const first = !holder;
     clear();
     const box = new THREE.Box3().setFromObject(model), centre = box.getCenter(new THREE.Vector3());
     box.getSize(size);
     model.position.set(-centre.x, -box.min.y, -centre.z);
     holder = new THREE.Group();
-    holder.userData.own = bike;
     holder.add(model);
     scene.add(holder);
-    plates = (model.userData.plates as Plate[]).map(({ anchor, width, height }) => {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshStandardMaterial({ roughness: 0.55 }));
-      mesh.userData.aspect = width / height;
-      anchor.add(mesh);
-      return mesh;
-    });
+    plates = model.userData.plates as THREE.Mesh[];
+    seats = model.userData.seats as THREE.Material[];
     wearPlates();
+    onShow?.(body);
     // the camera keeps the angle it had, about the new vehicle's middle
     const was = angles();
     across = Math.hypot(size.x, size.z) / 2;
@@ -270,10 +291,11 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
   return {
     set(next: Look) {
       if (next.body !== look.body) { look.body = next.body; void show(next.body); }
-      if (next.color !== look.color) {
-        const from = paint.color.clone(), to = new THREE.Color(next.color), first = look.color === undefined;
-        look.color = next.color;
-        animate("paint", first ? 0 : 320, (t) => paint.color.lerpColors(from, to, t));
+      for (const [key, color] of [["color", paint.color], ["seat", seat]] as const) {
+        if (next[key] === look[key]) continue;
+        const from = color.clone(), to = new THREE.Color(next[key]), first = look[key] === undefined;
+        look[key] = next[key];
+        animate(key, first ? 0 : 320, (t) => color.lerpColors(from, to, t));
       }
       if (next.plate !== look.plate) { look.plate = next.plate; wearPlates(); }
     },
@@ -287,7 +309,7 @@ export function createStage(canvas: HTMLCanvasElement, { still }: { still: boole
       watcher.disconnect();
       controls.dispose();
       clear();
-      for (const mat of Object.values(m)) mat.dispose();
+      paint.dispose();
       floor.geometry.dispose();
       (floor.material as THREE.Material).dispose();
       room.texture.dispose();

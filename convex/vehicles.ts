@@ -32,11 +32,12 @@ const whole = (n: number | undefined | null, min: number, max: number, what: str
   return n;
 };
 /** The optional details of a vehicle, cleaned. `null` clears one (update); a key left out is left alone. */
-const details = { color: v.optional(v.union(v.string(), v.null())), plate: v.optional(v.union(v.string(), v.null())), engineCc: v.optional(v.union(v.number(), v.null())), year: v.optional(v.union(v.number(), v.null())) };
-function cleanDetails(a: { color?: string | null; plate?: string | null; engineCc?: number | null; year?: number | null }) {
-  if (a.color && !isHexColor(a.color)) throw new ConvexError("That colour does not look right");
+const details = { color: v.optional(v.union(v.string(), v.null())), seatColor: v.optional(v.union(v.string(), v.null())), plate: v.optional(v.union(v.string(), v.null())), engineCc: v.optional(v.union(v.number(), v.null())), year: v.optional(v.union(v.number(), v.null())) };
+function cleanDetails(a: { color?: string | null; seatColor?: string | null; plate?: string | null; engineCc?: number | null; year?: number | null }) {
+  if ((a.color && !isHexColor(a.color)) || (a.seatColor && !isHexColor(a.seatColor))) throw new ConvexError("That colour does not look right");
   return {
     ...(a.color !== undefined ? { color: a.color?.toLowerCase() || undefined } : {}),
+    ...(a.seatColor !== undefined ? { seatColor: a.seatColor?.toLowerCase() || undefined } : {}),
     ...(a.plate !== undefined ? { plate: (a.plate && cleanPlate(a.plate)) || undefined } : {}),
     ...(a.engineCc !== undefined ? { engineCc: whole(a.engineCc, 1, 20_000, "engine size") } : {}),
     ...(a.year !== undefined ? { year: whole(a.year, 1900, 2100, "year") } : {}),
@@ -101,7 +102,7 @@ export const update = mutation({
     ...details,
     clientKey: v.optional(v.string()),
   },
-  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, budgetMinor, budgetCurrency, color, plate, engineCc, year, ...rest }) => {
+  handler: async (ctx, { id, clientKey: _clientKey, name, tankMilli, budgetMinor, budgetCurrency, color, seatColor, plate, engineCc, year, ...rest }) => {
     const userId = await requireUserId(ctx);
     await own(ctx, userId, id);
     if (budgetCurrency !== undefined && !CURRENCY_CODES.has(budgetCurrency)) throw new ConvexError("Unknown currency");
@@ -112,7 +113,7 @@ export const update = mutation({
       ...(tankMilli !== undefined ? { tankMilli: cleanTank(tankMilli) } : {}),
       // a budget is kept with its currency, and cleared with it
       ...(budgetMinor !== undefined ? { budgetMinor: cleanBudget(budgetMinor), budgetCurrency: budgetMinor === null ? undefined : budgetCurrency ?? (await ensureSettings(ctx, userId)).currency } : {}),
-      ...cleanDetails({ color, plate, engineCc, year }),
+      ...cleanDetails({ color, seatColor, plate, engineCc, year }),
     });
     return null;
   },

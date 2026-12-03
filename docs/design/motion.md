@@ -27,7 +27,7 @@ never inline in a component.
 | `ease-out-quint` | `cubic-bezier(0.23, 1, 0.32, 1)`: a fast start and a long settle | everything that enters or responds |
 | `animate-out` | the exit of a dialog, menu or sheet, redefined with no blur so it stays on the compositor | overlay primitives |
 | `.pop-in` | 200ms, scale from 0.9 and fade | a photo just added (`src/components/fill/Photos.tsx:19`) |
-| `.step-in` | 260ms, 14px slide from the side given by `--from` (1 or -1) | a step of the add-a-vehicle flow (`src/pages/VehicleFlow.tsx:254`) |
+| `.step-in` | 260ms, 14px slide from the side given by `--from` (1 or -1) | a step of the add-a-vehicle flow (`src/pages/VehicleFlow.tsx:281`) |
 | `.enter` | 700ms, 10px rise and fade, delayed 70ms × `--i` | the landing page, and the last screen of the vehicle flow |
 | `.tank` + `.tank-fill` | 260ms, a fill rising from the bottom of the button's shape, kept full while its page is open | the add fill-up button only (`src/components/shell/AppShell.tsx`) |
 | `.odo-digit` | 1400ms odometer roll | the landing page's example only |
