@@ -10,7 +10,7 @@ const files = new Map<Body, Promise<ArrayBuffer>>();
  * How many times a file has changed since it was first served. A device keeps a model under its address
  * for good (vite.config.ts), so a changed file is asked for under a new one: raise its number with the file.
  */
-const CHANGED: Partial<Record<Body, number>> = { cruiser: 1 };
+const CHANGED: Partial<Record<Body, number>> = { cruiser: 1, hatchback: 1, sedan: 1 };
 
 export function modelFile(body: Body) {
   let file = files.get(body);
