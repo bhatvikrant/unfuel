@@ -39,6 +39,13 @@ The three headline figures on Home step from `text-lg` to `text-[28px]` by
 screen width (`src/pages/Home.tsx:43`). That ladder belongs to that component;
 reuse `Stat`'s pattern only by moving it, never by copying the classes.
 
+One of those figures can be smaller than its step: a number too long for its
+tile even without its currency's sign is set a pixel smaller at a time until
+it is whole, and never under 12px (`fit` in `src/pages/Home.tsx`). It is the
+one size in the app that a script sets, and it belongs to `Stat` as the ladder
+does. Never measure a text to size it anywhere else: give it room, or let what
+matters least in it give way.
+
 Inputs are `text-base` on touch and `text-sm` with a mouse
 (`pointer-fine:text-sm`, `src/components/ui/input.tsx`). Never set a smaller
 size on an input: under 16px, iOS Safari zooms the page when the field is

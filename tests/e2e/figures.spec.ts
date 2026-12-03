@@ -11,6 +11,9 @@
  * The note under a figure was one piece wherever the currency is not a word in front of its number, and was cut at
  * 320 px for a litre at 23 Hong Kong dollars ("at HK$23.00…", and a budget of "of HK$10,00…"), for francs in French
  * ("at 990 F CFA/…", and the budget "of 200 000 F C…" up to 393 px) and for a budget of six figures ("of ₩300,00…").
+ * And a month of six figures was cut behind any sign ("₩289,…" in Seoul up to 430 px, "R$ 1.2…" in São Paulo with only
+ * four), one of seven even bare ("2.172.…" in Jakarta): the sign gives way whole, and a number still too long stands
+ * in smaller type.
  * Each rider here is a browser set to a clock: that is where an account's currency comes from.
  * The checks are soft, so a run on screens that have a figure wrong lists every one of them.
  */
@@ -46,37 +49,49 @@ async function ridesIn(page: Page, code: string) {
 
 const figures = (page: Page) => page.getByRole("region", { name: "Your figures" });
 /**
- * The lines of Home's three figures that end in an ellipsis: a number or a note wider than its third of the screen. A number
- * set apart from its sign's letters ends in its own, in its own box. Wider by any fraction of a pixel, which is when a
- * browser draws the ellipsis: a box's scrollWidth is in whole pixels, and still equals its clientWidth for a figure of
- * 98.94 px in a line of 98.66 ("NZ$1,244" at 412 px, drawn "NZ$1,2…").
+ * Home's three tiles as their lines show them: for each tile its label, its figure and the note under it, each with the
+ * text the page holds for it (`all`), what stands on its one line (`reads`, a gap written as a space: what gave way has
+ * wrapped out of sight under it), whether that ends past the box that clips it (`cut`) and the largest type it is in
+ * (`type`, in px). Read off what is drawn, so a line that is one piece of text reads too. Past by any fraction of a pixel
+ * a browser draws an ellipsis for: a box's scrollWidth is in whole pixels, and still equals its clientWidth for a figure
+ * of 98.94 px in a line of 98.66 ("NZ$1,244" at 412 px, drawn "NZ$1,2…"). A shorter writing of a figure is drawn by a
+ * style and is no text of the page (Home.tsx, Longest): it is read off its box, which has no width where the style
+ * draws nothing. A text stands on the line where its middle does, inside the line and inside every box between the
+ * two that clips what it holds: a text's own box is higher than its line by what its font says, so the text of the
+ * line under, and a writing hung over the top of the line, reach into the line with nothing of them drawn there.
  */
-const cut = (page: Page) => figures(page).evaluate((section) => {
-  // a rect for each run of text, wherever it wrapped to: none is wider than its box unless it could not break
-  const wider = (box: Element) => {
-    const range = document.createRange();
-    range.selectNodeContents(box);
-    return [...range.getClientRects()].some((text) => text.width > box.getBoundingClientRect().width + 0.01);
+const lines = (page: Page) => figures(page).evaluate((section) => [...section.children].map((tile) => [...tile.children].map((line) => {
+  const box = line.getBoundingClientRect();
+  let reads = "", cut = false, type = 0;
+  const piece = (node: Node, text: string, r: DOMRect) => {
+    const middle = (r.top + r.bottom) / 2, holds = (b: DOMRect) => middle > b.top && middle < b.bottom;
+    let seen = r.width > 0 && holds(box);
+    for (let a = node.parentElement!; seen && a !== line; a = a.parentElement!) seen = getComputedStyle(a).overflowY === "visible" || holds(a.getBoundingClientRect());
+    if (!seen) return;
+    reads += text;
+    // the nearest box that clips it: the line, or a box in it that cuts its own text
+    let clip = node.parentElement!;
+    while (clip !== line && getComputedStyle(clip).overflowX === "visible") clip = clip.parentElement!;
+    // by a 64th of a pixel over, a browser still draws a text whole
+    cut ||= r.right > clip.getBoundingClientRect().right + 0.02;
+    type = Math.max(type, parseFloat(getComputedStyle(node instanceof Element ? node : node.parentElement!).fontSize));
   };
-  return [...section.querySelectorAll(":scope > div > div")].filter((line) => wider(line) || [...line.querySelectorAll(".truncate")].some(wider)).map((line) => line.textContent);
-});
-/**
- * What the figure of the tile called `label` shows, or the note under it (`line` 2): its texts that stand on its one
- * line, a gap written as a space. What gave way has wrapped out of sight under it. Read off the texts themselves, so
- * a line that is one piece of text reads too.
- */
-const shown = (page: Page, label: string, line = 1) => figures(page).evaluate((section, [label, at]) => {
-  const line = [...section.children].find((tile) => tile.firstElementChild!.textContent!.startsWith(label))!.children[at], box = line.getBoundingClientRect();
-  let reads = "";
-  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const range = document.createRange();
-    range.selectNodeContents(node);
-    const r = range.getBoundingClientRect();
-    if (r.width > 0 && r.top < box.bottom - 2 && r.bottom > box.top + 2) reads += node.textContent;
+    if (node instanceof Text) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      piece(node, node.data, range.getBoundingClientRect());
+    } else if (node instanceof HTMLElement && node.dataset.text !== undefined) piece(node, node.dataset.text, node.getBoundingClientRect());
   }
-  return reads.replace(/\p{Z}/gu, " ");
-}, [label, line] as const);
+  return { all: line.textContent!, reads: reads.replace(/\p{Z}/gu, " "), cut, type };
+})));
+/** The lines of Home's three figures that end in an ellipsis: a number or a note wider than its third of the screen. */
+const cut = async (page: Page) => (await lines(page)).flat().filter((line) => line.cut).map((line) => line.all);
+/** What the figure of the tile called `label` shows, or the note under it (`line` 2). */
+const shown = async (page: Page, label: string, line = 1) => (await lines(page)).find(([name]) => name.all.startsWith(label))![line].reads;
+/** The type the figure of the tile called `label` is in, in px. */
+const type = async (page: Page, label: string) => (await lines(page)).find(([name]) => name.all.startsWith(label))![1].type;
 /** A month of four weekly fill-ups, a car's 39 to 41 L unless `litres` says other, each paid as given, and a monthly budget set on Stats. Ends on Home. */
 async function month(page: Page, amounts: string[], budget: string, litres = ["40", "39", "41", "40"]) {
   const weeks = [["2026-11-09", "45210"], ["2026-11-16", "45700"], ["2026-11-23", "46190"], ["2026-11-30", "46700"]];
@@ -263,7 +278,7 @@ test("where a currency's sign has letters, or stands behind its number, Home's c
   }
 });
 
-test("a month's sign gives up its letters as a cost per km's does, and a number too long by itself still ends in an ellipsis", async ({ browser }) => {
+test("a month's sign gives up its letters as a cost per km's does, and a number too long by itself stands in smaller type", async ({ browser }) => {
   test.setTimeout(120_000);
   // a lorry, in dollars as a browser in English (UK) writes them: a month of four figures read "US$3,9…" on a phone
   const page = await rider(browser, "America/New_York", "USD · US Dollar", "en-GB");
@@ -275,14 +290,20 @@ test("a month's sign gives up its letters as a cost per km's does, and a number 
     expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
     expect.soft(await shown(page, "Per month"), `at ${width} px`).toBe(reads);
   }
-  // one bill of two million takes the month to seven figures: more than a third of a phone holds with no letters at all.
-  // The number ends in an ellipsis, in its own box: the row it stands in has none to give it
+  // one bill of two million takes the month to seven figures: more than a third of a phone holds in its own type with no
+  // sign at all. It ended in an ellipsis, "$1,071,…". The number stands alone, in type small enough for it to be whole
   await addTyped(page, { date: "2026-12-01", amount: "2000000.00", fuel: "440", odometer: "12820" });
   await expect.soft(figures(page)).toContainText("US$1,071,174");
-  for (const width of [320, 390]) {
+  for (const [width, own] of [[320, 18], [390, 22]] as const) {
     await page.setViewportSize({ width, height: 800 });
-    expect.soft(await cut(page), `cut at ${width} px`).toContain("US$1,071,174");
-    expect.soft(await figures(page).evaluate((section) => [...section.querySelectorAll("span")].filter((box) => box.scrollWidth > box.clientWidth).map((box) => [box.textContent, getComputedStyle(box).textOverflow])), `at ${width} px`).toEqual([["$1,071,174", "ellipsis"]]);
+    expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(page, "Per month"), `at ${width} px`).toBe("1,071,174");
+    const small = await type(page, "Per month");
+    expect.soft(small, `type at ${width} px`).toBeLessThan(own);
+    expect.soft(small, `type at ${width} px`).toBeGreaterThanOrEqual(12);
+    // the figures beside it are in the type they were in
+    expect.soft(await type(page, "Mileage"), `at ${width} px`).toBe(own);
+    expect.soft(await type(page, "Cost per km"), `at ${width} px`).toBe(own);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
   expect.soft(await cut(page)).toEqual([]);
@@ -296,10 +317,11 @@ test("a sign keeps the letters that are its own, and every letter where the scre
   await addTyped(real, { date: "2026-10-05", amount: "1000.00", fuel: "170", odometer: "11560" });
   await addTyped(real, { date: "2026-10-28", amount: "1100.00", fuel: "187", odometer: "14000" });
   await addTyped(real, { date: "2026-11-30", amount: "1190.00", fuel: "202", odometer: "16600" });
-  for (const width of [320, 360, 375, 390]) {
+  for (const [width, month] of [[320, "1.244"], [360, "1.244"], [375, "1.244"], [390, "R$ 1.244"]] as const) {
     await real.setViewportSize({ width, height: 800 });
-    // whole or, where a line has no room for it, cut as it was ("R$ 1.2…" at 320, 360 and 375 px): never another sign
-    expect.soft(await shown(real, "Per month"), `at ${width} px`).toBe("R$ 1.244");
+    // whole or, where a line has no room for it, not there at all (it read "R$ 1.2…" at 320, 360 and 375 px): never another sign
+    expect.soft(await cut(real), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(real, "Per month"), `at ${width} px`).toBe(month);
     expect.soft(await shown(real, "Cost per km"), `at ${width} px`).toBe("R$ 0,42");
   }
 
@@ -312,7 +334,7 @@ test("a sign keeps the letters that are its own, and every letter where the scre
   expect.soft(await shown(page, "Cost per km")).toBe("$0.026");
   // then a tank filled across the border, paid in US dollars, which that browser writes "$". The tile read "$0.027" over
   // "at $0.89/L" and "1 fill-up in $ is not in the cost figures.": one sign for two currencies. Now the sign is whole, and
-  // a line with no room for it ends in an ellipsis, as it did
+  // on a line with no room for it the figure stands in smaller type, where it ended in an ellipsis ("CA$0.0…")
   await ridesIn(page, "USD");
   await addTyped(page, { date: "2026-12-01", amount: "12.60", fuel: "14.12", odometer: "12820" });
   await ridesIn(page, "CAD");
@@ -321,6 +343,7 @@ test("a sign keeps the letters that are its own, and every letter where the scre
   await expect.soft(figures(page)).toContainText("at $0.89/L");
   for (const [width, reads] of [[320, "CA$0.027"], [375, "CA$0.027"], [390, "CA$0.027"], [1280, "CA$0.027/km"]] as const) {
     await page.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(page), `cut at ${width} px`).toEqual([]);
     expect.soft(await shown(page, "Cost per km"), `at ${width} px`).toBe(reads);
     expect.soft(await shown(page, "Per month"), `at ${width} px`).toBe("CA$13");
   }
@@ -361,11 +384,67 @@ test("the note under a figure gives way where a phone has no room for it: what f
   await expect.soft(figures(korean)).toContainText("of ₩300,000");
   for (const [width, budget] of [[320, "₩300,000"], [344, "of ₩300,000"], [390, "of ₩300,000"], [1280, "of ₩300,000"]] as const) {
     await korean.setViewportSize({ width, height: 800 });
-    // the notes alone: a month of six figures is cut in its own line on a phone, as it was ("₩289,…")
-    expect.soft((await cut(korean)).filter((text) => /^(at|of) /.test(text!)), `notes cut at ${width} px`).toEqual([]);
+    expect.soft(await cut(korean), `cut at ${width} px`).toEqual([]);
     expect.soft(await shown(korean, "Cost per km", 2), `at ${width} px`).toBe("at ₩1,668/L");
     expect.soft(await shown(korean, "Per month", 2), `at ${width} px`).toBe(budget);
   }
+});
+
+test("a month too long for its third of a phone gives up its sign, then stands in smaller type, and the page still holds it whole", async ({ browser }) => {
+  test.setTimeout(240_000);
+  // a car in Seoul, in Korean: a month of six figures read "₩289,…" at 320, 360 and 390 px. The sign goes, whole
+  const korean = await rider(browser, "Asia/Seoul", "KRW · South Korean Won", "ko-KR");
+  await month(korean, ["66720", "65052", "68388", "66720"], "300000");
+  for (const [width, reads, own] of [[320, "289,914", 18], [360, "289,914", 20], [390, "289,914", 22], [1280, "₩289,914", 28]] as const) {
+    await korean.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(korean), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(korean, "Per month"), `at ${width} px`).toBe(reads);
+    // in the type it was in: the sign made room
+    expect.soft(await type(korean, "Per month"), `at ${width} px`).toBe(own);
+    // a figure with room for its sign keeps it, and so does the note under the month
+    expect.soft(await shown(korean, "Cost per km"), `at ${width} px`).toMatch(/^₩\d+/);
+    expect.soft(await shown(korean, "Per month", 2), `at ${width} px`).toContain("₩300,000");
+  }
+  // what the line shows is drawn; the page's text is the whole figure, once: a screen reader says the sign, and a copy
+  // of the tiles has it
+  await korean.setViewportSize({ width: 320, height: 800 });
+  await expect.soft(figures(korean)).toContainText("Per month₩289,914of ₩300,000");
+  const read = await figures(korean).ariaSnapshot();
+  expect.soft(read).toContain("₩289,914");
+  expect.soft(read.match(/289,914/g)).toHaveLength(1);
+  const copy = await figures(korean).evaluate((section) => {
+    getSelection()!.selectAllChildren(section);
+    return getSelection()!.toString();
+  });
+  expect.soft(copy).toContain("₩289,914");
+  expect.soft(copy.match(/289,914/g)).toHaveLength(1);
+
+  // a car in Jakarta, in Indonesian, which writes the rupiah as a word: a unit already, so the figure is a bare number
+  // of seven figures, and read "2.172.…" at 320, 360 and 390 px. It has nothing to give, and stands in smaller type
+  const jakarta = await rider(browser, "Asia/Jakarta", "IDR · Indonesian Rupiah", "id-ID");
+  await month(jakarta, ["500000", "487500", "512500", "500000"], "2500000");
+  for (const [width, reads, own] of [[320, "2.172.619", 18], [360, "2.172.619", 20], [390, "2.172.619", 22], [1280, "2.172.619 Rp", 28]] as const) {
+    await jakarta.setViewportSize({ width, height: 800 });
+    expect.soft(await cut(jakarta), `cut at ${width} px`).toEqual([]);
+    expect.soft(await shown(jakarta, "Per month"), `at ${width} px`).toBe(reads);
+    const small = await type(jakarta, "Per month");
+    if (width < 1280) expect.soft(small, `type at ${width} px`).toBeLessThan(own);
+    else expect.soft(small, `type at ${width} px`).toBe(own);
+    // never under the smallest type a rider reads, and the figures beside it keep their own
+    expect.soft(small, `type at ${width} px`).toBeGreaterThanOrEqual(12);
+    expect.soft(await type(jakarta, "Mileage"), `at ${width} px`).toBe(own);
+  }
+  // a phone turned on its side has the room again: the type is the line's own once more
+  await jakarta.setViewportSize({ width: 844, height: 390 });
+  await expect.poll(() => type(jakarta, "Per month")).toBe(28);
+
+  // one bill at the most a fill-up may be takes Seoul's month to ten figures: too long for a 320 px phone in the
+  // smallest type. There, and only there, a number still ends in an ellipsis
+  await addTyped(korean, { date: "2026-12-01", amount: "1000000000", fuel: "40", odometer: "47200" });
+  await korean.setViewportSize({ width: 320, height: 800 });
+  const most = (await lines(korean))[2][1];
+  expect.soft(most.all).toMatch(/^₩\d,\d{3},\d{3},\d{3}$/);
+  expect.soft(most).toMatchObject({ reads: most.all.slice(1), cut: true, type: 12 });
 });
 
 test("tanks that cost alike are drawn on gridlines a tenth of a fils apart, and ones that went alike on gridlines that differ", async ({ browser }) => {

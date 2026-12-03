@@ -9,7 +9,7 @@ import { VehicleMenu } from "@/components/vehicle/VehicleMenu";
 import { useOffline } from "@/lib/convex";
 import { headline, MONTH_DAYS, running } from "@convex/lib/mileage";
 import { entryName } from "@convex/lib/upkeep";
-import { budgetMoney, day, daysFromNow, dueText, figureParts, leadApart, lettersApart, mileage, moneyWhole, noteParts, percent, perKm, pricePerUnit, sinceText, todayISO } from "@/lib/format";
+import { budgetMoney, day, daysFromNow, dueText, figureParts, leadApart, lettersApart, mileage, moneyWhole, noteParts, numberAlone, percent, perKm, pricePerUnit, sinceText, todayISO } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { useConfirm } from "@/components/ConfirmDialog";
 
@@ -20,7 +20,7 @@ const DUE_AHEAD_DAYS = 30;
  * One headline figure. The unit is set smaller than the number it belongs to: "43.5 km/l" reads as 43.5, then km/l.
  * The unit shows only where the line has room for it. The line is one line high and may break before the unit and
  * nowhere else, so on a narrow phone the unit wraps out of sight (a screen reader still reads it) and the number
- * stays whole where it used to end "43.5 k…". Only a number too long for its third of the screen ends in an ellipsis.
+ * stays whole where it used to end "43.5 k…". A number too long for its third of the screen is set smaller (fit).
  * A bracket after the label, "Mileage (estimate)", gives way the same way: an estimate still has its "≈".
  *
  * A figure of money says which `currency` it is in. One written as a word ("KWD", where rupees have "₹") is a unit too:
@@ -39,8 +39,8 @@ function Stat({ label, value, sub, currency, subCurrency = currency, alone }: { 
         <span className="whitespace-nowrap">{name}</span>
         {aside ? <><wbr /><span className="whitespace-nowrap">{aside}</span></> : null}
       </div>
-      {/* sized so that a five-figure month fits a third of the screen: 18px under 360px, 20px under 375px, 22px from there */}
-      <div className="mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
+      {/* sized so that a five-figure month fits a third of the screen: 18px under 360px, 20px under 375px, 22px from there. A longer one is set smaller: fit */}
+      <div ref={fit} className="@container mt-1.5 h-7 overflow-hidden text-lg leading-7 font-semibold text-ellipsis tabular tracking-tight min-[22.5rem]:text-xl min-[23.4375rem]:text-[22px] sm:h-8 sm:text-[28px] sm:leading-8">
         <Whole figure={figure} currency={alone ? currency : undefined} />
         {units.map((unit) => <Fragment key={unit}><wbr /><span className="text-xs font-medium tracking-normal whitespace-nowrap text-muted-foreground sm:text-sm">{unit}</span></Fragment>)}
       </div>
@@ -222,11 +222,17 @@ export default function HomePage() {
  * stays, and they give way in the room after it: "of $10,000". With none, the word is what gives way, the same way:
  * "₩300,000", where the note read "of ₩300,00…". What follows the number has gone before either (Stat's line). A note
  * with no word to give (a short amount has room beside it on any phone) is one piece of text, whatever its sign.
+ *
+ * A figure gives up more than a note: after its sign's letters the sign itself, where the number has no room beside
+ * it (Longest), and a number with no room by itself is set smaller (fit). So a figure's letters are no row of parts as
+ * a note's are: each of its writings is one text, and the whole figure the plain text it always was.
  */
 function Whole({ figure, currency, note }: { figure: string; currency?: string; note?: boolean }) {
   const [lead, amount] = note ? leadApart(figure) : ["", figure];
   const letters = currency && !(note && !lead) ? lettersApart(amount, currency) : null;
-  if (!letters && !lead) return <span className="whitespace-nowrap">{figure}</span>;
+  const number = currency && !note ? numberAlone(figure, currency) : null;
+  if (number) return <Longest writings={[figure, ...(letters ? [letters[1]] : []), number]} />;
+  if (!letters && !lead) return <span data-fit={note ? undefined : ""} className="whitespace-nowrap">{figure}</span>;
   const high = note ? "h-4" : "h-7 sm:h-8";
   const [front, rest, behind] = letters ?? [lead, amount, ""];
   const row = (
@@ -240,4 +246,67 @@ function Whole({ figure, currency, note }: { figure: string; currency?: string; 
   );
   if (!letters || !lead) return row;
   return <span className={`inline-flex ${high} max-w-full overflow-hidden align-top`}><span className="shrink-0 whitespace-pre">{lead}</span>{row}</span>;
+}
+
+/**
+ * A figure as the longest of its writings that its line has room for: whole, then without the letters its sign may
+ * give up, then its number alone (lib/format.ts, numberAlone). A month of six figures read "₩289,…" on a phone and
+ * reads "289,914"; "R$ 1.215" read "R$ 1.2…" and reads "1.215". The sign goes whole or not at all, and the note under
+ * the figure, the label over it and every amount in the list below still say the currency.
+ *
+ * The figure is the text it always was, in the line it always stood in: with room it is drawn, copied and read out
+ * exactly as before. With no room it goes under the line, out of sight, as a unit does: the empty box before it is
+ * there so that it can (a text that begins its line has nowhere to go and would run over the edge). Its next writing
+ * hangs one line above it, wherever it is: over the top of the line, out of sight, while the figure has room, and on
+ * the line once the figure has gone under. That writing gives way to the one after it the same way. The shorter
+ * writings are drawn by a style from `data-text` and are no text of the page, so a screen reader, a copy and a search
+ * get the figure once and whole, whatever the line shows. Each is as wide as the line (Stat's is the container the
+ * width is taken from), so a number too long for the smallest type still ends in an ellipsis.
+ */
+function Longest({ writings: [whole, ...shorter], drawn }: { writings: string[]; drawn?: boolean }) {
+  // hung from a box of no height at the top of the figure's line: where that is does not depend on the font, as a text's own box does
+  const above = (
+    <span className="relative inline-block h-0 w-0 align-top">
+      <span aria-hidden={drawn ? undefined : true} className="absolute bottom-0 left-0 block h-7 w-[100cqw] overflow-hidden whitespace-normal sm:h-8">
+        {shorter.length > 1 ? <Longest writings={shorter} drawn /> : <span className="block truncate"><span data-fit data-text={shorter[0]} className="before:content-[attr(data-text)]" /></span>}
+      </span>
+    </span>
+  );
+  return (
+    <>
+      <span className="inline-block" /><wbr />
+      <span className="whitespace-nowrap">{above}{drawn ? <span data-text={whole} className="before:content-[attr(data-text)]" /> : whole}</span>
+    </>
+  );
+}
+
+/** The smallest type a rider reads (docs/design/typography.md). */
+const SMALLEST_PX = 12;
+/**
+ * A figure's line (Stat's `ref`), with the last thing its figure has to show set smaller where the line has no room
+ * for it: the number alone, or the one piece of a figure that has no sign to give up (`data-fit`). A pixel at a time,
+ * until it is whole or 12px, where it ends in an ellipsis as it did: a month of seven figures read "2.172.…" on a
+ * phone and is whole in 15px. The line keeps its own size, so a smaller number stands on the line its neighbours
+ * stand on. Measured, because no style knows a text's width: again when the line's width, its figure or its font changes.
+ */
+function fit(line: HTMLDivElement | null) {
+  if (!line) return;
+  const refit = () => {
+    const number = line.querySelector<HTMLElement>("[data-fit]");
+    if (!number) return;
+    number.style.fontSize = "";
+    // by a 64th of a pixel over, a browser still draws a text whole
+    const cut = () => number.getBoundingClientRect().right > line.getBoundingClientRect().right + 0.02;
+    for (let size = parseFloat(getComputedStyle(number).fontSize); size > SMALLEST_PX && cut(); ) number.style.fontSize = `${(size = Math.max(SMALLEST_PX, size - 1))}px`;
+  };
+  refit();
+  const resized = new ResizeObserver(refit), changed = new MutationObserver(refit);
+  resized.observe(line);
+  changed.observe(line, { subtree: true, childList: true, characterData: true, attributeFilter: ["data-text"] });
+  document.fonts.addEventListener("loadingdone", refit);
+  return () => {
+    resized.disconnect();
+    changed.disconnect();
+    document.fonts.removeEventListener("loadingdone", refit);
+  };
 }

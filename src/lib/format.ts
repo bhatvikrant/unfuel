@@ -137,6 +137,17 @@ export function lettersApart(whole: string, currency: string): [front: string, r
   return behind && whole.endsWith(sign) ? ["", whole.slice(0, -behind.length), behind] : null;
 }
 /**
+ * A figure's number without its sign: "289,914" of "₩289,914", "1.215" of "R$ 1.215", "321.113" of "321.113 ₫" and
+ * "3,998" of "HK$3,998". The tile shows it where its line has no room for the sign: a month of six figures read
+ * "₩289,…" on a phone. The sign goes whole, never a part of it: "$ 1.215" would be another currency's. Nothing for a
+ * figure with no sign at either end of it: a currency written as a word is a unit already (figureParts).
+ */
+export function numberAlone(whole: string, currency: string): string | null {
+  const sign = currencySymbol(currency);
+  const number = whole.startsWith(sign) ? whole.slice(sign.length).trimStart() : whole.endsWith(sign) ? whole.slice(0, -sign.length).trimEnd() : "";
+  return /^\d(.*\d)?$/u.test(number) ? number : null;
+}
+/**
  * The note under one of Home's figures, where it holds an amount, as what stays whole and what follows it:
  * "at HK$23.00", "/L"; "of ₩300,000". What follows gives way where the tile's line has no room, the last first, as in
  * the figure. A currency written as a word is one of those wherever it stands: in front of its number it is moved

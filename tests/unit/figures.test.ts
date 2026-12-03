@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { CURRENCIES } from "@convex/lib/currencies";
-import { axisLabel, budgetMoney, figureParts, leadApart, lettersApart, money, moneyWhole, narrowSymbol, noteParts, perKm, pricePerUnit, wordBehind } from "@/lib/format";
+import { axisLabel, budgetMoney, figureParts, leadApart, lettersApart, money, moneyWhole, narrowSymbol, noteParts, numberAlone, perKm, pricePerUnit, wordBehind } from "@/lib/format";
 
 /** Amounts are written in the browser's language, which the app reads off `navigator`. */
 const browserIn = (language: string) => vi.stubGlobal("navigator", { language });
@@ -204,6 +204,39 @@ test("the note under a figure gives way as the figure does: what follows its num
   browserIn("en-US");
   for (const words of ["since Nov", "since 2024", "past year", "next fill-up", "last 3 tanks"]) expect(noteParts(words, "HKD"), words).toBeNull();
   for (const figure of ["$13", "HK$1.85", "0.0026", "≈ 12.4", "–"]) expect(leadApart(figure), figure).toEqual(["", figure]);
+});
+
+test("a figure's number is told from its sign, wherever the sign stands, for a line that has no room for the sign", () => {
+  // a car in Seoul: a month of six figures read "₩289,…" on a phone
+  browserIn("ko-KR");
+  expect(numberAlone(figureParts(moneyWhole(289_914, "KRW"), "KRW")[0], "KRW")).toBe("289,914");
+  // the real's sign and the gap after it, in Portuguese: all of it goes, never the half that would be a dollar's
+  browserIn("pt-BR");
+  const real = figureParts(moneyWhole(121_480, "BRL"), "BRL")[0];
+  expect([spaced(real), numberAlone(real, "BRL")]).toEqual(["R$ 1.215", "1.215"]);
+  // a sign behind its number: dong in Vietnamese, and euros in German with a cost per km's decimals
+  browserIn("vi-VN");
+  const dong = figureParts(moneyWhole(321_113, "VND"), "VND")[0];
+  expect([spaced(dong), numberAlone(dong, "VND")]).toEqual(["321.113 ₫", "321.113"]);
+  browserIn("de-DE");
+  expect(numberAlone(figureParts(perKm({ ...road, costMinor: 4545 }, "EUR"), "EUR")[0], "EUR")).toBe("0,053");
+  // a sign with letters goes with them, in front or behind, with a gap or none
+  browserIn("en-GB");
+  expect(numberAlone(figureParts(moneyWhole(399_800, "HKD"), "HKD")[0], "HKD")).toBe("3,998");
+  browserIn("fr-CA");
+  expect(numberAlone(figureParts(moneyWhole(1337, "USD"), "USD")[0], "USD")).toBe("13");
+  // French sets thousands apart with a gap: it is the number's
+  browserIn("fr-FR");
+  expect(spaced(numberAlone(figureParts(moneyWhole(108_000, "TTD"), "TTD")[0], "TTD")!)).toBe("1 080");
+  // rupees
+  browserIn("en-IN");
+  expect(numberAlone(figureParts(moneyWhole(127_740, "INR"), "INR")[0], "INR")).toBe("1,277");
+  expect(numberAlone(figureParts(perKm({ ...road, costMinor: 220_000 }, "INR"), "INR")[0], "INR")).toBe("2.59");
+  // nothing where no sign stands at either end: a currency written as a word is a unit already, its figure a bare number
+  browserIn("en-US");
+  expect(figureParts(moneyWhole(1276, "KWD"), "KWD")[0]).toBe("1.276");
+  expect(numberAlone("1.276", "KWD")).toBeNull();
+  for (const figure of ["0.0026", "≈ 43.5", "2.3", "–", "$–"]) expect(numberAlone(figure, "USD"), figure).toBeNull();
 });
 
 test("a cost per km under ten of the currency's smallest unit is written to a tenth of it, and from ten on to the unit", () => {
