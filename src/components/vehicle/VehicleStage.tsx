@@ -12,7 +12,7 @@ import type { Stage } from "./stage";
 type Props = {
   body: Body;
   color?: string;
-  /** A two-wheeler's seat; black when it has none. */
+  /** The seats; grey when it has none. */
   seat?: string;
   plate?: string;
   /** Which end the camera turns to show. */

@@ -79,7 +79,7 @@ test("a vehicle keeps its shape, colour and plate, and its kind follows its shap
 
   await expect(a.as.mutation(api.vehicles.update, { id, color: "red" })).rejects.toThrow(/colour/);
   await expect(a.as.mutation(api.vehicles.update, { id, seatColor: "brown" })).rejects.toThrow(/colour/);
-  // a seat given back is black again: nothing is kept for it
+  // a seat given back is grey again: nothing is kept for it
   await a.as.mutation(api.vehicles.update, { id, seatColor: null });
   expect((await a.as.query(api.vehicles.list, {}))[0].seatColor).toBeUndefined();
   await expect(a.as.mutation(api.vehicles.update, { id, engineCc: 1.5 })).rejects.toThrow(/engine size/);

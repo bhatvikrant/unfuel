@@ -26,10 +26,13 @@ export const PAINTS = [
   ["#1f4e8c", "Blue"], ["#2c5a4a", "Green"], ["#e2a400", "Yellow"], ["#d4601a", "Orange"],
 ] as const;
 
-/** What a two-wheeler's seat is until its rider says otherwise: black. */
-export const SEAT = "#1d1c1b";
+/** The paint a new vehicle starts in, before its rider picks one: black. */
+export const PAINT = PAINTS[0][0];
+
+/** What a vehicle's seats are until its rider says otherwise: grey, which shows against the black a new vehicle starts in. */
+export const SEAT = "#777a7e";
 /** The seats the form offers, with their names; any other colour is the rider's own. */
-export const SEATS = [[SEAT, "Black"], ["#5a3a22", "Brown"], ["#a8794a", "Tan"], ["#7a1f2b", "Maroon"], ["#b3261e", "Red"], ["#d9d2c2", "Cream"]] as const;
+export const SEATS = [[SEAT, "Grey"], ["#1d1c1b", "Black"], ["#5a3a22", "Brown"], ["#a8794a", "Tan"], ["#7a1f2b", "Maroon"], ["#b3261e", "Red"], ["#d9d2c2", "Cream"]] as const;
 
 /** Whether an account has a vehicle to track: a live one that has been through the add-a-vehicle flow. Until it has, the app shows nothing but that flow. */
 export const hasVehicle = (vehicles: { body?: Body; deletedAt?: number }[]) => vehicles.some((v) => !v.deletedAt && !!v.body);

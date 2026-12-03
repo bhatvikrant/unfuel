@@ -12,7 +12,7 @@ import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { latinDigits, normalizeDecimal } from "@convex/lib/money";
 import { DOC_PDF_MAX_BYTES, DOC_PDF_TYPE } from "@convex/lib/vehicleRead";
-import { BODIES, bodyOf, cleanPlate, PAINTS, PLATE_MAX, PRIMER, SEAT, SEATS, type Body } from "@convex/lib/vehicles";
+import { BODIES, bodyOf, cleanPlate, PAINT, PAINTS, PLATE_MAX, PRIMER, SEAT, SEATS, type Body } from "@convex/lib/vehicles";
 import { useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,7 +44,8 @@ const draftOf = (v?: Vehicle): Draft => ({
   body: v ? bodyOf(v) : "commuter",
   // the placeholder an account used to be given is not a name anyone chose
   name: !v || (v.name === "My vehicle" && !v.body) ? "" : v.name,
-  color: v?.color, seat: v?.seatColor, plate: v?.plate ?? "", cc: v?.engineCc ? String(v.engineCc) : "", fuelType: v?.fuelType ?? "petrol",
+  // a vehicle being added starts black; one already added keeps what it has, bare if it was left so
+  color: v?.color ?? (v?.body ? undefined : PAINT), seat: v?.seatColor, plate: v?.plate ?? "", cc: v?.engineCc ? String(v.engineCc) : "", fuelType: v?.fuelType ?? "petrol",
   tank: v?.tankMilli ? String(v.tankMilli / 1000) : "", year: v?.year ? String(v.year) : "",
 });
 
@@ -150,8 +151,8 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   }, [screen]);
   const wheels = BODIES[d.body].wheels;
   const plate = cleanPlate(d.plate);
-  // only a two-wheeler's seat is the rider's to choose, and black is what one is with nothing kept
-  const seat = wheels === 2 && d.seat !== SEAT ? d.seat : undefined;
+  // grey is what a seat is with nothing kept
+  const seat = d.seat !== SEAT ? d.seat : undefined;
   const fine = typeof window !== "undefined" && window.matchMedia("(pointer: fine)").matches;
   const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
 
@@ -331,12 +332,10 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                   <div className="space-y-3">
                     <Swatches paints={PAINTS} value={d.color} bare={PRIMER} onPick={(color) => set({ color })} />
                     <p className="text-sm text-muted-foreground">{d.color ? PAINTS.find(([hex]) => hex === d.color)?.[1] ?? "Your own colour" : "Pick one, or leave it bare."}</p>
-                    {wheels === 2 ? (
-                      <div className="space-y-2 pt-2">
-                        <p className="text-sm font-medium">Seat</p>
-                        <Swatches of="seat" paints={SEATS} value={d.seat ?? SEAT} bare={SEAT} onPick={(seat) => set({ seat })} />
-                      </div>
-                    ) : null}
+                    <div className="space-y-2 pt-2">
+                      <p className="text-sm font-medium">{wheels === 2 ? "Seat" : "Seats"}</p>
+                      <Swatches of="seat" paints={SEATS} value={d.seat ?? SEAT} bare={SEAT} onPick={(seat) => set({ seat })} />
+                    </div>
                   </div>
                 ) : null}
 
