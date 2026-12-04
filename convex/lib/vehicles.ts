@@ -32,7 +32,7 @@ export const PAINT = PAINTS[0][0];
 /** What a vehicle's seats are until its rider says otherwise: grey, which shows against the black a new vehicle starts in. */
 export const SEAT = "#777a7e";
 /** The seats the form offers, with their names; any other colour is the rider's own. */
-export const SEATS = [[SEAT, "Grey"], ["#1d1c1b", "Black"], ["#5a3a22", "Brown"], ["#a8794a", "Tan"], ["#7a1f2b", "Maroon"], ["#b3261e", "Red"], ["#d9d2c2", "Cream"]] as const;
+export const SEATS = [[SEAT, "Grey"], ["#1d1c1b", "Black"], ["#5a3a22", "Brown"], ["#a8794a", "Tan"], ["#c2ab8a", "Beige"], ["#d9d2c2", "Cream"], ["#1f2a44", "Navy"]] as const;
 
 /** Whether an account has a vehicle to track: a live one that has been through the add-a-vehicle flow. Until it has, the app shows nothing but that flow. */
 export const hasVehicle = (vehicles: { body?: Body; deletedAt?: number }[]) => vehicles.some((v) => !v.deletedAt && !!v.body);
