@@ -28,6 +28,7 @@ never inline in a component.
 | `animate-out` | the exit of a dialog, menu or sheet, redefined with no blur so it stays on the compositor | overlay primitives |
 | `.pop-in` | 200ms, scale from 0.9 and fade | a photo just added (`src/components/fill/Photos.tsx:19`) |
 | `.step-in` | 260ms, 14px slide from the side given by `--from` (1 or -1) | a step of the add-a-vehicle flow (`src/pages/VehicleFlow.tsx:282`) |
+| `.pie-fill` | 1600ms, linear, looping: a pie fills clockwise from the top, then empties the same way round | the pressed choice of the add-a-vehicle flow while its 3D model is on its way (`Choice`, `src/pages/VehicleFlow.tsx`) |
 | `.enter` | 700ms, 10px rise and fade, delayed 70ms × `--i` | the landing page, and the last screen of the vehicle flow |
 | `.tank` + `.tank-fill` | 260ms, a fill rising from the bottom of the button's shape, kept full while its page is open | the add fill-up button only (`src/components/shell/AppShell.tsx`) |
 | `.odo-digit` | 1400ms odometer roll | the landing page's example only |
@@ -91,7 +92,8 @@ Did the rider's own tap or drag cause it?
 ## Reduced motion
 
 Handled once, in `src/index.css:303`. With `prefers-reduced-motion: reduce`:
-`.enter`, `.step-in` and `.pop-in` become a 200ms fade; the add fill-up
+`.enter`, `.step-in` and `.pop-in` become a 200ms fade; the waiting pie
+(`.pie-fill`) stands still, three-quarters full; the add fill-up
 button's fill fades in place; rolling digits jump;
 every overlay keeps its fade and loses its zoom and slide; the station drawer
 fades instead of travelling.

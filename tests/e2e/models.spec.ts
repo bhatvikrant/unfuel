@@ -1,6 +1,7 @@
 /**
  * What the 3D models cost a rider (src/components/vehicle): the engine and a model's file are fetched
- * only by a screen that shows a model, only the one shape's file, once, and without holding the screen up.
+ * only by a screen that shows a model, only the one shape's file (and, at the steps' choice of shape, those
+ * it offers), once, and without holding the screen up.
  */
 import { expect, test, type Page } from "@playwright/test";
 import { signUp } from "./helpers";
@@ -44,11 +45,13 @@ test("the Vehicles page fetches its vehicle's model, no other shape's, and asks 
   expect(asked).toEqual(["/models/commuter.glb", "engine"]);
 });
 
-test("the steps fetch a shape's model when it is picked, and never a second time", async ({ page }) => {
+test("the steps fetch the shapes they offer before one is picked, each once, and none with the other number of wheels", async ({ page }) => {
   await signUp(page);
   const asked = watch(page);
   await page.goto("/vehicles/new");
   await shown(page);
+  // not before the shapes are offered
+  expect(asked.filter((a) => a !== "engine")).toEqual(["/models/commuter.glb"]);
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Cruiser", exact: true }).click();
   await shown(page);
@@ -56,7 +59,8 @@ test("the steps fetch a shape's model when it is picked, and never a second time
   await shown(page);
   await page.getByRole("button", { name: "Cruiser", exact: true }).click();
   await shown(page);
-  expect(asked.filter((a) => a !== "engine")).toEqual(["/models/commuter.glb", "/models/cruiser.glb"]);
+  await page.waitForLoadState("networkidle");
+  expect(asked.filter((a) => a !== "engine").sort()).toEqual(["adventure", "commuter", "cruiser", "scooter", "sport"].map((b) => `/models/${b}.glb`));
 });
 
 test("a model that is slow to arrive holds nothing up: the screen is whole and answers before it is there", async ({ page }) => {
@@ -73,8 +77,13 @@ test("a model that is slow to arrive holds nothing up: the screen is whole and a
   await expect(page.getByRole("heading", { name: "What do you want to track?" })).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("heading", { name: "Which shape is closest?" })).toBeVisible();
+  // the pressed shape says its picture is still on its way, and stops saying so once it is there
+  const picked = page.getByRole("button", { name: "Commuter", exact: true });
+  // (not asked of the built app: its service worker fetches the model itself, where the hold above does not reach)
+  if (!process.env.E2E_SW) await expect(picked).toHaveAttribute("aria-busy", "true");
   arrive();
   await shown(page);
+  await expect(picked).not.toHaveAttribute("aria-busy");
 });
 
 /**
@@ -128,12 +137,12 @@ test("the site's security policy refuses nothing a model needs: no part is left 
   expect(await page.evaluate(() => (window as unknown as { refused: string[] }).refused)).toEqual([]);
 });
 
-test("a model that has been shown opens with no connection, and it is the only one the device keeps", async ({ page, context }) => {
+test("a model that has been shown opens with no connection", async ({ page, context }) => {
   test.skip(!process.env.E2E_SW, "needs the built app and its service worker: bun run test:e2e:offline");
   await signUp(page);
   await page.goto("/vehicles");
   await shown(page);
-  await expect.poll(() => page.evaluate(async () => (await (await caches.open("models")).keys()).map((r) => new URL(r.url).pathname))).toEqual(["/models/commuter.glb"]);
+  await expect.poll(() => page.evaluate(async () => (await (await caches.open("models")).keys()).map((r) => new URL(r.url).pathname))).toContain("/models/commuter.glb");
   await context.setOffline(true);
   await page.reload();
   await shown(page);

@@ -24,6 +24,11 @@ A spinning icon exists in two places only, both `size-3.5` inline with
 `text-xs`: a row that is being read (`Loader2`, `src/components/fill/FillRow.tsx:13`)
 and the sync line (`RefreshCw`). Never a spinner larger than that.
 
+One more waiting mark exists: a `size-3.5` pie that fills and empties
+(`.pie-fill`), at the right edge of the pressed choice in the add-a-vehicle
+steps while its 3D model is on its way (`Choice`, `src/pages/VehicleFlow.tsx`).
+The label stays as it is. Never use it anywhere else.
+
 ## Empty
 
 Use when a screen or a card has nothing to show yet. Props: `title`,

@@ -1,6 +1,6 @@
 /**
- * The vehicles' model files (public/models, credited in its LICENSE.txt): one per shape, fetched only
- * when that shape is shown, and once. Kept apart from the 3D engine (stage.ts) so a screen can ask
+ * The vehicles' model files (public/models, credited in its LICENSE.txt): one per shape, fetched once,
+ * when that shape is shown or the add-a-vehicle steps offer it (pages/VehicleFlow.tsx). Kept apart from the 3D engine (stage.ts) so a screen can ask
  * for its model while the engine is still on its way: the two arrive side by side, not one after the other.
  */
 import type { Body } from "@convex/lib/vehicles";
