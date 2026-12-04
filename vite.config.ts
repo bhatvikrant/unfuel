@@ -102,8 +102,9 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         runtimeCaching: [
           {
-            // A vehicle's model (public/models, about 1 MB each) is kept the first time it is shown: a device
-            // holds only the models its rider has, and those open offline. All eight are never precached.
+            // A vehicle's model (public/models, about 1 MB each) is kept the first time it is fetched: a device
+            // holds the models its rider has, which open offline, and those of the shapes the add-a-vehicle steps
+            // offered them (src/pages/VehicleFlow.tsx). All eight are never precached.
             // shortcut: a model is kept under its address for good, so a changed file gets a new address (CHANGED in
             // src/components/vehicle/models.ts) and the copy under the old one stays on the device; expire them if they pile up.
             urlPattern: ({ url }) => url.pathname.startsWith("/models/"),

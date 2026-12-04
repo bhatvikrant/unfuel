@@ -86,10 +86,12 @@ value, and `FillFields` uses a `Select` for it.
 ## VehicleStage
 
 The vehicle's 3D model. Props: `body`, `color`, `seat`, `plate`, `face`,
-`spin`, `className`. `face`: `front`, `rear`. `seat` is the colour of the
-seats (default grey). Nothing else exists.
+`spin`, `onBusy`, `className`. `face`: `front`, `rear`. `seat` is the colour of the
+seats (default grey). `onBusy` is told `true` while the model for `body` is on
+its way and `false` once it is shown or has failed. Nothing else exists.
 
-It loads three.js on first use, and the one model file its `body` needs. Use it on the Vehicles page and in the
+It loads three.js on first use, and the one model file its `body` needs
+(the add-a-vehicle flow fetches the other shapes it offers at its shape step, so a pick shows at once). Use it on the Vehicles page and in the
 add-a-vehicle flow only; never in a list or a card that repeats. Give its
 parent a fixed height (`h-56`) and `bg-secondary`
 (`src/pages/Vehicles.tsx:49`). It shows the body's name as text when WebGL

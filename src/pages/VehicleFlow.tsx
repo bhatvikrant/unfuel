@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CURRENCY_QUESTION, CurrencyBox } from "@/components/CurrencyAsk";
 import { PaintDot } from "@/components/vehicle/VehicleMenu";
+import { modelFile } from "@/components/vehicle/models";
 import { VehicleStage } from "@/components/vehicle/VehicleStage";
 import { useAction, useMutation, useOffline } from "@/lib/convex";
 import { focusAgain } from "@/lib/focus";
@@ -51,14 +52,26 @@ const draftOf = (v?: Vehicle): Draft => ({
 
 const FUEL_ICONS = { petrol: Pump, diesel: Droplet, cng: Flame } as const;
 
-/** A choice among a few: the chosen one is ringed in ink. */
-function Choice({ pressed, onPick, children, className }: { pressed: boolean; onPick: () => void; children: ReactNode; className?: string }) {
+/**
+ * A choice among a few: the chosen one is ringed in ink. `busy`: the stage is still waiting for its model, which the pressed choice says with a small pie at its right edge, filling and emptying (.pie-fill, index.css).
+ */
+function Choice({ pressed, busy, onPick, children, className }: { pressed: boolean; busy?: boolean; onPick: () => void; children: ReactNode; className?: string }) {
+  const waiting = pressed && !!busy;
   return (
     <button
-      type="button" aria-pressed={pressed} onClick={onPick}
-      className={cn("scroll-my-1.5 rounded-xl bg-card px-4 py-3 text-left text-sm font-medium transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", pressed ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
+      type="button" aria-pressed={pressed} aria-busy={waiting || undefined} onClick={onPick}
+      className={cn("relative scroll-my-1.5 rounded-xl bg-card px-4 py-3 text-left text-sm font-medium transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", pressed ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
     >
       {children}
+      {/* held back a moment, so a model the device already has shows no flash of it */}
+      <span aria-hidden="true" className={cn("pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground opacity-0 transition-opacity duration-150 ease-out", waiting && "opacity-100 delay-100")}>
+        {waiting ? (
+          <svg viewBox="0 0 16 16" className="size-3.5 -rotate-90" fill="none" stroke="currentColor">
+            {/* a stroke as wide as its circle is a filled wedge; still, it is three-quarters of the pie */}
+            <circle className="pie-fill" cx="8" cy="8" r="3.5" strokeWidth="7" pathLength={1} strokeDasharray="1 1" strokeDashoffset={0.25} />
+          </svg>
+        ) : null}
+      </span>
     </button>
   );
 }
@@ -136,6 +149,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   const [turned, setTurned] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [spin, setSpin] = useState(0);
+  const [loading, setLoading] = useState(false);
   const editing = !!vehicle && !first;
   // The first vehicle was set up on another of the rider's devices while these steps were open: the account has its vehicle,
   // and they are over. Left up, "Add vehicle" would write their answers over it. What they save themselves is not that:
@@ -150,6 +164,9 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
     return () => { document.title = before; };
   }, [screen]);
   const wheels = BODIES[d.body].wheels;
+  // The shape step fetches every shape it offers before one is picked, so a pick has no download to wait for. That is up to
+  // four more files (some 2 MB over the air for two wheels, 1.3 MB for four), which the device then keeps (vite.config.ts).
+  useEffect(() => { if (step === 1) for (const b of SHAPES) if (BODIES[b].wheels === wheels) void modelFile(b); }, [step, wheels]);
   const plate = cleanPlate(d.plate);
   // grey is what a seat is with nothing kept
   const seat = d.seat !== SEAT ? d.seat : undefined;
@@ -238,7 +255,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
   return (
     <div className="safe-x fixed inset-0 z-50 flex flex-col bg-background md:flex-row">
       <div className="relative h-[45dvh] min-h-48 shrink-0 bg-secondary md:h-auto md:min-h-0 md:flex-1" onPointerDown={() => setTurned(true)}>
-        <VehicleStage body={d.body} color={d.color} seat={d.seat} plate={plate} face={step === 4 && !done ? "rear" : "front"} spin={spin} className="absolute inset-0" />
+        <VehicleStage body={d.body} color={d.color} seat={d.seat} plate={plate} face={step === 4 && !done ? "rear" : "front"} spin={spin} onBusy={setLoading} className="absolute inset-0" />
         <p className={cn("pointer-events-none absolute inset-x-0 bottom-7 text-center text-xs text-muted-foreground transition-opacity duration-300 select-none md:bottom-6", turned && "opacity-0")}>Drag to turn</p>
       </div>
 
@@ -285,7 +302,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
                 {step === 0 ? (
                   <div className="grid grid-cols-2 gap-3">
                     {([[2, "Two-wheeler", "Scooter or motorcycle"], [4, "Four-wheeler", "Car or SUV"]] as const).map(([n, name, sub]) => (
-                      <Choice key={n} pressed={wheels === n} onPick={() => { if (wheels !== n) { setOther(d.body); set({ body: other }); } }} className="py-4">
+                      <Choice key={n} pressed={wheels === n} busy={loading} onPick={() => { if (wheels !== n) { setOther(d.body); set({ body: other }); } }} className="py-4">
                         <span className="block">{name}</span>
                         <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{sub}</span>
                       </Choice>
@@ -317,7 +334,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
 
                 {step === 1 ? (
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                    {SHAPES.filter((b) => BODIES[b].wheels === wheels).map((b) => <Choice key={b} pressed={d.body === b} onPick={() => set({ body: b })}>{BODIES[b].label}</Choice>)}
+                    {SHAPES.filter((b) => BODIES[b].wheels === wheels).map((b) => <Choice key={b} pressed={d.body === b} busy={loading} onPick={() => set({ body: b })}>{BODIES[b].label}</Choice>)}
                   </div>
                 ) : null}
 

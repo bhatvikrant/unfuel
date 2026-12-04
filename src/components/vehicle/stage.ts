@@ -124,8 +124,8 @@ function drawPlate(text: string, aspect: number, [left, top, wide, high]: number
   return texture;
 }
 
-/** `still`: the rider asked for reduced motion, so nothing turns or eases on its own. `onShow`: a shape's model is on the stage. */
-export function createStage(canvas: HTMLCanvasElement, { still, onShow }: { still: boolean; onShow?: (body: Body) => void }) {
+/** `still`: the rider asked for reduced motion, so nothing turns or eases on its own. `onSettle`: a shape's model is on the stage, or could not be had: nothing more is coming for it. */
+export function createStage(canvas: HTMLCanvasElement, { still, onSettle }: { still: boolean; onSettle?: (body: Body) => void }) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -236,7 +236,7 @@ export function createStage(canvas: HTMLCanvasElement, { still, onShow }: { stil
       model = await build(body, paint, seat);
       // its shaders are made ready off to the side, so the frame that first draws it does not stall on them
       await renderer.compileAsync(model, camera, scene);
-    } catch { if (mine === token) look.body = undefined; return; }
+    } catch { if (mine === token && !gone) { look.body = undefined; onSettle?.(body); } return; }
     if (mine !== token || gone) { for (const s of model.userData.seats as THREE.Material[]) s.dispose(); return; }
     const first = !holder;
     clear();
@@ -250,7 +250,7 @@ export function createStage(canvas: HTMLCanvasElement, { still, onShow }: { stil
     plates = model.userData.plates as THREE.Mesh[];
     seats = model.userData.seats as THREE.Material[];
     wearPlates();
-    onShow?.(body);
+    onSettle?.(body);
     // the camera keeps the angle it had, about the new vehicle's middle
     const was = angles();
     across = Math.hypot(size.x, size.z) / 2;
