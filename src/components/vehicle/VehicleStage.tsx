@@ -1,7 +1,7 @@
 /**
  * A vehicle's 3D model, turnable by a drag. The 3D engine (stage.ts, three.js) is fetched the first time a
- * model is shown, and the shape's model file beside it (models.ts): no other screen fetches either, and no
- * other shape's file is fetched. Neither holds the screen up: it is drawn and answers before they arrive.
+ * model is shown, and the shape's model file beside it (models.ts): no other screen fetches either, and the
+ * stage fetches no other shape's file (the add-a-vehicle steps fetch the shapes they offer, pages/VehicleFlow.tsx). Neither holds the screen up: it is drawn and answers before they arrive.
  */
 import { useEffect, useRef, useState } from "react";
 import { BODIES, PRIMER, SEAT, type Body } from "@convex/lib/vehicles";
@@ -19,15 +19,19 @@ type Props = {
   face?: "front" | "rear";
   /** Each new number plays one slow full turn. */
   spin?: number;
+  /** Told when `body`'s model starts being on its way, and when that is over: it is on the stage, or could not be had. */
+  onBusy?: (busy: boolean) => void;
   className?: string;
 };
 
-export function VehicleStage({ body, color = PRIMER, seat = SEAT, plate = "", face, spin, className }: Props) {
+export function VehicleStage({ body, color = PRIMER, seat = SEAT, plate = "", face, spin, onBusy, className }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  /** The shape whose model is on the stage: until it is this one, the picture is still on its way. */
-  const [shown, setShown] = useState<Body>();
+  /** The shape the stage last finished with: until it is this one, the picture is still on its way. */
+  const [settled, setSettled] = useState<Body>();
+  const busy = state !== "failed" && settled !== body;
+  useEffect(() => onBusy?.(busy), [busy, onBusy]);
   // asked for now, while the engine is being fetched, not once it has arrived
   useEffect(() => { void modelFile(body); }, [body]);
 
@@ -36,7 +40,7 @@ export function VehicleStage({ body, color = PRIMER, seat = SEAT, plate = "", fa
     void import("./stage")
       .then(({ createStage }) => {
         if (gone || !canvas.current) return;
-        stage.current = createStage(canvas.current, { still: window.matchMedia("(prefers-reduced-motion: reduce)").matches, onShow: setShown });
+        stage.current = createStage(canvas.current, { still: window.matchMedia("(prefers-reduced-motion: reduce)").matches, onSettle: setSettled });
         setState("ready");
       })
       // no WebGL on this device, or the engine could not be fetched: the screen works without the model
@@ -60,7 +64,7 @@ export function VehicleStage({ body, color = PRIMER, seat = SEAT, plate = "", fa
     <canvas
       ref={canvas}
       role="img"
-      aria-busy={shown !== body}
+      aria-busy={busy}
       aria-label={`A ${BODIES[body].noun} in 3D. Drag to turn it.`}
       className={cn("block size-full cursor-grab transition-opacity duration-500 ease-out active:cursor-grabbing", state === "ready" ? "opacity-100" : "opacity-0", className)}
     />
