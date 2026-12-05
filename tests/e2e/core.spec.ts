@@ -594,7 +594,7 @@ test("a style chosen on the Style page shows at once, is kept after a reload, an
 
   await page.getByRole("radiogroup", { name: "Accent colour" }).getByRole("radio", { name: "Sky" }).click();
   await page.getByRole("radiogroup", { name: "Background" }).getByRole("radio", { name: "Sage" }).click();
-  await page.getByRole("radiogroup", { name: "Pattern" }).getByRole("radio", { name: "Dots" }).click();
+  await page.getByRole("radiogroup", { name: "Pattern" }).getByRole("radio", { name: "Dot grid" }).click();
   await page.getByRole("combobox", { name: "Corners" }).click();
   await page.getByRole("option", { name: "Round" }).click();
   await page.getByRole("combobox", { name: "Mode" }).click();

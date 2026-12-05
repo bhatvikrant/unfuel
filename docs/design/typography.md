@@ -1,7 +1,7 @@
 # Typography
 
-Source: `src/index.css:9` (fonts), `src/index.css:209` (base layer),
-`src/index.css:270` (`tabular`).
+Source: `src/index.css:9` (fonts), `src/index.css:227` (base layer),
+`src/index.css:288` (`tabular`).
 
 ## Font
 

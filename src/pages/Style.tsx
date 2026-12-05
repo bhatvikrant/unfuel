@@ -73,7 +73,7 @@ export default function StylePage() {
           <div className="px-4 py-3">
             <div className="text-sm font-medium">Pattern</div>
             <div className="text-xs text-muted-foreground">{PATTERNS[pattern]}{pattern === "glow" ? ", in the accent colour" : ""}</div>
-            <div role="radiogroup" aria-label="Pattern" className="mt-2.5 grid grid-cols-6 gap-2">
+            <div role="radiogroup" aria-label="Pattern" className="mt-2.5 grid grid-cols-5 gap-2">
               {Object.entries(PATTERNS).map(([k, name]) => (
                 <button key={k} type="button" role="radio" aria-checked={pattern === k} aria-label={name} title={name} onClick={() => set({ pattern: k })} data-pattern={k} className={cn("page-pattern h-12 rounded-md border bg-background focus-visible:outline-ring", mark, pattern === k && "outline-foreground")} />
               ))}
