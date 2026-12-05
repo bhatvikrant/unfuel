@@ -111,6 +111,10 @@ estimate is prefixed `≈ `.
 - One-line text inside a flex row needs both `min-w-0` on the flex child and
   `truncate` on the text. Without `min-w-0` the row grows wider than the
   screen instead of cutting the text.
+- A name that tells one item from another in a list (a vehicle, a station,
+  an upkeep entry) wraps to two lines, `line-clamp-2 break-words`, instead
+  of `truncate`: "Indian Oil - COCO Ou…" looks like every other Indian Oil.
+  The line under it (address, details) still truncates.
 - A value that must stay whole beside text that may be cut (a year, a
   distance, an amount) takes `shrink-0`
   (`src/components/CurrencyAsk.tsx:28`).

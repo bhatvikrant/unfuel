@@ -71,7 +71,7 @@ export function StationsPage() {
                   <Link key={s._id} to={`/stations/${s._id}`} className="flex min-w-0 items-center gap-3 px-4 py-3 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
                     <span className="chip size-8 text-muted-foreground"><MapPin className="size-4" aria-hidden="true" /></span>
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{stationName(s)}</div>
+                      <div className="line-clamp-2 text-sm font-medium break-words">{stationName(s)}</div>
                       <div className="truncate text-xs text-muted-foreground">{fig?.versus !== null && fig?.versus !== undefined ? versus(fig.versus) : stationAddress(s) ?? "No address"}</div>
                     </div>
                     <div className="shrink-0 text-right text-xs tabular text-muted-foreground">
@@ -157,7 +157,7 @@ export function StationPage() {
         </Card>
         <div className="grid grid-cols-2 gap-3">
           <Card><div className="text-xs text-muted-foreground">Visits</div><div className="mt-1 text-xl font-semibold tabular">{fig?.visits ?? fills.length}</div></Card>
-          <Card><div className="text-xs text-muted-foreground">Average price</div><div className="mt-1 truncate text-xl font-semibold tabular">{fig?.pricePerUnit ? `${money(fig.pricePerUnit, f.currency)}/${UNIT[f.fuel]}` : "–"}</div></Card>
+          <Card><div className="text-xs text-muted-foreground">Average price</div><div className="mt-1 text-xl font-semibold break-words tabular">{fig?.pricePerUnit ? `${money(fig.pricePerUnit, f.currency)}/${UNIT[f.fuel]}` : "–"}</div></Card>
         </div>
         <Card className="text-sm">
           {fig?.rate && fig.versus !== null ? (
@@ -174,7 +174,7 @@ export function StationPage() {
             <DialogDescription>Your own name for it, on every fill-up here. Leave it empty to go back to the name from Google Maps or the bill.</DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={stationName({ ...station, customName: undefined })} aria-label="Station name" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} enterKeyHint="done" placeholder={stationName({ ...station, customName: undefined })} aria-label="Station name" />
             <DialogFooter><Button type="submit">Save</Button></DialogFooter>
           </form>
         </DialogContent>

@@ -60,7 +60,7 @@ function Choice({ pressed, busy, onPick, children, className }: { pressed: boole
   return (
     <button
       type="button" aria-pressed={pressed} aria-busy={waiting || undefined} onClick={onPick}
-      className={cn("relative scroll-my-1.5 rounded-xl bg-card px-4 py-3 text-left text-sm font-medium transition-[box-shadow,scale] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", pressed ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
+      className={cn("relative scroll-my-1.5 rounded-xl bg-card px-4 py-3 text-left text-sm font-medium transition-[box-shadow,scale] duration-150 ease-out-quint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.97]", pressed ? "shadow-[0_0_0_2px_var(--foreground)]" : "shadow-card", className)}
     >
       {children}
       {/* held back a moment, so a model the device already has shows no flash of it */}
@@ -98,7 +98,7 @@ function Swatches({ paints, value, bare, of, onPick }: { paints: readonly (reado
     <div role="group" aria-label={of ? `Colour of the ${of}` : "Colour"} className="grid max-w-80 grid-cols-6 gap-y-3">
       {paints.map(([hex, name]) => (
         <button key={hex} type="button" aria-label={of ? `${name} ${of}` : name} aria-pressed={value === hex} onClick={() => onPick(hex)} className="group flex size-11 items-center justify-center outline-none">
-          <span style={{ background: hex }} className={cn("size-8 rounded-full transition-[outline-color,scale] duration-150 ease-out group-focus-visible:outline-ring group-active:scale-[0.95]", ring, value === hex && "outline-foreground")} />
+          <span style={{ background: hex }} className={cn("size-8 rounded-full transition-[outline-color,scale] duration-150 ease-out-quint group-focus-visible:outline-ring group-active:scale-[0.95]", ring, value === hex && "outline-foreground")} />
         </button>
       ))}
       {/* any other colour: the device's own picker */}
@@ -263,8 +263,8 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
       <form onSubmit={submit} className="relative -mt-4 flex min-h-0 flex-1 flex-col rounded-t-2xl bg-background md:mt-0 md:w-[27rem] md:flex-none md:justify-center md:rounded-none md:border-l">
         {done ? (
           <>
-            <div className="flex flex-1 flex-col justify-center gap-2 overflow-y-auto px-6 py-8 md:flex-none">
-              <h1 className="enter text-3xl font-semibold tracking-tight" style={{ "--i": 4 } as CSSProperties}>{done}</h1>
+            <div className="flex flex-1 flex-col justify-center gap-2 overflow-y-auto overscroll-contain px-6 py-8 md:flex-none">
+              <h1 className="enter text-3xl font-semibold tracking-tight break-words" style={{ "--i": 4 } as CSSProperties}>{done}</h1>
               <p className="enter text-sm text-muted-foreground tabular" style={{ "--i": 5 } as CSSProperties}>{[BODIES[d.body].label, FUEL_NAMES[d.fuelType], cc ? `${cc} cc` : "", plate].filter(Boolean).join(" · ")}</p>
               {first ? <p className="enter mt-3 max-w-sm text-sm text-muted-foreground" style={{ "--i": 6 } as CSSProperties}>Log a fill-up with its odometer reading, and from the second one on UnFuel works out its mileage and cost per km.</p> : null}
             </div>
@@ -295,7 +295,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
               ))}
             </nav>
 
-            <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto px-6 pt-3 pb-4 md:min-h-72 md:flex-none">
+            <div aria-live="polite" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pt-3 pb-4 md:min-h-72 md:flex-none">
               <div key={step} className="step-in mx-auto max-w-md space-y-5" style={{ "--from": from } as CSSProperties}>
                 <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
 
@@ -340,7 +340,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
 
                 {step === 2 ? (
                   <div className="space-y-2">
-                    <Input aria-label="Name" className={big} value={d.name} maxLength={40} autoFocus={fine} autoComplete="off" placeholder={HINTS[wheels]} onChange={(e) => set({ name: e.target.value })} />
+                    <Input aria-label="Name" className={big} value={d.name} maxLength={40} autoFocus={fine} autoComplete="off" enterKeyHint="next" placeholder={HINTS[wheels]} onChange={(e) => set({ name: e.target.value })} />
                     <p className="text-sm text-muted-foreground">Its make and model, or a name of your own. Left empty, it is called My {BODIES[d.body].noun}.</p>
                   </div>
                 ) : null}
@@ -358,7 +358,7 @@ export function VehicleFlow({ vehicle, first, onClose }: { vehicle?: Vehicle; fi
 
                 {step === 4 ? (
                   <div className="space-y-2">
-                    <Input aria-label="Number plate" className={cn(big, "font-medium tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal")} value={d.plate} autoFocus={fine} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="MH 12 AB 1234" onChange={(e) => set({ plate: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, PLATE_MAX) })} />
+                    <Input aria-label="Number plate" className={cn(big, "font-medium tracking-wider uppercase placeholder:font-normal placeholder:tracking-normal")} value={d.plate} autoFocus={fine} autoComplete="off" autoCapitalize="characters" spellCheck={false} enterKeyHint="next" placeholder="MH 12 AB 1234" onChange={(e) => set({ plate: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, PLATE_MAX) })} />
                     <p className="text-sm text-muted-foreground">Optional. It tells two vehicles of yours apart.</p>
                   </div>
                 ) : null}

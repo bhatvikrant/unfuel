@@ -84,7 +84,7 @@ background. A card that needs to stand out takes a tinted border:
 `border border-destructive/30` (failed save) or `border border-warn/40`
 (needs a look). Why: `--good` and `--warn` are tuned to 4.9:1 as text on
 `--muted`; as fills behind text they have no checked pairing. The admin
-page has one tinted notice (`bg-warn/10`, `src/pages/admin/UserSheet.tsx:61`);
+page has one tinted notice (`bg-warn/10`, `src/pages/admin/UserSheet.tsx:62`);
 it is not a pattern for rider screens.
 
 ```tsx

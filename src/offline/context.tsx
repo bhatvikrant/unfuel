@@ -8,12 +8,16 @@ import { useConvexAuth as useTokenAuth } from "@convex-dev/auth/react";
 import { useAction as useConvexAction, useQueries as useConvexQueries, useQuery as useConvexQuery, type RequestForQueries } from "convex/react";
 import { getFunctionName, type FunctionArgs, type FunctionReference, type FunctionReturnType, type OptionalRestArgs } from "convex/server";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useFixture } from "@/dev/worstCase";
 import { containsTempId, rewriteIds, stableStringify } from "./ids";
 import type { OfflineStore } from "./store";
 import type { SyncEngine } from "./sync";
 import { OfflineError, type SyncStatus } from "./types";
 
 type Offline = { store: OfflineStore; engine: SyncEngine };
+
+// Dev only: the worst-case data toggle (src/dev/worstCase.ts) answers at this boundary. In a build this is a no-op and the fixture is not bundled.
+const useDevData: (name: string, args: unknown) => unknown = import.meta.env.DEV ? useFixture : () => undefined;
 
 const Ctx = createContext<Offline | null>(null);
 
@@ -59,13 +63,15 @@ export function useQuery<Q extends FunctionReference<"query">>(query: Q, ...args
     [rawKey, opsVersion, store],
   );
   const hasTemp = mapped !== undefined && containsTempId(mapped);
+  const dev = useDevData(name, raw);
   // Convex never sees temp ids; those views come purely from the overlay.
-  const live = useConvexQuery(query, ...((skip || hasTemp ? ["skip"] : [mapped]) as unknown as OptionalRestArgs<Q>));
+  const live = useConvexQuery(query, ...((skip || hasTemp || dev !== undefined ? ["skip"] : [mapped]) as unknown as OptionalRestArgs<Q>));
   useEffect(() => {
     if (mapped !== undefined && live !== undefined) store.setServerValue(name, mapped, live);
   }, [store, name, mapped, live]);
   const snapshot = useCallback(() => (mapped === undefined ? undefined : store.getView(name, mapped, live)), [store, name, mapped, live]);
-  return useSyncExternalStore(store.subscribe, snapshot) as FunctionReturnType<Q> | undefined;
+  const view = useSyncExternalStore(store.subscribe, snapshot);
+  return (skip || dev === undefined ? view : dev) as FunctionReturnType<Q> | undefined;
 }
 
 /** `useQuery` for several argument sets at once (the pages of a list); results line up with `argsList`. */

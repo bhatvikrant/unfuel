@@ -32,7 +32,7 @@ export function VehicleMenu({ children, ...content }: { children: ReactNode } & 
             <DropdownMenuRadioItem key={v._id} value={v._id} className="gap-2.5 py-1.5">
               <PaintDot color={v.color} />
               <span className="min-w-0">
-                <span className="block truncate">{v.name}</span>
+                <span className="line-clamp-2 break-words">{v.name}</span>
                 {v.plate ? <span className="block truncate text-xs text-muted-foreground tabular">{v.plate}</span> : null}
               </span>
             </DropdownMenuRadioItem>

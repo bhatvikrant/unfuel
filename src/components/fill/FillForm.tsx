@@ -112,7 +112,7 @@ export function FillFields({ api, currencySymbol, fuel, vehicles, filled = [], a
       {choices.length > 1 ? (
         <Field label="Vehicle" from={filled.includes("vehicleId")}>
           <Select value={form.vehicleId} onValueChange={(v) => set("vehicleId", v)}>
-            <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"><SelectValue /></SelectTrigger>
             <SelectContent>{choices.map((v) => <SelectItem key={v._id} value={v._id}>{v.name}</SelectItem>)}</SelectContent>
           </Select>
         </Field>

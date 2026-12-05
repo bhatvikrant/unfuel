@@ -4,6 +4,8 @@
 @import "@fontsource-variable/geist";
 
 @custom-variant dark (&:is(.dark *));
+/* hover: only for a precise pointer that can hover. Tailwind's own asks (hover: hover) alone, which some Android phones claim, and there a tap leaves the tint stuck on */
+@custom-variant hover { @media (hover: hover) and (pointer: fine) { &:hover { @slot; } } }
 
 @theme inline {
     --font-heading: var(--font-sans);
@@ -307,7 +309,7 @@ nav { user-select: none; }
 .tank-fill { position: absolute; inset: 0; z-index: -1; overflow: hidden; border-radius: inherit; }
 .tank-fill::before { content: ""; position: absolute; inset: 0; background: var(--tank); opacity: var(--full, 0); transition: opacity 150ms ease-out; }
 .tank:is(:active, [aria-current="page"]) { --full: 1; color: var(--tank-foreground); }
-@media (hover: hover) { .tank:hover { --full: 1; color: var(--tank-foreground); } }
+@media (hover: hover) and (pointer: fine) { .tank:hover { --full: 1; color: var(--tank-foreground); } }
 @media (prefers-reduced-motion: no-preference) {
   .tank-fill::before { opacity: 1; translate: 0 calc((1 - var(--full, 0)) * 101%); transition: translate 260ms var(--ease-out-quint); }
   /* a step of the add-a-vehicle flow (pages/VehicleFlow.tsx) arrives from the side it was asked for: --from is 1 going on, -1 going back */

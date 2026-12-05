@@ -33,7 +33,7 @@ function numbersIn(tag?: string): string | undefined {
 }
 /** Indian grouping (1,00,000) for rupees, the browser's language otherwise (`numbersIn`). */
 const localeFor = (currency: string) => (currency === "INR" ? "en-IN" : numbersIn(navigator.language));
-const number = (n: number, digits = 0, locale = numbersIn()) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+export const number = (n: number, digits = 0, locale = numbersIn()) => n.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const money = (minor: number, currency: string) => formatMoney(Math.round(minor), currency, { locale: localeFor(currency) });
 /**

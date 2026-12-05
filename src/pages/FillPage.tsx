@@ -145,7 +145,10 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
             <p className="text-muted-foreground">{fill.amountMinor && fill.quantityMilli ? "It is not in your figures until you have looked it over. Check it and save." : "It is not in your figures until it has an amount and a quantity. Fill in what is missing and save."}</p>
             {/* side by side or wrapped, the two are 8px apart: on touch each gives up the sides that can face the other and takes as much on its free one, so both stay 44px tall */}
             <div className="flex flex-wrap gap-2 pt-1">
-              {urls.length ? <Button size="sm" variant="outline" className="pointer-coarse:not-last:after:-top-[13px] pointer-coarse:not-last:after:-right-[5px] pointer-coarse:not-last:after:-bottom-[5px]" disabled={busy !== null} onClick={() => void readHere()}>{busy === "read" ? "Reading…" : "Try reading on this device"}</Button> : null}
+              {urls.length ? <Button size="sm" variant="outline" className="pointer-coarse:not-last:after:-top-[13px] pointer-coarse:not-last:after:-right-[5px] pointer-coarse:not-last:after:-bottom-[5px]" disabled={busy !== null} onClick={() => void readHere()}>
+                {/* both labels in one cell: the button keeps the width of the longer, and the one beside it stays put */}
+                <span className="grid justify-items-center *:col-start-1 *:row-start-1"><span className={busy === "read" ? "invisible" : undefined}>Try reading on this device</span><span className={busy === "read" ? undefined : "invisible"}>Reading…</span></span>
+              </Button> : null}
               {fuel.me?.ai && fill.photoIds.length && connected && !issues.includes("capReached") ? <Button size="sm" variant="outline" className="pointer-coarse:not-first:after:-top-[4px] pointer-coarse:not-first:after:-bottom-[14px] pointer-coarse:not-first:after:-left-[4px]" disabled={busy !== null} onClick={() => { setBusy("ai"); void retry({ id: fill._id as Id<"fillUps"> }).then(() => toast.success("Reading again…")).catch((e) => toast.error(errorText(e))).finally(() => setBusy(null)); }}><Sparkles />Read with AI again</Button> : null}
             </div>
           </Card>
@@ -162,8 +165,8 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
 
         <Card>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (busy === null) void save(); }}>
-          {/* the strip's row is held while the photos' addresses load, so the form does not drop under a finger */}
-          {urls.length || fill.photoIds.length || fill.localPhotos?.length ? <div className="min-h-20"><PhotoStrip urls={urls} /></div> : null}
+          {/* each photo's box is held while the addresses load, so the form does not drop under a finger */}
+          <PhotoStrip urls={urls} count={local ? fill.localPhotos?.length : server === undefined ? fill.photoIds.length : urls.length} />
           <FillFields api={form} currencySymbol={currencySymbol(fill.currency)} fuel={fuelType} vehicles={fuel.vehicles} filled={filled}
             at={fill.lat !== undefined && fill.lng !== undefined ? { lat: fill.lat, lng: fill.lng } : null} />
           <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={busy !== null}>{busy === "save" ? "Saving…" : fill.status === "done" ? "Save changes" : "Save fill-up"}</Button>

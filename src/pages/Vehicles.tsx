@@ -22,6 +22,7 @@ export default function VehiclesPage() {
   const live = f.vehicles.filter((v) => !v.deletedAt);
   const archived = f.vehicles.filter((v) => v.deletedAt);
   const count = (id: string) => f.allFills.filter((x) => x.vehicleId === id).length;
+  const fillUps = (id: string) => { const n = count(id); return `${n} ${n === 1 ? "fill-up" : "fill-ups"}`; };
   const run = (work: () => Promise<unknown>) => void work().catch((e) => toast.error(errorText(e)));
 
   /** Archiving hides a vehicle and keeps its fill-ups. The last one can go too, but that empties the app, so it asks. */
@@ -55,12 +56,12 @@ export default function VehiclesPage() {
             {live.map((v) => {
               const current = v._id === f.vehicle?._id;
               return (
-                <div key={v._id} className="flex min-w-0 items-center gap-2 px-4 py-3">
+                <div key={v._id} className="flex min-w-0 items-center gap-2 px-4 py-3 transition-colors duration-150 first:rounded-t-xl last:rounded-b-xl has-[>[aria-pressed]:active]:bg-muted">
                   <button type="button" className="relative flex min-w-0 flex-1 items-center gap-3 text-left after:absolute after:inset-x-0 after:-inset-y-1" onClick={() => run(() => setCurrent({ currentVehicleId: v._id }))} aria-pressed={current}>
                     <span className={current ? "flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" : "size-5 shrink-0 rounded-full border"}>{current ? <Check className="size-3.5" /> : null}</span>
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{v.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground tabular">{[BODIES[bodyOf(v)].label, FUEL_NAMES[v.fuelType], v.plate, `${count(v._id)} fill-ups`].filter(Boolean).join(" · ")}</span>
+                      <span className="line-clamp-2 text-sm font-medium break-words">{v.name}</span>
+                      <span className="block truncate text-xs text-muted-foreground tabular">{[BODIES[bodyOf(v)].label, FUEL_NAMES[v.fuelType], v.plate, fillUps(v._id)].filter(Boolean).join(" · ")}</span>
                     </span>
                   </button>
                   <DropdownMenu>
@@ -84,7 +85,7 @@ export default function VehiclesPage() {
             <div className="divide-y">
               {archived.map((v) => (
                 <div key={v._id} className="flex min-w-0 items-center justify-between gap-2 px-4 py-3">
-                  <span className="min-w-0 truncate text-sm text-muted-foreground">{v.name} · {count(v._id)} fill-ups</span>
+                  <span className="min-w-0 truncate text-sm text-muted-foreground">{v.name} · {fillUps(v._id)}</span>
                   <span className="flex shrink-0 gap-1">
                     <Button variant="outline" size="sm" className="pointer-coarse:after:-right-[3px]" onClick={() => run(() => setArchived({ id: v._id, archived: false }))}>Bring back</Button>
                     <Button variant="ghost" size="icon-sm" className="pointer-coarse:after:-right-4 pointer-coarse:after:-left-[2px]" aria-label={`Delete ${v.name}`} onClick={() => void destroy(v)}><Trash2 className="size-4" /></Button>

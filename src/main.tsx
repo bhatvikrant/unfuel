@@ -9,6 +9,7 @@ import { ConfirmProvider } from "@/components/ConfirmDialog";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FullPageLoader } from "@/components/shell/Gate";
 import { Toaster } from "@/components/ui/sonner";
+import { DataToggle } from "@/dev/DataToggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { isStandalone } from "@/lib/device";
 import { applyTheme, storedTheme } from "@/lib/theme";
@@ -88,6 +89,7 @@ createRoot(document.getElementById("root")!).render(
               <RouterProvider router={router} />
               {/* Wherever the tab bar shows, sit above it and the home indicator (index.css, --toast-bottom). */}
               <Toaster position="bottom-center" closeButton offset={{ bottom: "var(--toast-bottom)" }} mobileOffset={{ bottom: "var(--toast-bottom)" }} />
+              {import.meta.env.DEV ? <DataToggle /> : null}
             </ConfirmProvider>
           </TooltipProvider>
         </OfflineProvider>
