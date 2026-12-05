@@ -1,5 +1,5 @@
 import { ChevronLeft, type LucideIcon } from "lucide-react";
-import { useEffect, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useState, type ComponentProps, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -64,6 +64,14 @@ const toneText: Record<Tone, string> = { good: "text-good", warn: "text-warn", b
 /** An icon in a square tinted with its own colour (index.css, chip). */
 export function Chip({ icon: Icon, tone, className }: { icon: LucideIcon; tone?: Tone; className?: string }) {
   return <span className={cn("chip size-8", tone ? toneText[tone] : "text-muted-foreground", className)}><Icon className="size-4" aria-hidden="true" /></span>;
+}
+
+/** A person's photo, or the first letter of their name when there is none or it fails to load. The letter is the first grapheme, so "👩🏽‍💻 Priya" starts with the whole emoji and not half of it. */
+export function Avatar({ image, name, className }: { image?: string | null; name?: string | null; className?: string }) {
+  const [broken, setBroken] = useState(false);
+  const first = name?.trim() ? new Intl.Segmenter().segment(name.trim())[Symbol.iterator]().next().value?.segment.toUpperCase() : "?";
+  if (image && !broken) return <img src={image} alt="" onError={() => setBroken(true)} className={cn("shrink-0 rounded-full object-cover", className)} referrerPolicy="no-referrer" />;
+  return <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center rounded-full bg-muted font-medium", className)}>{first}</span>;
 }
 
 /** A plain statement of what a screen is waiting for or does not have yet, with what to do about it. */

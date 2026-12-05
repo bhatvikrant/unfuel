@@ -162,7 +162,7 @@ export function StationPicker({ value, onChange, at }: { value: string | null; o
           </DrawerHeader>
           {/* cmdk filters by what is typed; the Google rows are already the answer to it, so they always show */}
           <Command shouldFilter={false} label="Fuel station" className="rounded-none bg-transparent">
-            <CommandInput value={text} onValueChange={setText} placeholder="Search by name" />
+            <CommandInput value={text} onValueChange={setText} placeholder="Search by name" enterKeyHint="search" />
             <CommandList className="safe-bottom max-h-[60dvh]">
               <CommandEmpty>{google ? "No station by that name" : "Nothing to show"}</CommandEmpty>
               {mine.filter(({ s }) => !text.trim() || stationName(s).toLowerCase().includes(text.trim().toLowerCase())).length ? (

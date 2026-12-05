@@ -36,8 +36,9 @@ views of two numbers and the form keeps them in step.
 ## PhotoStrip and PhotoButtons
 
 `PhotoStrip` shows 80px thumbnails that open full size. Props: `urls`,
-`onRemove`, `className`. Pass `onRemove` only for photos not saved yet; it
-adds the cross and the `pop-in`.
+`count`, `onRemove`, `className`. Pass `onRemove` only for photos not saved yet; it
+adds the cross and the `pop-in`. Pass `count` (how many photos there are) while
+the urls are still loading: each gets an empty box, so the strip never grows.
 
 `PhotoButtons` is the pair "Take photo" and "From gallery". Props: `count`,
 `onFiles`, `disabled`, `quiet`.
@@ -94,7 +95,7 @@ It loads three.js on first use, and the one model file its `body` needs
 (the add-a-vehicle flow fetches the other shapes it offers at its shape step, so a pick shows at once). Use it on the Vehicles page and in the
 add-a-vehicle flow only; never in a list or a card that repeats. Give its
 parent a fixed height (`h-56`) and `bg-secondary`
-(`src/pages/Vehicles.tsx:49`). It shows the body's name as text when WebGL
+(`src/pages/Vehicles.tsx:50`). It shows the body's name as text when WebGL
 is missing, so never wrap it in your own fallback.
 
 ## Logo

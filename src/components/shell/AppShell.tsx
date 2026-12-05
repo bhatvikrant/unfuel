@@ -134,7 +134,7 @@ function Shell() {
         <div className="grid h-14 grid-cols-5">
           {tabs.slice(0, 2).map((t) => <Tab key={t.to} {...t} active={isActive(pathname, t.to)} badge={t.to === "/" ? fuel.pending.length : 0} />)}
           <NavLink to="/add" aria-label="Add fill-up" className="tank group flex items-center justify-center text-primary-foreground">
-            <span className="relative isolate flex size-11 items-center justify-center rounded-full bg-primary transition-[scale,color] duration-150 ease-out group-active:scale-[0.97]"><span className="tank-fill" /><Plus className="size-5" /></span>
+            <span className="relative isolate flex size-11 items-center justify-center rounded-full bg-primary transition-[scale,color] duration-150 ease-out-quint group-active:scale-[0.97]"><span className="tank-fill" /><Plus className="size-5" /></span>
           </NavLink>
           {tabs.slice(2).map((t) => <Tab key={t.to} {...t} active={isActive(pathname, t.to)} badge={0} />)}
         </div>

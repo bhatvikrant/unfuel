@@ -141,7 +141,7 @@ export default function UpkeepPage() {
                 <button key={x.entry._id} type="button" onClick={(e) => edit(draftOf(x.entry), e.currentTarget)} className="flex w-full min-w-0 items-center gap-3 px-4 py-3 text-left transition-colors duration-150 last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
                   <Chip icon={CalendarClock} tone={x.date < today ? "bad" : undefined} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{entryName(x.entry)}</span>
+                    <span className="line-clamp-2 text-sm font-medium break-words">{entryName(x.entry)}</span>
                     <span className={cn("block truncate text-xs", x.date < today ? "text-destructive" : "text-muted-foreground")}>{dueText(x, today)}</span>
                   </span>
                 </button>
@@ -161,7 +161,7 @@ export default function UpkeepPage() {
                 {f.upkeep.map((u) => (
                   <button key={u._id} type="button" onClick={(e) => edit(draftOf(u), e.currentTarget)} className="flex w-full min-w-0 items-baseline justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 last:rounded-b-xl hover:bg-muted/60 active:bg-muted">
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{entryName(u)}</span>
+                      <span className="line-clamp-2 text-sm font-medium break-words">{entryName(u)}</span>
                       <span className="block truncate text-xs text-muted-foreground">{u.title ? `${KIND_NAMES[u.kind]} · ` : ""}{day(u.date)}{u.odometerM !== undefined ? ` · ${km(u.odometerM)}` : ""}</span>
                     </span>
                     <span className="shrink-0 text-sm font-medium tabular">{u.amountMinor ? moneyShort(u.amountMinor, u.currency) : ""}</span>

@@ -9,7 +9,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import { useConfirm } from "@/components/ConfirmDialog";
-import { Card, Chip, Page, PageHeader } from "@/components/shell/PageHeader";
+import { Avatar, Card, Chip, Page, PageHeader } from "@/components/shell/PageHeader";
 import { useSyncText } from "@/components/shell/SyncStatus";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -153,7 +153,7 @@ export default function MorePage() {
       <Page className="space-y-5">
         <Group>
           <div className="flex min-w-0 items-center gap-3 px-4 py-3">
-            {f.me?.image ? <img src={f.me.image} alt="" className="size-12 shrink-0 rounded-full" referrerPolicy="no-referrer" /> : <span className="flex size-12 bg-muted shrink-0 items-center justify-center rounded-full font-medium">{(f.me?.name ?? f.me?.email ?? "?").slice(0, 1).toUpperCase()}</span>}
+            <Avatar image={f.me?.image} name={f.me?.name ?? f.me?.email} className="size-12" />
             <div className="min-w-0 flex-1">
               <div className="truncate text-sm font-medium">{f.me?.name ?? "Your account"}</div>
               <div className="truncate text-xs text-muted-foreground">{f.me?.email}</div>

@@ -3,6 +3,7 @@ import { formatDistanceToNowStrict } from "date-fns";
 import { TriangleAlert } from "lucide-react";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
+import { Avatar } from "@/components/shell/PageHeader";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useQuery } from "@/lib/convex";
@@ -46,7 +47,7 @@ function Body({ user, data, today, days }: { user: Overview["users"][number]; da
   return (
     <>
       <SheetHeader className="flex-row items-center gap-3 space-y-0">
-        {user.image ? <img src={user.image} alt="" className="size-11 shrink-0 rounded-full" referrerPolicy="no-referrer" /> : <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary font-medium">{(user.name ?? user.email ?? "?").slice(0, 1).toUpperCase()}</span>}
+        <Avatar key={user.id} image={user.image} name={user.name ?? user.email} className="size-11 bg-secondary" />
         <div className="min-w-0 pr-6">
           <SheetTitle className="truncate">{user.name || user.email || "Unnamed"}</SheetTitle>
           <SheetDescription>

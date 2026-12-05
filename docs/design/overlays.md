@@ -58,7 +58,7 @@ Parts: `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`,
 
 - Every dialog has a `DialogTitle` and a `DialogDescription`. When neither
   should show, both take `className="sr-only"`
-  (`src/components/fill/Photos.tsx:34`). Never omit them.
+  (`src/components/fill/Photos.tsx:38`). Never omit them.
 - No Cancel button. The close cross, Escape and a tap outside all cancel. The
   footer holds the submit, and Delete at the left when editing
   (`src/pages/Upkeep.tsx:211`).

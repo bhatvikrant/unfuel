@@ -7,11 +7,15 @@ import { useOffline } from "@/lib/convex";
 import { useFocusBack } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 
-/** Thumbnails that open full size. `onRemove` puts a cross on each (a photo not saved yet). */
-export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRemove?: (i: number) => void; className?: string }) {
+/**
+ * Thumbnails that open full size. `onRemove` puts a cross on each (a photo not saved yet). `count`: how many photos there
+ * are while their addresses are still on the way; each has its empty box until then, so the strip is as tall (one row or two)
+ * as it will be and nothing under it moves.
+ */
+export function PhotoStrip({ urls, count = 0, onRemove, className }: { urls: string[]; count?: number; onRemove?: (i: number) => void; className?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const back = useFocusBack(!!open);
-  if (!urls.length) return null;
+  if (!urls.length && !count) return null;
   return (
     <>
       <ul className={cn("flex flex-wrap gap-2", className)}>
@@ -28,6 +32,7 @@ export function PhotoStrip({ urls, onRemove, className }: { urls: string[]; onRe
             ) : null}
           </li>
         ))}
+        {Array.from({ length: Math.max(0, count - urls.length) }, (_, i) => <li key={`waiting${i}`} aria-hidden="true" className="size-20 rounded-lg border bg-muted" />)}
       </ul>
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
         <DialogContent className="max-w-[min(96vw,48rem)] p-2" onCloseAutoFocus={back}>

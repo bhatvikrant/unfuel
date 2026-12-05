@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMutation } from "@/lib/convex";
-import { axisLabel, budgetMoney, day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyTotals, moneyWhole, monthName, monthShort, monthYear, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
+import { axisLabel, budgetMoney, day, dayMonth, errorText, km, mileage, mileageUnit, mileageValue, money, moneyShort, moneyTotals, moneyWhole, monthName, monthShort, monthYear, number, percent, perKm, quantity, todayISO, UNIT } from "@/lib/format";
 import { useFuel } from "@/lib/fuel";
 import { play } from "@/lib/sound";
 
@@ -41,7 +41,7 @@ const TANK_LIFE_MIN = 5;
 const config: ChartConfig = { value: { label: "Value", color: "var(--brand)" } };
 const axis = { tickLine: false, axisLine: false } as const;
 // charts draw themselves in, unless the device asks for less motion
-const draw = { isAnimationActive: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 600, animationEasing: "ease-out" } as const;
+const draw = { isAnimationActive: !window.matchMedia("(prefers-reduced-motion: reduce)").matches, animationDuration: 300, animationEasing: "ease-out" } as const;
 /** A line's colour fading out beneath it. */
 const fade = (id: string, color: string) => (
   <defs>
@@ -404,12 +404,12 @@ export default function StatsPage() {
           {overall ? <Fact label="Distance" value={km(overall.distanceM)} /> : null}
           {best && list.length > 1 ? <Fact label="Best tank" value={mileage(best, f.unit, f.fuel)} sub={day(best.date)} /> : null}
           {worst && list.length > 1 ? <Fact label="Worst tank" value={mileage(worst, f.unit, f.fuel)} sub={day(worst.date)} /> : null}
-          {f.facts.avgDistanceM ? <Fact label="Between fill-ups" value={km(f.facts.avgDistanceM)} sub={f.facts.avgDays ? `every ${Math.round(f.facts.avgDays)} days` : undefined} /> : null}
+          {f.facts.avgDistanceM ? <Fact label="Between fill-ups" value={km(f.facts.avgDistanceM)} sub={f.facts.avgDays ? (Math.round(f.facts.avgDays) === 1 ? "every day" : `every ${Math.round(f.facts.avgDays)} days`) : undefined} /> : null}
           {f.facts.avgFillMinor ? <Fact label="Usual fill-up" value={moneyShort(f.facts.avgFillMinor, f.currency)} /> : null}
           {f.vehicle?.tankMilli && f.headline ? <Fact label="Range on a full tank" value={`about ${km(kmPerUnit(f.headline) * f.vehicle.tankMilli)}`} /> : null}
           {left !== null ? <Fact label="Left when you refuel" value={`about ${(left / 1000).toFixed(1)} ${UNIT[f.fuel]}`} sub={f.headline ? km(kmPerUnit(f.headline) * left) : undefined} /> : null}
           {reach && reach.date >= todayISO() ? <Fact label={`Reaches ${km(reach.odometerM)}`} value={`around ${monthYear(reach.date)}`} /> : null}
-          <Fact label="CO₂ from this fuel" value={`about ${Math.round((litres / 1000) * CO2_KG_PER_UNIT[f.fuel])} kg`} />
+          <Fact label="CO₂ from this fuel" value={`about ${number(Math.round((litres / 1000) * CO2_KG_PER_UNIT[f.fuel]))} kg`} />
         </Card>
         {leftOut ? <p className="px-1 text-xs text-muted-foreground">{leftOut}</p> : null}
         {f.vehicle && !f.vehicle.tankMilli ? (
