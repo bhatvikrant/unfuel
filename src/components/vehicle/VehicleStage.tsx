@@ -66,7 +66,7 @@ export function VehicleStage({ body, color = PRIMER, seat = SEAT, plate = "", fa
       role="img"
       aria-busy={busy}
       aria-label={`A ${BODIES[body].noun} in 3D. Drag to turn it.`}
-      className={cn("block size-full cursor-grab transition-opacity duration-500 ease-out active:cursor-grabbing", state === "ready" ? "opacity-100" : "opacity-0", className)}
+      className={cn("block size-full cursor-grab transition-opacity duration-250 ease-out-quint active:cursor-grabbing", state === "ready" ? "opacity-100" : "opacity-0", className)}
     />
   );
 }

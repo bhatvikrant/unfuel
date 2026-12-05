@@ -23,9 +23,9 @@ export default function HistoryPage() {
           return (
             <Card key={month} className="p-0">
               <div className="flex min-w-0 items-baseline justify-between gap-3 px-4 pt-3">
-                <h2 className="truncate text-sm font-medium">{monthName(month)}</h2>
-                {/* a total in several currencies can be longer than a phone is wide: past most of the line it wraps, and the month keeps the rest */}
-                <span className="max-w-[70%] shrink-0 text-right text-xs tabular text-muted-foreground">{total}</span>
+                <h2 className="shrink-0 text-sm font-medium">{monthName(month)}</h2>
+                {/* a total in several currencies can be longer than a phone is wide: it wraps beside the month, which stays whole ("September 2026") */}
+                <span className="min-w-0 text-right text-xs tabular text-muted-foreground">{total}</span>
               </div>
               <div className="divide-y">{list.map((x) => <FillRow key={x._id} fill={x} />)}</div>
             </Card>

@@ -26,7 +26,7 @@ never inline in a component.
 | --- | --- | --- |
 | `ease-out-quint` | `cubic-bezier(0.23, 1, 0.32, 1)`: a fast start and a long settle | everything that enters or responds |
 | `animate-out` | the exit of a dialog, menu or sheet, redefined with no blur so it stays on the compositor | overlay primitives |
-| `.pop-in` | 200ms, scale from 0.9 and fade | a photo just added (`src/components/fill/Photos.tsx:19`) |
+| `.pop-in` | 200ms, scale from 0.9 and fade | a photo just added (`src/components/fill/Photos.tsx:23`) |
 | `.step-in` | 260ms, 14px slide from the side given by `--from` (1 or -1) | a step of the add-a-vehicle flow (`src/pages/VehicleFlow.tsx:282`) |
 | `.pie-fill` | 1600ms, linear, looping: a pie fills clockwise from the top, then empties the same way round | the pressed choice of the add-a-vehicle flow while its 3D model is on its way (`Choice`, `src/pages/VehicleFlow.tsx`) |
 | `.enter` | 700ms, 10px rise and fade, delayed 70ms × `--i` | the landing page, and the last screen of the vehicle flow |
@@ -38,8 +38,9 @@ never inline in a component.
 
 | What | Duration | Easing |
 | --- | --- | --- |
-| colour change on hover or press, a button's press scale | 150ms | `ease-out` |
-| a dialog, menu, popover or select opening or closing | 150ms | `ease-out-quint` |
+| colour change on hover or press, a button's press scale | 150ms | `ease-out-quint` |
+| a dialog, menu, popover or select opening | 150ms | `ease-out-quint` |
+| the same closing: the answer to the rider's tap, so it goes quicker than it came | 100ms | `ease-out-quint` |
 | a photo landing | 200ms | `ease-out-quint` |
 | the add fill-up button filling | 260ms | `ease-out-quint` |
 | a step arriving | 260ms | `ease-out-quint` |
@@ -67,7 +68,7 @@ Did the rider's own tap or drag cause it?
 ```
 
 ```tsx
-// Correct — src/components/fill/Photos.tsx:19, only a photo the rider just picked animates
+// Correct — src/components/fill/Photos.tsx:23, only a photo the rider just picked animates
 <li key={url} className={cn("relative", onRemove && "pop-in")}>
 
 // Incorrect — an entrance on a list that was simply there when the page opened

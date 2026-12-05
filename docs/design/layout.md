@@ -80,8 +80,8 @@ Is it a notice?                                 → <Card className="flex gap-3"
 // Correct — src/pages/History.tsx:24, a list card
 <Card key={month} className="p-0">
   <div className="flex min-w-0 items-baseline justify-between gap-3 px-4 pt-3">
-    <h2 className="truncate text-sm font-medium">{monthName(month)}</h2>
-    <span className="max-w-[70%] shrink-0 text-right text-xs tabular text-muted-foreground">{total}</span>
+    <h2 className="shrink-0 text-sm font-medium">{monthName(month)}</h2>
+    <span className="min-w-0 text-right text-xs tabular text-muted-foreground">{total}</span>
   </div>
   <div className="divide-y">{list.map((x) => <FillRow key={x._id} fill={x} />)}</div>
 </Card>

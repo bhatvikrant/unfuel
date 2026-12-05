@@ -190,7 +190,7 @@ export function StationPage() {
             <DialogDescription>Your own name for it, on every fill-up here. Leave it empty to go back to the name from Google Maps or the bill.</DialogDescription>
           </DialogHeader>
           <form className="grid gap-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} placeholder={stationName({ ...station, customName: undefined })} aria-label="Station name" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} enterKeyHint="done" placeholder={stationName({ ...station, customName: undefined })} aria-label="Station name" />
             <DialogFooter><Button type="submit">Save</Button></DialogFooter>
           </form>
         </DialogContent>

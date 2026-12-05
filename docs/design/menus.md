@@ -13,7 +13,7 @@ menu is for doing, a select is for choosing.
 `DropdownMenuItem` variants: `default`, `destructive`. Nothing else exists.
 
 ```tsx
-// Correct — src/pages/Vehicles.tsx:66
+// Correct — src/pages/Vehicles.tsx:67
 <DropdownMenu>
   <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`More for ${v.name}`}><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger>
   <DropdownMenuContent align="end" className="w-40">
@@ -73,7 +73,7 @@ one has (`src/components/fill/StationPicker.tsx:157`): a `DrawerTitle`, a
 ## Sheet
 
 Use only on the admin page, for a detail panel that slides in beside a table
-(`src/pages/admin/UserSheet.tsx:22`). No rider-facing screen uses a `Sheet`:
+(`src/pages/admin/UserSheet.tsx:23`). No rider-facing screen uses a `Sheet`:
 a detail screen there is a route with a `PageHeader` and a back button, so
 the phone's back gesture works.
 
