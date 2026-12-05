@@ -1,6 +1,6 @@
 # Motion and sound
 
-Source: `src/index.css:49` (easing, exit), `src/index.css:285` (the rule and
+Source: `src/index.css:49` (easing, exit), `src/index.css:303` (the rule and
 the classes), `src/lib/sound.ts`.
 
 ## The rule
@@ -92,7 +92,7 @@ Did the rider's own tap or drag cause it?
 
 ## Reduced motion
 
-Handled once, in `src/index.css:303`. With `prefers-reduced-motion: reduce`:
+Handled once, in `src/index.css:321`. With `prefers-reduced-motion: reduce`:
 `.enter`, `.step-in` and `.pop-in` become a 200ms fade; the waiting pie
 (`.pie-fill`) stands still, three-quarters full; the add fill-up
 button's fill fades in place; rolling digits jump;
