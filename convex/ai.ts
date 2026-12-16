@@ -11,7 +11,8 @@ import { ConvexError, v } from "convex/values";
 import { api, internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, env, internalAction } from "./_generated/server";
-import { AI_MODEL, ISSUES, PHOTO_MAX_BYTES, READ_MONTHLY_CAP, isPhotoMediaType, parseAnswer, readRequest, type PhotoMediaType } from "./lib/fuelRead";
+import { AI_MODEL, ISSUES, PHOTO_MAX_BYTES, PHOTO_MAX_COUNT, READ_MONTHLY_CAP, isPhotoMediaType, isRealDate, parseAnswer, readRequest, type PhotoMediaType } from "./lib/fuelRead";
+import { upkeepRequest, validateUpkeep, type UpkeepFields } from "./lib/upkeepRead";
 import { DOC_MONTHLY_CAP, DOC_PDF_MAX_BYTES, DOC_PDF_MAX_TOKENS, DOC_PDF_TYPE, docRequest, isPdf, validateDoc, type VehicleFields } from "./lib/vehicleRead";
 
 /** A failed call is tried again after these waits, then the fill-up is left to be typed. */
@@ -126,6 +127,54 @@ export const readVehicleDoc = action({
     const found = Object.keys(fields).length > 0;
     await record(found ? "saved" : "unreadable", latencyMs, res);
     if (!found) throw new ConvexError("Nothing about a vehicle could be read from that photo");
+    return fields;
+  },
+});
+
+/**
+ * Reading an upkeep entry off photos of its bill and service summary, for its dialog (src/pages/Upkeep.tsx).
+ * As readVehicleDoc: the photos come with the call and are never stored, nothing is saved here, and it
+ * counts against the same monthly cap. `currency`: the entry's, which the amount is read in.
+ */
+export const readUpkeep = action({
+  args: { photos: v.array(v.object({ photo: v.bytes(), mediaType: v.string() })), currency: v.string(), today: v.string() },
+  handler: async (ctx, { photos, currency, today }): Promise<UpkeepFields> => {
+    const me: { id: Id<"users">; ai: boolean; docs: boolean } | null = await ctx.runQuery(api.users.me, {});
+    if (!me) throw new ConvexError("You need to be signed in");
+    const key = env.ANTHROPIC_API_KEY;
+    if (!me.docs || !key) throw new ConvexError(ISSUES.aiOff);
+    if (!photos.length || photos.length > PHOTO_MAX_COUNT) throw new ConvexError(`Pick one to ${PHOTO_MAX_COUNT} photos`);
+    // the app shrinks every photo first (src/lib/image.ts): anything else did not come from it
+    const images = photos.map(({ photo, mediaType }) => {
+      const bytes = new Uint8Array(photo);
+      if (!isPhotoMediaType(mediaType) || !bytes.length || bytes.length > PHOTO_MAX_BYTES) throw new ConvexError("That photo cannot be read: it must be an image of at most 2 MB");
+      return { mediaType, base64: toB64(bytes) };
+    });
+    // the rider's day, as the dialog has it; one that is not a day is the server's
+    const day = isRealDate(today) ? today : new Date().toISOString().slice(0, 10);
+    const model = env.ANTHROPIC_MODEL ?? AI_MODEL;
+    const readId: Id<"aiReads"> | null = await ctx.runMutation(internal.usage.claimAi, { userId: me.id, model, cap: me.ai ? READ_MONTHLY_CAP : DOC_MONTHLY_CAP });
+    if (!readId) throw new ConvexError(ISSUES.capReached);
+    const record = (outcome: "saved" | "unreadable" | "error" | "refused", latencyMs: number, res?: Anthropic.Message) =>
+      ctx.runMutation(internal.usage.recordAi, { readId, model: res?.model ?? model, outcome, issues: outcome === "saved" ? [] : [outcome], kinds: {}, latencyMs, tokens: tokensOf(res) });
+
+    const started = Date.now();
+    let res: Anthropic.Message;
+    try {
+      res = await new Anthropic({ apiKey: key }).messages.create(upkeepRequest(model, { today: day, currency }, images));
+    } catch (e) {
+      console.error("read-upkeep failed", e instanceof Error ? e.message : e);
+      await record("error", Date.now() - started);
+      throw new ConvexError(ISSUES.error);
+    }
+    const latencyMs = Date.now() - started;
+    console.log("read-upkeep", { userId: me.id, stop: res.stop_reason, input: res.usage.input_tokens, output: res.usage.output_tokens, ms: latencyMs });
+    if (res.stop_reason === "refusal") { await record("refused", latencyMs, res); throw new ConvexError(ISSUES.refused); }
+    const text = res.stop_reason === "max_tokens" ? undefined : res.content.find((b) => b.type === "text");
+    const fields = validateUpkeep(parseAnswer(text?.text ?? ""), { today: day, currency });
+    const found = Object.keys(fields).length > 0;
+    await record(found ? "saved" : "unreadable", latencyMs, res);
+    if (!found) throw new ConvexError("Nothing about upkeep could be read from those photos");
     return fields;
   },
 });

@@ -10,6 +10,7 @@ import { own, requireUserId } from "./lib/access";
 import { CURRENCY_CODES } from "./lib/currencies";
 import { isRealDate } from "./lib/fuelRead";
 import { MOST, restated } from "./lib/restate";
+import { cleanSummary } from "./lib/upkeepRead";
 import { upkeepKind } from "./schema";
 import { ensureSettings } from "./settings";
 
@@ -25,6 +26,7 @@ const fields = {
   nextDate: v.optional(v.string()),
   nextOdometerM: v.optional(v.number()),
   note: v.optional(v.string()),
+  summary: v.optional(v.string()),
 };
 type Fields = ObjectType<typeof fields>;
 
@@ -46,6 +48,7 @@ function clean(a: Fields) {
     nextDate: a.nextDate,
     nextOdometerM: whole(a.nextOdometerM, 10_000_000_000, "odometer reading"),
     note: cut(a.note, 500),
+    summary: cleanSummary(a.summary) || undefined,
   };
 }
 

@@ -30,6 +30,7 @@ import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_restate from "../lib/restate.js";
 import type * as lib_stations from "../lib/stations.js";
 import type * as lib_upkeep from "../lib/upkeep.js";
+import type * as lib_upkeepRead from "../lib/upkeepRead.js";
 import type * as lib_vehicleRead from "../lib/vehicleRead.js";
 import type * as lib_vehicles from "../lib/vehicles.js";
 import type * as migrations from "../migrations.js";
@@ -71,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   "lib/restate": typeof lib_restate;
   "lib/stations": typeof lib_stations;
   "lib/upkeep": typeof lib_upkeep;
+  "lib/upkeepRead": typeof lib_upkeepRead;
   "lib/vehicleRead": typeof lib_vehicleRead;
   "lib/vehicles": typeof lib_vehicles;
   migrations: typeof migrations;

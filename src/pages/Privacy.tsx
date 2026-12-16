@@ -8,7 +8,7 @@ const sections: { title: string; body: string[] }[] = [
     "Your fill-ups: date, amount, fuel quantity, odometer reading, notes, and the photos you add.",
     "Where a fill-up was made, if you allow location, and the fuel station it was at.",
     "Your vehicles and settings.",
-    "Your upkeep entries: what was serviced, insured or paid for, its date, cost, odometer reading, when it is next due, and notes.",
+    "Your upkeep entries: what was serviced, insured or paid for, its date, cost, odometer reading, when it is next due, a summary of the work done, and notes. Photos of their bills are read and not kept.",
     "How the app is used: how often it is opened, for how long, on what kind of device, and which screens. Counts only.",
   ] },
   { title: "Who else sees it", body: [

@@ -182,6 +182,8 @@ export default defineSchema({
     nextDate: v.optional(v.string()),
     nextOdometerM: v.optional(v.number()),
     note: v.optional(v.string()),
+    /** What was done, one item a line: read off its bill and service summary (ai.readUpkeep) or typed. */
+    summary: v.optional(v.string()),
   }).index("by_userId", ["userId"]),
 
   /** Who may read a stored photo. A file with no row here is swept after a day (files.sweepUnclaimed). */
