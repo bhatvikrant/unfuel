@@ -5,6 +5,7 @@
  * (convex/lib/upkeep.ts). Not queued offline (src/offline/specs.ts): saving one needs a connection.
  */
 import { ConvexError, v, type ObjectType } from "convex/values";
+import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
 import { own, requireUserId } from "./lib/access";
 import { CURRENCY_CODES } from "./lib/currencies";
@@ -12,7 +13,7 @@ import { isRealDate } from "./lib/fuelRead";
 import { MOST, restated } from "./lib/restate";
 import { cleanSummary } from "./lib/upkeepRead";
 import { upkeepKind } from "./schema";
-import { ensureSettings } from "./settings";
+import { ensureSettings, settingsOf } from "./settings";
 
 /** Far more than a vehicle gathers in its life: keeps every read of an account's entries bounded. */
 export const MAX_UPKEEP = 1000;
@@ -98,6 +99,21 @@ export const update = mutation({
     const amountMinor = entry.amountMinor === undefined ? undefined : restated(entry.amountMinor, currency ?? before.currency, before.currency, MOST.upkeep);
     if (amountMinor === null) throw new ConvexError("This entry is in another currency now. Open it again to edit it.");
     await ctx.db.patch("upkeep", id, { ...entry, amountMinor });
+    return null;
+  },
+});
+
+/** The "Send to UnMoney" button of an entry: its cost, as saved, as an expense there (convex/unMoney.ts). */
+export const sendToUnMoney = mutation({
+  args: { id: v.id("upkeep") },
+  handler: async (ctx, { id }) => {
+    const userId = await requireUserId(ctx);
+    const u = await own(ctx, userId, id);
+    if (u.unMoneySentAt) throw new ConvexError("This entry is already in UnMoney");
+    if (!u.amountMinor) throw new ConvexError("Save a cost for this entry first");
+    if (!(await settingsOf(ctx, userId))?.unMoney) throw new ConvexError("Connect UnMoney first, under More");
+    await ctx.db.patch("upkeep", id, { unMoneyError: undefined });
+    await ctx.scheduler.runAfter(0, internal.unMoney.send, { upkeepId: id, attempt: 0 });
     return null;
   },
 });

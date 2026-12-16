@@ -1012,6 +1012,33 @@ test("a fill-up is sent to UnMoney once, as its endpoint expects it; a refusal i
   vi.useRealTimers();
 });
 
+test("an upkeep entry's cost is sent to UnMoney once, as its endpoint expects it, and only when asked", async () => {
+  vi.useFakeTimers();
+  const { t, user } = setup();
+  const a = await user("a@x");
+  const link = "https://brilliant-cheetah-609.convex.site/unfuel/abcdefghijklmnop1234";
+  const vehicleId = await a.as.mutation(api.vehicles.create, { name: "Meteor 350", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const id = await a.as.mutation(api.upkeep.create, { vehicleId, kind: "service", title: "Second free service", date: "2026-12-14", amountMinor: 185_000, odometerM: 5_362_000 });
+  const bare = await a.as.mutation(api.upkeep.create, { vehicleId, kind: "insurance", date: "2026-12-14" });
+  await expect(a.as.mutation(api.upkeep.sendToUnMoney, { id })).rejects.toThrow(/Connect UnMoney first/);
+  await a.as.mutation(api.settings.setUnMoney, { url: link, auto: true });
+  await expect(a.as.mutation(api.upkeep.sendToUnMoney, { id: bare })).rejects.toThrow(/Save a cost/);
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit) => { sent.push({ url, body: JSON.parse(String(init.body)) }); return new Response("Added to UnMoney.", { status: 200 }); });
+
+  // "send every fill-up" is about fill-ups: a new entry does not go on its own
+  await a.as.mutation(api.upkeep.create, { vehicleId, kind: "repair", date: "2026-12-15", amountMinor: 45_000 });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(sent).toEqual([]);
+  await a.as.mutation(api.upkeep.sendToUnMoney, { id });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(sent).toEqual([{ url: link, body: { v: 1, source: "unfuel", kind: "upkeep", ref: id, amount: "1850.00", currency: "INR", date: "2026-12-14", time: null, note: "Second free service", description: "Service · Meteor 350 · 5,362 km" } }]);
+  expect((await a.as.query(api.upkeep.list, {})).find((u) => u._id === id)?.unMoneySentAt).toBeGreaterThan(0);
+  await expect(a.as.mutation(api.upkeep.sendToUnMoney, { id })).rejects.toThrow(/already in UnMoney/);
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 test("migrations:unMoneyNames moves the old unmoney names to the new ones, and a link pasted again in between wins", async () => {
   vi.useFakeTimers();
   const { t, user } = setup();

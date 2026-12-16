@@ -31,7 +31,7 @@ export default function UnMoneyPage() {
             </>
           ) : (
             <div className="space-y-2 px-4 py-3">
-              <p className="text-sm text-muted-foreground">Log fill-ups in UnMoney as expenses, one at a time or all of them. Paste your UnMoney link here.</p>
+              <p className="text-sm text-muted-foreground">Log fill-ups in UnMoney as expenses, one at a time or all of them, and services from Upkeep one at a time. Paste your UnMoney link here.</p>
               <form className="flex min-w-0 gap-2" onSubmit={(e) => { e.preventDefault(); run(async () => { await setUnMoney({ url: link }); setLink(""); }, "UnMoney connected"); }}>
                 <Input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…/unfuel/…" aria-label="UnMoney link" inputMode="url" autoComplete="off" autoCapitalize="off" spellCheck={false} className="min-w-0" />
                 <Button type="submit" disabled={!link.trim() || !status.connected}>Connect</Button>

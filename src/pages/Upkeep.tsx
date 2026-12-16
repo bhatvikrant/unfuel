@@ -3,7 +3,7 @@
  * pollution check. An entry may say when its kind is next due; the newest of a kind is the one that
  * counts (convex/lib/upkeep.ts). Saving needs a connection (convex/upkeep.ts).
  */
-import { CalendarClock, Loader2, Plus, Sparkles } from "lucide-react";
+import { CalendarClock, Loader2, Plus, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
@@ -60,6 +60,8 @@ export default function UpkeepPage() {
   const create = useMutation(api.upkeep.create);
   const update = useMutation(api.upkeep.update);
   const remove = useMutation(api.upkeep.remove);
+  const sendToUnMoney = useMutation(api.upkeep.sendToUnMoney);
+  const [sending, setSending] = useState(false);
   const readUpkeep = useAction(api.ai.readUpkeep);
   const [photos, setPhotos] = useState<Picked[]>([]);
   const [reading, setReading] = useState(false);
@@ -96,6 +98,9 @@ export default function UpkeepPage() {
   // an edit keeps the entry's currency (convex/upkeep.ts), whatever the rider's is by now. A new entry is in the rider's as this device has it:
   // the label, the cost read from the box and the save all name this one, so the server never gives the cost another
   const currency = d?.currency ?? f.currency;
+  // the entry as saved: what Send to UnMoney sends, so not while the dialog holds changes to it
+  const saved = d?.id ? f.allUpkeep.find((u) => u._id === d.id) : undefined;
+  const edited = !!saved && !!d && JSON.stringify(draftOf(saved)) !== JSON.stringify(d);
 
   async function addPhotos(files: File[]) {
     try {
@@ -152,6 +157,19 @@ export default function UpkeepPage() {
       focusAgain(by);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** The entry's cost, as saved, to UnMoney as an expense (convex/unMoney.ts): it lands in a category for services there. */
+  async function send(id: Entry["_id"]) {
+    setSending(true);
+    try {
+      await sendToUnMoney({ id });
+      toast.success("Sending to UnMoney…");
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setSending(false);
     }
   }
 
@@ -275,6 +293,15 @@ export default function UpkeepPage() {
               </div>
               <Field label="Summary" hint="optional"><Textarea value={d.summary} rows={4} maxLength={SUMMARY_MAX} placeholder={"- Engine oil changed\n- Chain cleaned and lubed"} onChange={(e) => set({ summary: e.target.value })} aria-label="Summary" /></Field>
               <Field label="Note" hint="optional"><Textarea value={d.note} rows={2} maxLength={500} onChange={(e) => set({ note: e.target.value })} aria-label="Note" /></Field>
+              {saved && saved.amountMinor && f.settings?.unMoney ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{saved.unMoneySentAt ? "Sent to UnMoney" : saved.unMoneyError ? "Not sent to UnMoney yet" : "UnMoney"}</div>
+                    <div className="text-xs text-muted-foreground">{saved.unMoneySentAt ? "Editing it here does not change it there." : saved.unMoneyError ?? (edited ? "Save your changes first, then send it." : "Log its cost there as an expense.")}</div>
+                  </div>
+                  {!saved.unMoneySentAt ? <Button type="button" variant="outline" disabled={sending || edited || busy} onClick={() => void send(saved._id)}><Send />{saved.unMoneyError ? "Try again" : "Send to UnMoney"}</Button> : null}
+                </div>
+              ) : null}
               <DialogFooter>
                 {d.id ? <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" onClick={() => void del()}>Delete</Button> : null}
                 <Button type="submit" disabled={busy || reading}>{d.id ? "Save changes" : "Save entry"}</Button>

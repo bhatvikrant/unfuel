@@ -184,6 +184,9 @@ export default defineSchema({
     note: v.optional(v.string()),
     /** What was done, one item a line: read off its bill and service summary (ai.readUpkeep) or typed. */
     summary: v.optional(v.string()),
+    /** Sent to UnMoney as an expense (convex/unMoney.ts), or why UnMoney did not take it. */
+    unMoneySentAt: v.optional(v.number()),
+    unMoneyError: v.optional(v.string()),
   }).index("by_userId", ["userId"]),
 
   /** Who may read a stored photo. A file with no row here is swept after a day (files.sweepUnclaimed). */
