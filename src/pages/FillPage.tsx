@@ -1,5 +1,5 @@
 /** One fill-up: its photos, every field to edit, what its stretch came to, and what can be done with it. */
-import { CloudOff, Loader2, Send, Sparkles, Trash2, TriangleAlert } from "lucide-react";
+import { CloudOff, ExternalLink, Loader2, Send, Sparkles, Trash2, TriangleAlert } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { toast } from "sonner";
@@ -166,7 +166,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
         <Card>
           <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (busy === null) void save(); }}>
           {/* each photo's box is held while the addresses load, so the form does not drop under a finger */}
-          <PhotoStrip urls={urls} count={local ? fill.localPhotos?.length : server === undefined ? fill.photoIds.length : urls.length} />
+          <PhotoStrip urls={urls} downloadName={`fill-up-${fill.date}`} count={local ? fill.localPhotos?.length : server === undefined ? fill.photoIds.length : urls.length} />
           <FillFields api={form} currencySymbol={currencySymbol(fill.currency)} fuel={fuelType} vehicles={fuel.vehicles} filled={filled}
             at={fill.lat !== undefined && fill.lng !== undefined ? { lat: fill.lat, lng: fill.lng } : null} />
           <Button type="submit" size="lg" className="h-12 w-full text-base" disabled={busy !== null}>{busy === "save" ? "Saving…" : fill.status === "done" ? "Save changes" : "Save fill-up"}</Button>
@@ -179,6 +179,7 @@ function Detail({ fill, fuel }: { fill: Fill; fuel: Fuel }) {
               <div className="font-medium">{fill.unMoneySentAt ? "Sent to UnMoney" : fill.unMoneyError ? "Not sent to UnMoney yet" : "UnMoney"}</div>
               <p className="text-muted-foreground">{fill.unMoneySentAt ? "Editing it here does not change it there." : fill.unMoneyError ?? (fuel.settings.unMoney.auto ? "It is sent on its own in a moment." : "Log this fill-up there as an expense.")}</p>
             </div>
+            {fill.unMoneySentAt && fill.unMoneyUrl ? <Button variant="outline" asChild><a href={fill.unMoneyUrl} target="_blank" rel="noreferrer"><ExternalLink />Open in UnMoney</a></Button> : null}
             {!fill.unMoneySentAt && !local ? <Button variant="outline" onClick={act(() => send({ id: fill._id as Id<"fillUps"> }), "Sending to UnMoney…")}><Send />{fill.unMoneyError ? "Try again" : "Send to UnMoney"}</Button> : null}
           </Card>
         ) : null}

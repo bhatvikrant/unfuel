@@ -1,18 +1,39 @@
-import { Camera, ImagePlus, X } from "lucide-react";
+import { Camera, Download, ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { PHOTO_MAX_COUNT } from "@convex/lib/fuelRead";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useOffline } from "@/lib/convex";
+import { errorText } from "@/lib/format";
 import { useFocusBack } from "@/lib/focus";
 import { cn } from "@/lib/utils";
 
 /**
+ * Save photos to the device as `name-1.jpg`, `name-2.jpg`… A stored photo is on another host, where a plain
+ * download link opens it instead, so its bytes are fetched first and saved from here.
+ */
+export async function downloadPhotos(urls: string[], name: string) {
+  try {
+    for (const [i, url] of urls.entries()) {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("That photo could not be downloaded");
+      const blob = await res.blob();
+      const href = URL.createObjectURL(blob);
+      Object.assign(document.createElement("a"), { href, download: `${name}${urls.length > 1 ? `-${i + 1}` : ""}.${blob.type.split("/")[1]?.replace("jpeg", "jpg") || "jpg"}` }).click();
+      setTimeout(() => URL.revokeObjectURL(href), 1000);
+    }
+  } catch (e) {
+    toast.error(errorText(e));
+  }
+}
+
+/**
  * Thumbnails that open full size. `onRemove` puts a cross on each (a photo not saved yet). `count`: how many photos there
  * are while their addresses are still on the way; each has its empty box until then, so the strip is as tall (one row or two)
- * as it will be and nothing under it moves.
+ * as it will be and nothing under it moves. `downloadName`: the full-size view has a Download, saving the photo under that name.
  */
-export function PhotoStrip({ urls, count = 0, onRemove, className }: { urls: string[]; count?: number; onRemove?: (i: number) => void; className?: string }) {
+export function PhotoStrip({ urls, count = 0, onRemove, downloadName, className }: { urls: string[]; count?: number; onRemove?: (i: number) => void; downloadName?: string; className?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   const back = useFocusBack(!!open);
   if (!urls.length && !count) return null;
@@ -39,6 +60,7 @@ export function PhotoStrip({ urls, count = 0, onRemove, className }: { urls: str
           <DialogTitle className="sr-only">Photo</DialogTitle>
           <DialogDescription className="sr-only">The photo at full size.</DialogDescription>
           {open ? <img src={open} alt="The photo at full size" className="max-h-[80dvh] w-full rounded-md object-contain" /> : null}
+          {open && downloadName ? <Button type="button" variant="outline" className="justify-self-end" onClick={() => void downloadPhotos([open], `${downloadName}-${urls.indexOf(open) + 1}`)}><Download />Download</Button> : null}
         </DialogContent>
       </Dialog>
     </>

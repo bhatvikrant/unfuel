@@ -3,10 +3,11 @@
  * pollution check. An entry may say when its kind is next due; the newest of a kind is the one that
  * counts (convex/lib/upkeep.ts). Saving needs a connection (convex/upkeep.ts).
  */
-import { CalendarClock, Loader2, Plus, Send, Sparkles } from "lucide-react";
+import { CalendarClock, Download, ExternalLink, Loader2, Plus, Send, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
+import type { Id } from "@convex/_generated/dataModel";
 import { currencySymbol } from "@/lib/format";
 import { decimalsError, minorToDecimalString, normalizeDecimal, parseMoney } from "@convex/lib/money";
 import { entryName, KIND_NAMES, KINDS, type Kind } from "@convex/lib/upkeep";
@@ -14,14 +15,14 @@ import { SUMMARY_MAX, type UpkeepFields } from "@convex/lib/upkeepRead";
 import { PHOTO_MAX_COUNT } from "@convex/lib/fuelRead";
 import { useConfirm } from "@/components/ConfirmDialog";
 import { Field } from "@/components/fill/FillForm";
-import { PhotoButtons, PhotoStrip } from "@/components/fill/Photos";
+import { downloadPhotos, PhotoButtons, PhotoStrip } from "@/components/fill/Photos";
 import { Card, Chip, Empty, Page, PageHeader } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { useAction, useMutation } from "@/lib/convex";
+import { useAction, useMutation, useQuery } from "@/lib/convex";
 import { optimisePhoto } from "@/lib/image";
 import { day, dueText, errorText, km, moneyShort, moneyTotals, todayISO } from "@/lib/format";
 import { useFuel, type Fuel } from "@/lib/fuel";
@@ -49,7 +50,7 @@ function metres(text: string): number | undefined {
 /** What a read can fill in, by the name the toast gives it. */
 const READ_NAMES: Partial<Record<keyof Draft, string>> = { kind: "kind", title: "name", date: "date", amount: "cost", odometer: "odometer", nextDate: "due date", nextKm: "due reading", summary: "summary" };
 
-/** A photo picked for reading: shrunk on the device (src/lib/image.ts), sent with the read and never stored. */
+/** A photo picked in the dialog: shrunk on the device (src/lib/image.ts), sent with a read, and kept with the entry when it is saved. */
 type Picked = { blob: Blob; url: string };
 
 // A delete in flight: as `busy` is for a save, but nothing is drawn from it. Kept outside the page, which can be left and opened again before the answer lands
@@ -61,6 +62,8 @@ export default function UpkeepPage() {
   const update = useMutation(api.upkeep.update);
   const remove = useMutation(api.upkeep.remove);
   const sendToUnMoney = useMutation(api.upkeep.sendToUnMoney);
+  const uploadUrl = useMutation(api.files.generateUploadUrl);
+  const claim = useMutation(api.files.claim);
   const [sending, setSending] = useState(false);
   const readUpkeep = useAction(api.ai.readUpkeep);
   const [photos, setPhotos] = useState<Picked[]>([]);
@@ -100,12 +103,16 @@ export default function UpkeepPage() {
   const currency = d?.currency ?? f.currency;
   // the entry as saved: what Send to UnMoney sends, so not while the dialog holds changes to it
   const saved = d?.id ? f.allUpkeep.find((u) => u._id === d.id) : undefined;
-  const edited = !!saved && !!d && JSON.stringify(draftOf(saved)) !== JSON.stringify(d);
+  const edited = !!saved && !!d && (photos.length > 0 || JSON.stringify(draftOf(saved)) !== JSON.stringify(d));
+  const savedCount = saved?.photoIds?.length ?? 0;
+  const savedUrls = (useQuery(api.upkeep.photos, open && saved && savedCount ? { id: saved._id } : "skip") ?? []).filter((u): u is string => !!u);
+  const photoName = d ? `upkeep-${d.date}` : "upkeep";
 
   async function addPhotos(files: File[]) {
     try {
-      const blobs = await Promise.all(files.slice(0, PHOTO_MAX_COUNT - photos.length).map((file) => optimisePhoto(file)));
-      setPhotos((ps) => [...ps, ...blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) }))].slice(0, PHOTO_MAX_COUNT));
+      const room = PHOTO_MAX_COUNT - savedCount;
+      const blobs = await Promise.all(files.slice(0, room - photos.length).map((file) => optimisePhoto(file)));
+      setPhotos((ps) => [...ps, ...blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) }))].slice(0, room));
     } catch (e) {
       toast.error(errorText(e));
     }
@@ -136,6 +143,19 @@ export default function UpkeepPage() {
     }
   }
 
+  /** Upload the photos picked in the dialog and claim them (convex/files.ts), for the save to keep. */
+  async function upload(): Promise<Id<"_storage">[]> {
+    const ids: Id<"_storage">[] = [];
+    for (const p of photos) {
+      const res = await fetch(await uploadUrl({}), { method: "POST", headers: { "Content-Type": p.blob.type }, body: p.blob });
+      if (!res.ok) throw new Error("A photo could not be uploaded");
+      const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
+      if ((await claim({ storageId })) !== "ok") throw new Error("A photo was not accepted: photos must be images of at most 2 MB");
+      ids.push(storageId);
+    }
+    return ids;
+  }
+
   async function save() {
     if (!d || !open || !f.vehicle || busy || reading || deleting.current) return; // not open: a second tap that lands while it fades out
     const amountMinor = d.amount.trim() ? parseMoney(d.amount, currency) : undefined;
@@ -149,8 +169,9 @@ export default function UpkeepPage() {
     const mine = turn.current, by = document.activeElement;
     setBusy(true);
     try {
-      if (d.id) await update({ id: d.id, currency, ...fields });
-      else await create({ vehicleId: f.vehicle._id, currency, ...fields });
+      const photoIds = await upload();
+      if (d.id) await update({ id: d.id, currency, addPhotoIds: photoIds, ...fields });
+      else await create({ vehicleId: f.vehicle._id, currency, photoIds, ...fields });
       if (turn.current === mine) setOpen(false);
     } catch (e) {
       toast.error(errorText(e));
@@ -177,7 +198,7 @@ export default function UpkeepPage() {
     // not while a save or a delete is in flight: its confirm would outlive the dialog (on touch, Chromium hands Delete a tap on the edge of the disabled Save)
     if (!d?.id || !open || busy || deleting.current) return;
     setAsking(true);
-    const yes = await confirm({ title: "Delete this entry?", description: "Its cost leaves your figures, and its reminder goes with it.", action: "Delete" });
+    const yes = await confirm({ title: "Delete this entry?", description: "Its cost leaves your figures, and its reminder and photos go with it.", action: "Delete" });
     setAsking(false);
     if (!yes) return;
     const mine = turn.current;
@@ -251,22 +272,24 @@ export default function UpkeepPage() {
           </DialogHeader>
           {d ? (
             <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-              {/* for every account, while the deployment has Claude to read with (convex/users.ts me) */}
-              {f.me?.docs ? (
-                <div className="space-y-3 rounded-lg border p-3">
-                  <div>
-                    <div className="text-sm font-medium">From photos</div>
-                    <div className="text-xs text-muted-foreground">The bill and the service summary fill in what they show, and a summary of the work. The photos are not kept.</div>
+              <div className="space-y-3 rounded-lg border p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">Photos</div>
+                    {/* the read is for every account, while the deployment has Claude to read with (convex/users.ts me) */}
+                    <div className="text-xs text-muted-foreground">{f.me?.docs ? "The bill and the service summary fill in what they show, and a summary of the work. They are kept with the entry." : "The bill and the service summary, kept with the entry."}</div>
                   </div>
-                  <PhotoStrip urls={photos.map((p) => p.url)} onRemove={(i) => setPhotos((ps) => { URL.revokeObjectURL(ps[i].url); return ps.filter((_, j) => j !== i); })} />
-                  <PhotoButtons quiet count={photos.length} disabled={reading} onFiles={(files) => void addPhotos(files)} />
-                  {photos.length ? (
-                    <Button type="button" variant="outline" className="h-11 w-full gap-2" disabled={reading} aria-busy={reading} onClick={() => void read()}>
-                      {reading ? <><Loader2 aria-hidden className="size-4 animate-spin" />Reading…</> : <><Sparkles aria-hidden className="size-4" />Fill in from {photos.length === 1 ? "the photo" : `${photos.length} photos`}</>}
-                    </Button>
-                  ) : null}
+                  {savedUrls.length ? <Button type="button" variant="ghost" size="sm" onClick={() => void downloadPhotos(savedUrls, photoName)}><Download />Download</Button> : null}
                 </div>
-              ) : null}
+                <PhotoStrip urls={savedUrls} count={savedCount} downloadName={photoName} />
+                <PhotoStrip urls={photos.map((p) => p.url)} downloadName={photoName} onRemove={(i) => setPhotos((ps) => { URL.revokeObjectURL(ps[i].url); return ps.filter((_, j) => j !== i); })} />
+                <PhotoButtons quiet count={savedCount + photos.length} disabled={reading || busy} onFiles={(files) => void addPhotos(files)} />
+                {f.me?.docs && photos.length ? (
+                  <Button type="button" variant="outline" className="h-11 w-full gap-2" disabled={reading} aria-busy={reading} onClick={() => void read()}>
+                    {reading ? <><Loader2 aria-hidden className="size-4 animate-spin" />Reading…</> : <><Sparkles aria-hidden className="size-4" />Fill in from {photos.length === 1 ? "the photo" : `${photos.length} photos`}</>}
+                  </Button>
+                ) : null}
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="What">
                   <Select value={d.kind} onValueChange={(v) => set({ kind: v as Kind })}>
@@ -299,6 +322,7 @@ export default function UpkeepPage() {
                     <div className="text-sm font-medium">{saved.unMoneySentAt ? "Sent to UnMoney" : saved.unMoneyError ? "Not sent to UnMoney yet" : "UnMoney"}</div>
                     <div className="text-xs text-muted-foreground">{saved.unMoneySentAt ? "Editing it here does not change it there." : saved.unMoneyError ?? (edited ? "Save your changes first, then send it." : "Log its cost there as an expense.")}</div>
                   </div>
+                  {saved.unMoneySentAt && saved.unMoneyUrl ? <Button type="button" variant="outline" asChild><a href={saved.unMoneyUrl} target="_blank" rel="noreferrer"><ExternalLink />Open in UnMoney</a></Button> : null}
                   {!saved.unMoneySentAt ? <Button type="button" variant="outline" disabled={sending || edited || busy} onClick={() => void send(saved._id)}><Send />{saved.unMoneyError ? "Try again" : "Send to UnMoney"}</Button> : null}
                 </div>
               ) : null}

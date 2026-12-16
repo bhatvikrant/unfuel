@@ -8,6 +8,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { env, internalMutation, internalQuery, mutation, query, type MutationCtx } from "./_generated/server";
 import { aiAllowed, own, requireUser, requireUserId, type Ctx } from "./lib/access";
 import { CURRENCY_CODES } from "./lib/currencies";
+import { dropPhotos } from "./files";
 import { PHOTO_MAX_COUNT, isRealDate, parseAnswer, readHints, sameBill, validateRead, type ReadContext } from "./lib/fuelRead";
 import { idempotent } from "./lib/idempotency";
 import { MOST } from "./lib/restate";
@@ -60,8 +61,8 @@ function typedIn(currency: string | undefined, fallback: string): string {
 }
 
 /** Each photo must be one the caller uploaded and claimed (convex/files.ts). */
-async function checkPhotos(ctx: Ctx, userId: Id<"users">, photoIds: Id<"_storage">[]) {
-  if (photoIds.length > PHOTO_MAX_COUNT) throw new ConvexError(`A fill-up takes at most ${PHOTO_MAX_COUNT} photos`);
+export async function checkPhotos(ctx: Ctx, userId: Id<"users">, photoIds: Id<"_storage">[], what = "A fill-up") {
+  if (photoIds.length > PHOTO_MAX_COUNT) throw new ConvexError(`${what} takes at most ${PHOTO_MAX_COUNT} photos`);
   for (const id of photoIds) {
     const owner = await ctx.db.query("fileOwners").withIndex("by_storageId", (q) => q.eq("storageId", id)).unique();
     if (!owner || owner.userId !== userId) throw new ConvexError("That photo is not yours");
@@ -342,12 +343,7 @@ export const purgeDeleted = internalMutation({
     // rows never deleted have no deletedAt and sort before every number, so the range skips them
     const old = await ctx.db.query("fillUps").withIndex("by_deletedAt", (q) => q.gt("deletedAt", 0).lt("deletedAt", cutoff)).take(PURGE_BATCH);
     for (const f of old) {
-      for (const p of f.photoIds) {
-        const owner = await ctx.db.query("fileOwners").withIndex("by_storageId", (q) => q.eq("storageId", p)).unique();
-        if (owner?.userId !== f.userId) continue;
-        await ctx.db.delete(owner._id);
-        try { await ctx.storage.delete(p); } catch { /* already gone */ }
-      }
+      await dropPhotos(ctx, f.userId, f.photoIds);
       await ctx.db.delete(f._id);
     }
     if (old.length === PURGE_BATCH) await ctx.scheduler.runAfter(0, internal.fillUps.purgeDeleted, {});

@@ -4,6 +4,7 @@
  */
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 
 const BATCH = 200;
@@ -41,5 +42,26 @@ export const unMoneyNames = internalMutation({
     else if (!fills) await ctx.scheduler.runAfter(0, internal.migrations.unMoneyNames, { fills: true, moved });
     else console.log(`migrations:unMoneyNames done, ${moved} documents updated`);
     return moved;
+  },
+});
+
+/**
+ * Fill-ups and upkeep entries sent to UnMoney before UnMoney said where each expense is: each is sent
+ * again with `relink`, which UnMoney answers with the address and nothing added (it takes a `ref` once).
+ * Run after UnMoney's side is deployed; before it, the answers carry no address and nothing changes.
+ * Spread out a second apart, so a rider with many does not hit UnMoney all at once.
+ */
+export const unMoneyUrls = internalMutation({
+  args: { fills: v.optional(v.boolean()), cursor: v.optional(v.union(v.string(), v.null())), queued: v.optional(v.number()) },
+  handler: async (ctx, { fills, cursor, queued = 0 }) => {
+    const next = await ctx.db.query(fills ? "fillUps" : "upkeep").paginate({ cursor: cursor ?? null, numItems: BATCH });
+    for (const r of next.page) {
+      if (!r.unMoneySentAt || r.unMoneyUrl) continue;
+      await ctx.scheduler.runAfter(queued++ * 1000, internal.unMoney.send, { ...(fills ? { fillUpId: r._id as Id<"fillUps"> } : { upkeepId: r._id as Id<"upkeep"> }), relink: true, attempt: 0 });
+    }
+    if (!next.isDone) await ctx.scheduler.runAfter(0, internal.migrations.unMoneyUrls, { fills, cursor: next.continueCursor, queued });
+    else if (!fills) await ctx.scheduler.runAfter(0, internal.migrations.unMoneyUrls, { fills: true, queued });
+    else console.log(`migrations:unMoneyUrls done, ${queued} sent again`);
+    return null;
   },
 });

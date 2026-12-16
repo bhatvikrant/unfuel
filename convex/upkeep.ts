@@ -7,6 +7,8 @@
 import { ConvexError, v, type ObjectType } from "convex/values";
 import { internal } from "./_generated/api";
 import { mutation, query } from "./_generated/server";
+import { checkPhotos } from "./fillUps";
+import { dropPhotos } from "./files";
 import { own, requireUserId } from "./lib/access";
 import { CURRENCY_CODES } from "./lib/currencies";
 import { isRealDate } from "./lib/fuelRead";
@@ -67,9 +69,11 @@ export const create = mutation({
     vehicleId: v.id("vehicles"),
     /** The currency the cost was typed in. A copy of the app that does not say means the account's. */
     currency: v.optional(v.string()),
+    /** Uploaded and claimed (convex/files.ts), kept with the entry. */
+    photoIds: v.optional(v.array(v.id("_storage"))),
     ...fields,
   },
-  handler: async (ctx, { vehicleId, currency, ...args }) => {
+  handler: async (ctx, { vehicleId, currency, photoIds = [], ...args }) => {
     const userId = await requireUserId(ctx);
     await own(ctx, userId, vehicleId);
     const rows = await ctx.db.query("upkeep").withIndex("by_userId", (q) => q.eq("userId", userId)).take(MAX_UPKEEP);
@@ -78,7 +82,8 @@ export const create = mutation({
     // The entry is in the currency its dialog asked the cost in, as a typed fill-up is (`typedIn` in convex/fillUps.ts). The account's can be another
     // when this runs: changed on another device a moment before, or on this one, where the change still waits behind earlier writes (src/offline/sync.ts).
     if (currency !== undefined && currency !== settings.currency && !CURRENCY_CODES.has(currency)) throw new ConvexError("Unknown currency");
-    return await ctx.db.insert("upkeep", { userId, vehicleId, currency: currency ?? settings.currency, ...clean(args) });
+    await checkPhotos(ctx, userId, photoIds, "An entry");
+    return await ctx.db.insert("upkeep", { userId, vehicleId, currency: currency ?? settings.currency, ...clean(args), photoIds });
   },
 });
 
@@ -87,9 +92,11 @@ export const update = mutation({
     id: v.id("upkeep"),
     /** The currency the cost was typed in. A copy of the app that does not say means the entry's own. */
     currency: v.optional(v.string()),
+    /** Photos added with this save, after the ones it has. A saved photo stays: it is the record of the bill. */
+    addPhotoIds: v.optional(v.array(v.id("_storage"))),
     ...fields,
   },
-  handler: async (ctx, { id, currency, ...args }) => {
+  handler: async (ctx, { id, currency, addPhotoIds = [], ...args }) => {
     const userId = await requireUserId(ctx);
     const before = await own(ctx, userId, id);
     const entry = clean(args);
@@ -98,7 +105,10 @@ export const update = mutation({
     // is that figure in the entry's own. One the entry's currency cannot hold is refused.
     const amountMinor = entry.amountMinor === undefined ? undefined : restated(entry.amountMinor, currency ?? before.currency, before.currency, MOST.upkeep);
     if (amountMinor === null) throw new ConvexError("This entry is in another currency now. Open it again to edit it.");
-    await ctx.db.patch("upkeep", id, { ...entry, amountMinor });
+    // the same photo sent twice (a save retried) is kept once
+    const photoIds = [...new Set([...(before.photoIds ?? []), ...addPhotoIds])];
+    await checkPhotos(ctx, userId, photoIds, "An entry");
+    await ctx.db.patch("upkeep", id, { ...entry, amountMinor, photoIds });
     return null;
   },
 });
@@ -118,11 +128,23 @@ export const sendToUnMoney = mutation({
   },
 });
 
+/** The addresses of an entry's photos, in order, or null when it is not the caller's. */
+export const photos = query({
+  args: { id: v.id("upkeep") },
+  handler: async (ctx, { id }) => {
+    const userId = await requireUserId(ctx);
+    const u = await ctx.db.get(id);
+    if (!u || u.userId !== userId) return null;
+    return await Promise.all((u.photoIds ?? []).map((p) => ctx.storage.getUrl(p)));
+  },
+});
+
 export const remove = mutation({
   args: { id: v.id("upkeep") },
   handler: async (ctx, { id }) => {
     const userId = await requireUserId(ctx);
-    await own(ctx, userId, id);
+    const u = await own(ctx, userId, id);
+    await dropPhotos(ctx, userId, u.photoIds ?? []);
     await ctx.db.delete("upkeep", id);
     return null;
   },

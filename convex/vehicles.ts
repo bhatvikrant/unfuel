@@ -9,6 +9,7 @@ import { MOST } from "./lib/restate";
 import { BODIES, cleanPlate, isHexColor, MAX_VEHICLES } from "./lib/vehicles";
 import { fuelType, vehicleBody, vehicleKind } from "./schema";
 import { ensureSettings } from "./settings";
+import { dropPhotos } from "./files";
 import { MAX_UPKEEP } from "./upkeep";
 
 const cleanName = (name: string) => {
@@ -174,7 +175,9 @@ export const remove = mutation({
     if (settings.currentVehicleId === id) await ctx.db.patch("settings", settings._id, { currentVehicleId: undefined });
     await dropFillUps(ctx, userId, id, null);
     for (const u of await ctx.db.query("upkeep").withIndex("by_userId", (q) => q.eq("userId", userId)).take(MAX_UPKEEP)) {
-      if (u.vehicleId === id) await ctx.db.delete("upkeep", u._id);
+      if (u.vehicleId !== id) continue;
+      await dropPhotos(ctx, userId, u.photoIds ?? []);
+      await ctx.db.delete("upkeep", u._id);
     }
     return null;
   },

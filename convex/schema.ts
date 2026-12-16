@@ -129,6 +129,8 @@ export default defineSchema({
     readAttempts: v.optional(v.number()),
     unMoneySentAt: v.optional(v.number()),
     unMoneyError: v.optional(v.string()),
+    /** The expense in UnMoney's app, when UnMoney said where it is (convex/unMoney.ts). */
+    unMoneyUrl: v.optional(v.string()),
     /** The old names of the two above, emptied by migrations:unMoneyNames. Delete these once that has run in production. */
     unmoneySentAt: v.optional(v.number()),
     unmoneyError: v.optional(v.string()),
@@ -184,9 +186,12 @@ export default defineSchema({
     note: v.optional(v.string()),
     /** What was done, one item a line: read off its bill and service summary (ai.readUpkeep) or typed. */
     summary: v.optional(v.string()),
-    /** Sent to UnMoney as an expense (convex/unMoney.ts), or why UnMoney did not take it. */
+    /** The bill and the service summary, kept with the entry for the record. None on an entry saved before photos were kept. */
+    photoIds: v.optional(v.array(v.id("_storage"))),
+    /** Sent to UnMoney as an expense (convex/unMoney.ts), or why UnMoney did not take it, and the expense in UnMoney's app when UnMoney said where it is. */
     unMoneySentAt: v.optional(v.number()),
     unMoneyError: v.optional(v.string()),
+    unMoneyUrl: v.optional(v.string()),
   }).index("by_userId", ["userId"]),
 
   /** Who may read a stored photo. A file with no row here is swept after a day (files.sweepUnclaimed). */

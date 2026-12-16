@@ -36,7 +36,9 @@ views of two numbers and the form keeps them in step.
 ## PhotoStrip and PhotoButtons
 
 `PhotoStrip` shows 80px thumbnails that open full size. Props: `urls`,
-`count`, `onRemove`, `className`. Pass `onRemove` only for photos not saved yet; it
+`count`, `onRemove`, `downloadName`, `className`. `downloadName` puts a
+Download under the full-size photo; `downloadPhotos(urls, name)` saves several
+at once. Pass `onRemove` only for photos not saved yet; it
 adds the cross and the `pop-in`. Pass `count` (how many photos there are) while
 the urls are still loading: each gets an empty box, so the strip never grows.
 

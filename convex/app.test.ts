@@ -1039,6 +1039,65 @@ test("an upkeep entry's cost is sent to UnMoney once, as its endpoint expects it
   vi.useRealTimers();
 });
 
+test("where UnMoney says the expense is, it is kept; an entry sent before is asked again by migrations:unMoneyUrls, and adds nothing there", async () => {
+  vi.useFakeTimers();
+  const { t, user } = setup();
+  const a = await user("a@x");
+  await a.as.mutation(api.settings.setUnMoney, { url: "https://brilliant-cheetah-609.convex.site/unfuel/abcdefghijklmnop1234" });
+  const vehicleId = await a.as.mutation(api.vehicles.create, { name: "Meteor 350", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const [one, two, old] = [
+    await a.as.mutation(api.upkeep.create, { vehicleId, kind: "service", date: "2026-12-14", amountMinor: 185_000 }),
+    await a.as.mutation(api.upkeep.create, { vehicleId, kind: "repair", date: "2026-12-14", amountMinor: 45_000 }),
+    await a.as.mutation(api.upkeep.create, { vehicleId, kind: "tyres", date: "2026-12-01", amountMinor: 300_000 }),
+  ];
+  await t.run((ctx) => ctx.db.patch(old, { unMoneySentAt: 5 }));
+  const posted: string[] = [];
+  let header = "https://unmoney.example/t/tx1";
+  vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => { posted.push(JSON.parse(String(init.body)).ref); return new Response("Added to UnMoney.", { headers: { "X-UnMoney-Url": header } }); });
+  const row = async (id: typeof one) => (await a.as.query(api.upkeep.list, {})).find((u) => u._id === id);
+
+  await a.as.mutation(api.upkeep.sendToUnMoney, { id: one });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect((await row(one))?.unMoneyUrl).toBe("https://unmoney.example/t/tx1");
+  header = "javascript:alert(1)";
+  await a.as.mutation(api.upkeep.sendToUnMoney, { id: two });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(await row(two)).toMatchObject({ unMoneySentAt: expect.any(Number) });
+  expect((await row(two))?.unMoneyUrl).toBeUndefined();
+
+  header = "https://unmoney.example/t/tx0";
+  posted.length = 0;
+  await t.mutation(internal.migrations.unMoneyUrls, {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  // the one with an address is not asked again; the others are, and keep when they were sent
+  expect(posted.sort()).toEqual([old, two].sort());
+  expect(await row(old)).toMatchObject({ unMoneySentAt: 5, unMoneyUrl: "https://unmoney.example/t/tx0" });
+  expect((await row(one))?.unMoneyUrl).toBe("https://unmoney.example/t/tx1");
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+test("an upkeep entry keeps its photos, adds to them, and deletes them with itself", async () => {
+  const { t, user } = setup();
+  const [a, b] = [await user("a@x"), await user("b@x")];
+  const vehicleId = await a.as.mutation(api.vehicles.create, { name: "Meteor 350", kind: "bike", fuelType: "petrol", body: "cruiser" });
+  const photo = async (who: typeof a) => {
+    const id = await t.run((ctx) => ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })));
+    await t.run((ctx) => ctx.db.insert("fileOwners", { storageId: id, userId: who.id }));
+    return id;
+  };
+  const [p1, p2, theirs] = [await photo(a), await photo(a), await photo(b)];
+  await expect(a.as.mutation(api.upkeep.create, { vehicleId, kind: "service", date: "2026-12-14", photoIds: [theirs] })).rejects.toThrow(/not yours/);
+  const id = await a.as.mutation(api.upkeep.create, { vehicleId, kind: "service", date: "2026-12-14", photoIds: [p1] });
+  await a.as.mutation(api.upkeep.update, { id, kind: "service", date: "2026-12-14", addPhotoIds: [p2, p1] });
+  expect((await a.as.query(api.upkeep.list, {}))[0].photoIds).toEqual([p1, p2]);
+  expect(await a.as.query(api.upkeep.photos, { id })).toHaveLength(2);
+  expect(await b.as.query(api.upkeep.photos, { id })).toBeNull();
+  await a.as.mutation(api.upkeep.remove, { id });
+  expect(await t.run((ctx) => ctx.storage.getUrl(p1))).toBeNull();
+  expect(await t.run((ctx) => ctx.db.query("fileOwners").collect())).toHaveLength(1);
+});
+
 test("migrations:unMoneyNames moves the old unmoney names to the new ones, and a link pasted again in between wins", async () => {
   vi.useFakeTimers();
   const { t, user } = setup();

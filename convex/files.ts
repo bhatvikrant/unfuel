@@ -5,7 +5,8 @@
  */
 import { ConvexError, v } from "convex/values";
 import { internal } from "./_generated/api";
-import { internalMutation, mutation } from "./_generated/server";
+import type { Id } from "./_generated/dataModel";
+import { internalMutation, mutation, type MutationCtx } from "./_generated/server";
 import { requireUserId } from "./lib/access";
 import { PHOTO_MAX_BYTES, isPhotoMediaType } from "./lib/fuelRead";
 import { enforceLimit } from "./lib/rateLimit";
@@ -47,6 +48,16 @@ export const claim = mutation({
     return "ok";
   },
 });
+
+/** Delete photos for good, with who owned them: only the ones `userId` owns. */
+export async function dropPhotos(ctx: MutationCtx, userId: Id<"users">, photoIds: Id<"_storage">[]) {
+  for (const p of photoIds) {
+    const owner = await ctx.db.query("fileOwners").withIndex("by_storageId", (q) => q.eq("storageId", p)).unique();
+    if (owner?.userId !== userId) continue;
+    await ctx.db.delete(owner._id);
+    try { await ctx.storage.delete(p); } catch { /* already gone */ }
+  }
+}
 
 const SWEEP_AFTER_MS = 24 * 60 * 60 * 1000;
 const SWEEP_BATCH = 200;
