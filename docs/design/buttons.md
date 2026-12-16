@@ -75,7 +75,7 @@ Rules the component enforces or expects:
   `type="submit"`, or the button does nothing.
 - A link styled as a button uses `asChild`:
   `<Button asChild><Link to="/add">Add fill-up</Link></Button>`
-  (`src/pages/History.tsx:19`). Never `onClick={() => navigate(...)}` for
+  (`src/pages/History.tsx:82`). Never `onClick={() => navigate(...)}` for
   plain navigation: it loses open-in-new-tab and the link role.
 - An icon inside a button needs no size class (it gets `size-4`) and no
   margin (the button's `gap` spaces it).

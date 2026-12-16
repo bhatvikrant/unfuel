@@ -40,8 +40,8 @@ Use when a screen or a card has nothing to show yet. Props: `title`,
   here. Omit it when they cannot (`src/pages/Stations.tsx:67`).
 
 ```tsx
-// Correct — src/pages/History.tsx:19
-<Empty title="No fill-ups yet" action={<Button asChild><Link to="/add">Add fill-up</Link></Button>}>Each fill-up you add shows here, by month.</Empty>
+// Correct — src/pages/History.tsx:82
+<Empty title="Nothing logged yet" action={<Button asChild><Link to="/add">Add fill-up</Link></Button>}>Each fill-up and upkeep entry you add shows here, by month.</Empty>
 
 // Incorrect — an illustration, and no way forward
 <div className="py-20 text-center"><InboxIcon className="size-16 text-gray-300" /><p>No data</p></div>

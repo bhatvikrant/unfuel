@@ -77,7 +77,7 @@ Is it a notice?                                 → <Card className="flex gap-3"
 ```
 
 ```tsx
-// Correct — src/pages/History.tsx:24, a list card
+// Correct — src/pages/History.tsx:111, a list card
 <Card key={month} className="p-0">
   <div className="flex min-w-0 items-baseline justify-between gap-3 px-4 pt-3">
     <h2 className="shrink-0 text-sm font-medium">{monthName(month)}</h2>

@@ -15,7 +15,7 @@ station or state, amount, quantity and mileage, and handles the unsynced,
 reading and needs-a-look states itself.
 
 ```tsx
-// Correct — src/pages/History.tsx:30
+// Correct — src/pages/History.tsx:117
 <div className="divide-y">{list.map((x) => <FillRow key={x._id} fill={x} />)}</div>
 
 // Incorrect — a second row for the same record: it will miss the offline and review states
