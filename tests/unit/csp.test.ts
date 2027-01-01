@@ -22,6 +22,12 @@ test("the Content-Security-Policy lets the app read a blob: address, where a veh
   expect(csp.split("; ").find((d) => d.startsWith("connect-src "))).toContain(" blob:");
 });
 
+test("the Content-Security-Policy lets the station map fetch its tiles, and run its worker from our own address only", () => {
+  const csp = headers().find((h) => h.key === "Content-Security-Policy")!.value.split("; ");
+  expect(csp.find((d) => d.startsWith("connect-src "))).toContain(" https://tiles.openfreemap.org");
+  expect(csp.find((d) => d.startsWith("worker-src "))).toBe("worker-src 'self' blob:");
+});
+
 test("the app may ask where the rider is, and nothing else of the device", () => {
   const policy = headers().find((h) => h.key === "Permissions-Policy")!.value;
   expect(policy).toContain("geolocation=(self)");

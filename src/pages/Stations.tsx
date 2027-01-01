@@ -1,18 +1,20 @@
 /** The rider's fuel stations: where they fill up, what it costs there, and how the tanks filled there ran. */
-import { ExternalLink, MapPin, Pencil, Trash2 } from "lucide-react";
-import { Fragment, useEffect, useState } from "react";
+import { ExternalLink, Map as MapIcon, MapPin, Pencil, Trash2 } from "lucide-react";
+import { Fragment, useEffect, useState, type ComponentType } from "react";
 import { Link, useParams } from "react-router";
 import { toast } from "sonner";
 import { api } from "@convex/_generated/api";
 import type { Id } from "@convex/_generated/dataModel";
 import { STATION_MIN_FILLS } from "@convex/lib/mileage";
-import { GOOGLE_NAME_TTL_MS, stationAddress, stationName } from "@convex/lib/stations";
+import { GOOGLE_NAME_TTL_MS, stationAddress, stationAt, stationName, stationOwnName } from "@convex/lib/stations";
 import { FillRow } from "@/components/fill/FillRow";
 import { useConfirm } from "@/components/ConfirmDialog";
+import type { Pin } from "@/components/StationsMapView";
 import { Card, Empty, Page, PageHeader, useGoBack, useStillHere } from "@/components/shell/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { isTempId, useAction, useMutation, useOfflineStatus } from "@/lib/convex";
 import { useFocusBack } from "@/lib/focus";
 import { errorText, mileage, money, percent, UNIT, wordBehind } from "@/lib/format";
@@ -34,18 +36,24 @@ function versus(x: number) {
   return `${percent(x)} ${x >= 0 ? "better" : "worse"} than your average`;
 }
 
-export function StationsPage() {
+/** Only stations this vehicle has filled up at: one with no visit has nothing to show. Most visited first: the ones worth comparing. */
+function useVisited() {
   const f = useFuel();
   const figures = new Map(f.stationFigures.map((x) => [x.stationId, x]));
-  // Only stations this vehicle has filled up at: one with no visit has nothing to show here. Most visited first: the ones worth comparing.
   const list = f.stations.filter((s) => figures.get(s._id)?.visits).sort((a, b) => figures.get(b._id)!.visits - figures.get(a._id)!.visits || stationName(a).localeCompare(stationName(b)));
+  const placed = list.flatMap((station) => { const at = stationAt(station, f.allFills); return at ? [{ station, at }] : []; });
+  return { f, figures, list, placed };
+}
+
+export function StationsPage() {
+  const { f, figures, list, placed } = useVisited();
   // by oil company, once there are two to set side by side: one station rarely has enough fill-ups, a company does sooner
   const brands = [...f.brandFigures].sort((a, b) => b.visits - a.visits || a.brand.localeCompare(b.brand));
   // a price is of the fill-ups paid in the rider's currency (src/lib/fuel.tsx): the page says which it could not count
   const leftOut = f.leftOut(f.done);
   return (
     <>
-      <PageHeader title="Stations" back="/more" />
+      <PageHeader title="Stations" back="/more" right={placed.length ? <Button variant="ghost" size="icon" aria-label="Show on a map" asChild><Link to="/stations/map"><MapIcon className="size-5" /></Link></Button> : null} />
       <Page className="space-y-4">
         {brands.length > 1 ? (
           <Card className="p-0">
@@ -90,6 +98,55 @@ export function StationsPage() {
         )}
         <p className="text-xs text-muted-foreground">Figures are for {f.vehicle?.name ?? "the current vehicle"}. Mileage by station is a hint, not proof: a tank mixes fuel from more than one station.</p>
         {leftOut ? <p className="text-xs text-muted-foreground">{leftOut}</p> : null}
+      </Page>
+    </>
+  );
+}
+
+/**
+ * The same stations on a map. A screen of its own, and nothing of Google's on it: their terms do not allow what comes from
+ * Places (stations.googleName, googleAddress) with or near a map that is not theirs. A pin stands where the rider's own phone or
+ * photo said the fill-up was, and is named by the rider or the bill.
+ */
+export function StationsMapPage() {
+  const { f, figures, list, placed: here } = useVisited();
+  const [View, setView] = useState<ComponentType<{ pins: Pin[]; onFail: () => void }> | null>(null);
+  const [failed, setFailed] = useState(false);
+  const missing = list.length - here.length;
+  const any = here.length > 0;
+  // not React.lazy, which keeps a failed download for good: here Try again asks for it again
+  useEffect(() => {
+    if (!any || failed || View) return;
+    let on = true;
+    import("@/components/StationsMapView").then((m) => { if (on) setView(() => m.default); }, () => { if (on) setFailed(true); });
+    return () => { on = false; };
+  }, [any, failed, View]);
+  const visits = (s: Station) => figures.get(s._id)!.visits;
+  const pins = here.map(({ station: s, at }, i): Pin => {
+    const n = visits(s), each = figures.get(s._id)!.pricePerUnit, price = each ? money(each, f.currency) : null;
+    return {
+      id: s._id, ...at, text: price ?? `${n} ${n === 1 ? "visit" : "visits"}`,
+      label: `${stationOwnName(s)}, ${n} ${n === 1 ? "visit" : "visits"}${price ? `, ${price}/${UNIT[f.fuel]} on average` : ""}`,
+      most: i === 0 && here.length > 1 && n > visits(here[1].station),
+    };
+  });
+  return (
+    <>
+      <PageHeader title="Station map" back="/stations" />
+      <Page className="space-y-3">
+        {!any ? (f.stationsReady ? <Empty title="No stations to place yet">A station is placed by a fill-up added with location on, or by a photo that holds where it was taken.</Empty> : null)
+          : failed ? <Empty title="The map could not be loaded" action={<Button onClick={() => setFailed(false)}>Try again</Button>}>It needs a connection. Your stations are still in the list.</Empty>
+          : (
+            <>
+              <Card className="h-[calc(100dvh-var(--tabbar-h)-10.5rem)] min-h-64 p-0 md:h-[calc(100dvh-10.5rem)]">
+                {View ? <View pins={pins} onFail={() => setFailed(true)} /> : <Skeleton className="size-full rounded-xl" />}
+              </Card>
+              <p className="px-1 text-xs text-muted-foreground">
+                The average price you paid at each station. Tap one to open it.{pins.some((p) => p.most) ? " The filled pin is where you go most." : ""}
+                {missing ? ` ${missing} ${missing === 1 ? "station has" : "stations have"} no location yet.` : ""}
+              </p>
+            </>
+          )}
       </Page>
     </>
   );

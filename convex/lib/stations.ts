@@ -39,6 +39,17 @@ export function locatedThen(f: { date: string; time?: string; locatedOn?: string
   return Math.abs(daysAfter) <= 1;
 }
 
+/**
+ * Where a station is, for the map: its own position, else that of a fill-up the rider set it on by hand, which the station is not
+ * given when it is picked on Add. Not of one it was found for by itself: the server left the position out there because the bill's
+ * words named a place somewhere else (convex/stations.ts, attach: away).
+ */
+export function stationAt(s: { _id: string; lat?: number; lng?: number }, fills: { stationId?: string; stationSetBy?: string; date: string; time?: string; lat?: number; lng?: number; locatedOn?: string }[]): LatLng | null {
+  if (s.lat !== undefined && s.lng !== undefined) return { lat: s.lat, lng: s.lng };
+  for (const f of fills) if (f.stationId === s._id && f.stationSetBy === "user" && f.lat !== undefined && f.lng !== undefined && locatedThen(f)) return { lat: f.lat, lng: f.lng };
+  return null;
+}
+
 /** The nearest of the rider's own stations within reach, by their own GPS fixes. */
 export function nearestOwn<T extends { lat?: number; lng?: number }>(stations: T[], at: LatLng, within = SAME_STATION_M): T | null {
   let best: T | null = null, bestM = within;
@@ -177,6 +188,8 @@ export function stationName(s: StationNames): string {
   if (s.billName) return s.billBrand && !brandOf(s.billName) ? `${s.billBrand} · ${s.billName}` : s.billName;
   return s.billBrand ? `${s.billBrand} station` : "Fuel station";
 }
+/** The name with nothing of Google's in it, for a screen with a map that is not theirs: Places content may not be shown with one. */
+export const stationOwnName = (s: StationNames): string => stationName({ ...s, googleName: undefined });
 export const stationAddress = (s: StationNames): string | undefined => s.googleAddress ?? s.billAddress;
 
 /**
