@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { billConfirms, billDenies, brandOf, haversineM, lastPlace, locatedThen, nearestOwn, ownByBill, pickByText, pickStation, searchOrigin, stationName, type Candidate } from "@convex/lib/stations";
+import { billConfirms, billDenies, brandOf, haversineM, lastPlace, locatedThen, nearestOwn, ownByBill, pickByText, pickStation, searchOrigin, stationAt, stationName, stationOwnName, type Candidate } from "@convex/lib/stations";
 
 test("a search looks around the fill-up, else the rider, else where they last filled up", () => {
   const fill = { lat: 1, lng: 1 }, device = { lat: 2, lng: 2 }, last = { lat: 3, lng: 3 };
@@ -176,4 +176,19 @@ test("the name shown: the rider's, then Google's, then the bill's", () => {
   expect(stationName({ billName: "Sri Sai Fuel Station", billBrand: "Indian Oil" })).toBe("Indian Oil · Sri Sai Fuel Station");
   expect(stationName({ billBrand: "Shell" })).toBe("Shell station");
   expect(stationName({})).toBe("Fuel station");
+});
+
+test("the station map's name for a station never holds Google's: their terms bar it beside a map that is not theirs", () => {
+  expect(stationOwnName({ googleName: "Shell Koramangala" })).toBe("Fuel station");
+  expect(stationOwnName({ googleName: "Shell Koramangala", billBrand: "Shell" })).toBe("Shell station");
+  expect(stationOwnName({ googleName: "Shell Koramangala", billName: "KRISHNA FUELS", billBrand: "Shell" })).toBe("Shell · KRISHNA FUELS");
+  expect(stationOwnName({ googleName: "Shell Koramangala", customName: "Near work" })).toBe("Near work");
+});
+
+test("a station with no position is where a fill-up the rider set it on was, if it was located then", () => {
+  const s = { _id: "a" }, f = { stationId: "a", stationSetBy: "user", date: "2026-12-01", locatedOn: "2026-12-01T10:00", lat: 12, lng: 77 };
+  expect(stationAt({ ...s, lat: 1, lng: 2 }, [f])).toEqual({ lat: 1, lng: 2 });
+  expect(stationAt(s, [f])).toEqual({ lat: 12, lng: 77 });
+  // another station's, one the server set, and one located days later say nothing of where it is
+  expect(stationAt(s, [{ ...f, stationId: "b" }, { ...f, stationSetBy: "auto" }, { ...f, locatedOn: "2026-12-09T10:00" }])).toBeNull();
 });

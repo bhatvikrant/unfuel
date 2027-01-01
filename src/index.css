@@ -280,6 +280,15 @@ html, body { overscroll-behavior-y: none; }
 body { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* installed app: no double-tap zoom anywhere (touch-action doesn't reach past an inner scroller), layered so touch-none still wins */
 @layer base { :where(.standalone) * { touch-action: manipulation; } }
+
+/* The station map's own controls (src/components/StationsMapView.tsx), which MapLibre draws white in both themes. Its stylesheet has no layer and arrives later, so these outweigh it by one class more. */
+.stations-map.maplibregl-map { font: inherit; border-radius: calc(var(--radius) * 1.4); overflow: hidden; }
+.stations-map .maplibregl-ctrl.maplibregl-ctrl-group { background: var(--card); box-shadow: var(--shadow-card); }
+.stations-map .maplibregl-ctrl.maplibregl-ctrl-group button { width: 44px; height: 44px; }
+.stations-map .maplibregl-ctrl.maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+.dark .stations-map .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
+.stations-map .maplibregl-ctrl.maplibregl-ctrl-attrib { background: color-mix(in oklab, var(--card) 85%, transparent); color: var(--muted-foreground); font-size: 10px; }
+.stations-map .maplibregl-ctrl.maplibregl-ctrl-attrib a { color: inherit; }
 /* no link previews or text selection on long-press of app chrome, as in a native app */
 nav, button, [role="button"], a { -webkit-touch-callout: none; }
 nav { user-select: none; }

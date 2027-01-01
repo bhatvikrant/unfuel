@@ -387,6 +387,7 @@ This is my reading of the policy page; the full Terms of Service were not read. 
 
 - On the client: visits, average price per litre, and the average mileage of stretches that started at that station against the vehicle's overall figure; shown from three fill-ups.
 - "Open in Maps" is `https://www.google.com/maps/search/?api=1&query=<name>&query_place_id=<placeId>`, or `query=lat,lng` for a station with no place ID.
+- The station map (`/stations/map`) is MapLibre with OpenFreeMap's tiles: no key, no request limit, no uptime promise. Google's terms (Maps Platform Terms 3.2.3(e), Service Specific Terms, Places API) do not allow Places content with or near a map that is not Google's, so that screen shows none: pins stand at `stations.lat`/`lng`, or the fix of a fill-up the rider set the station on (`stationAt`), both the rider's own, and are named by `stationOwnName` (the rider's name or the bill's), never `googleName`.
 
 ## 10. UnMoney
 

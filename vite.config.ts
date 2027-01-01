@@ -95,7 +95,8 @@ export default defineConfig({
         // The superadmin dashboard (src/pages/admin, lazy in App.tsx) is fetched when it is opened, never
         // precached onto every device. Nor is the on-device reader (src/lib/ocr.ts): it is fetched the first
         // time a photo is read here, and needs its engine from the network that first time anyway.
-        globIgnores: ["**/AdminPage-*.js", "**/ocr-*.js"],
+        // The station map (src/components/StationsMapView.tsx) is the same: it is no use without a connection.
+        globIgnores: ["**/AdminPage-*.js", "**/ocr-*.js", "**/StationsMapView-*"],
         navigateFallback: "/index.html",
         navigateFallbackDenylist: [/^\/api\//],
         cleanupOutdatedCaches: true,
