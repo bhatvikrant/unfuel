@@ -2,7 +2,7 @@
  * Charts and facts for the current vehicle, all worked out on the device from its fill-ups
  * (src/lib/fuel.tsx), so they show offline too. Estimates are drawn lighter than exact figures.
  */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+import { useEffect, useRef, useState, type ReactElement, type TouchEvent } from "react";
 import { Link } from "react-router";
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, getNiceTickValues, Rectangle, ReferenceLine, Scatter, XAxis, YAxis, type BarShapeProps } from "recharts";
 import { toast } from "sonner";
@@ -95,6 +95,22 @@ function Follow({ active, activeIndex, onAt }: { active?: boolean; activeIndex?:
 }
 
 /**
+ * A finger on a chart is read by how far across it is, and nothing else. Recharts stops listening where a finger leaves
+ * the plot area, though one that drifts below the axis or past either end is still sliding. So each move is also given to
+ * it as a pointer at the same distance across, level with the middle of the plot and held inside its edges: the headline,
+ * the lit bar and the lane or line all follow from that one point. On touchmove, because iOS can cancel a finger's
+ * pointer events part way through a slide and keep sending these.
+ */
+function slide(e: TouchEvent<HTMLElement>) {
+  const grid = e.currentTarget.querySelector(".recharts-cartesian-grid");
+  const plot = grid?.getBoundingClientRect();
+  if (!grid || !plot?.width) return;
+  // a pixel in from each edge: Recharts rounds to whole pixels, and a point rounded off the plot would clear the reading
+  const clientX = Math.max(plot.left + 1, Math.min(plot.right - 1, e.touches[0].clientX));
+  grid.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, clientX, clientY: plot.top + plot.height / 2 }));
+}
+
+/**
  * A chart in a card. The figure beside the title is the readout: it shows `value` (the period's own
  * figure) until a pointer, a finger or the arrow keys are on the chart, then rolls to the point they
  * are on, with a quiet tick for each point crossed. Off the chart it goes back; on touch the point stays.
@@ -127,7 +143,7 @@ function Chart({ title, hint, value, footer, read, children }: { title: string; 
       </div>
       {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {/* the chart takes its width from the card and never pushes it wider */}
-      <ChartContainer config={config} className="mt-3 h-48 w-full min-w-0 touch-pan-y">{children(follow, point ? at : null)}</ChartContainer>
+      <ChartContainer config={config} className="mt-3 h-48 w-full min-w-0 touch-pan-y" onTouchMove={slide}>{children(follow, point ? at : null)}</ChartContainer>
       {footer}
     </Card>
   );
