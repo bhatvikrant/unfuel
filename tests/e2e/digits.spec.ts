@@ -6,8 +6,14 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { addTyped, signIn, signUp } from "./helpers";
 
+/** The day every device here is on: the app leaves the year off a day of this year, so the days below read the same whenever the tests run. */
+const TODAY = new Date("2026-11-30T12:00:00");
 /** A page on a device that says it is somewhere: the browser's language, and its time zone. */
-const device = async (browser: Browser, locale: string, timezoneId: string) => (await browser.newContext({ locale, timezoneId })).newPage();
+async function device(browser: Browser, locale: string, timezoneId: string) {
+  const page = await (await browser.newContext({ locale, timezoneId })).newPage();
+  await page.clock.setFixedTime(TODAY);
+  return page;
+}
 /** What an English screen should not hold: a digit of another script, a letter written right to left, a direction mark. */
 const NOT_ENGLISH = /[^\P{Nd}0-9]|\p{Script=Arabic}|\p{Script=Hebrew}|\p{Bidi_Control}/u;
 const english = async (page: Page) => expect(await page.locator("body").innerText()).not.toMatch(NOT_ENGLISH);

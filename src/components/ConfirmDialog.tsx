@@ -66,7 +66,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={confirm}>
       {children}
       <AlertDialog open={open} onOpenChange={(o) => !o && settle(false)}>
-        <AlertDialogContent onCloseAutoFocus={back}>
+        {/* Escape is heard here too: a list this was opened from (the currencies) still has Radix's Escape for a moment while it fades out, and the press was lost on it */}
+        <AlertDialogContent onCloseAutoFocus={back} onKeyDown={(e) => { if (e.key === "Escape") settle(false); }}>
           <AlertDialogHeader>
             <AlertDialogTitle>{opts?.title}</AlertDialogTitle>
             {opts?.description ? <AlertDialogDescription>{opts.description}</AlertDialogDescription> : null}
