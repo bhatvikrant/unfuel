@@ -54,3 +54,40 @@ test("a Stats chart's figure follows the bar under the pointer or the arrow keys
   await page.reload();
   await expect(page.getByRole("switch", { name: "Sounds" })).not.toBeChecked();
 });
+
+test("a finger that slides across a Stats chart is followed below the axis and past its ends", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  await signUp(page);
+  await addTyped(page, { date: ago(100), amount: "1000", fuel: "9.4", odometer: "12000" });
+  await addTyped(page, { date: ago(55), amount: "1020", fuel: "9.6", odometer: "12400" });
+  await addTyped(page, { date: ago(10), amount: "990", fuel: "9.2", odometer: "12810" });
+
+  await page.goto("/stats");
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", x = 0, y = 0) => finger.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  // a bar chart and a line chart: both read the finger the same way
+  for (const title of ["Fuel cost per month", "Cost per km"]) {
+    const card = page.locator("section").filter({ has: page.getByRole("heading", { name: title }) });
+    const point = card.locator("h2 + span > span").first();
+    await card.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const plot = (await card.locator(".recharts-cartesian-grid").boundingBox())!;
+    const middle = plot.y + plot.height / 2, below = plot.y + plot.height + 60, right = plot.x + plot.width;
+    // where the line or the lane is, as a share of the plot's width
+    const mark = async () => { const b = (await card.locator(".recharts-tooltip-cursor").boundingBox())!; return (b.x + b.width / 2 - plot.x) / plot.width; };
+
+    await touch("touchStart", plot.x + 8, middle);
+    await touch("touchMove", plot.x + 30, middle);
+    await expect.poll(mark).toBeLessThan(0.3);
+    const first = await point.textContent();
+    // along to the far end, drifting under the axis on the way, and on past it
+    for (let i = 1; i <= 10; i++) await touch("touchMove", plot.x + 30 + ((right + 10 - plot.x - 30) * i) / 10, middle + ((below - middle) * i) / 10);
+    await expect.poll(mark).toBeGreaterThan(0.7);
+    await expect(point).not.toHaveText(first!);
+    if (title === "Fuel cost per month") await expect(card.locator(".recharts-bar-rectangle path").last()).toHaveAttribute("fill-opacity", "1");
+    // and back past the start, still below
+    for (let i = 1; i <= 10; i++) await touch("touchMove", right - ((right - plot.x + 10) * i) / 10, below);
+    await expect.poll(mark).toBeLessThan(0.3);
+    await expect(point).toHaveText(first!);
+    await touch("touchEnd");
+  }
+});
